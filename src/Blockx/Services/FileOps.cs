@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualBasic.FileIO;
+
+namespace Blockx.Services
+{
+    /// <summary>
+    /// Datei-Operationen über die Windows-Shell. Dadurch erscheinen die gewohnten
+    /// Windows-Dialoge (Fortschritt, „Datei ersetzen?“, Papierkorb).
+    /// </summary>
+    public static class FileOps
+    {
+        /// <summary>Verschiebt (oder kopiert) Dateien/Ordner in den Zielordner.</summary>
+        /// <returns>Anzahl der erfolgreich verarbeiteten Einträge.</returns>
+        public static int TransferInto(IEnumerable<string> sources, string targetFolder, bool copy)
+        {
+            Directory.CreateDirectory(targetFolder);
+            int done = 0;
+
+            foreach (var raw in sources)
+            {
+                var source = raw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.IsNullOrEmpty(source))
+                    continue;
+
+                // nichts tun, wenn die Datei schon in diesem Ordner liegt
+                if (IsSamePath(Path.GetDirectoryName(source), targetFolder))
+                    continue;
+
+                // einen Ordner nicht in sich selbst verschieben
+                if (Directory.Exists(source) && IsSubPathOf(targetFolder, source))
+                    continue;
+
+                var destination = Path.Combine(targetFolder, Path.GetFileName(source));
+                try
+                {
+                    if (Directory.Exists(source))
+                    {
+                        if (copy)
+                            FileSystem.CopyDirectory(source, destination, UIOption.AllDialogs, UICancelOption.ThrowException);
+                        else
+                            FileSystem.MoveDirectory(source, destination, UIOption.AllDialogs, UICancelOption.ThrowException);
+                    }
+                    else if (File.Exists(source))
+                    {
+                        if (copy)
+                            FileSystem.CopyFile(source, destination, UIOption.AllDialogs, UICancelOption.ThrowException);
+                        else
+                            FileSystem.MoveFile(source, destination, UIOption.AllDialogs, UICancelOption.ThrowException);
+                    }
+                    else
+                    {
+                        continue;
+                    }
+                    done++;
+                }
+                catch (OperationCanceledException)
+                {
+                    break; // Nutzer hat abgebrochen
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Übertragen fehlgeschlagen: {source} -> {destination}", ex);
+                }
+            }
+            return done;
+        }
+
+        /// <summary>Verschiebt Dateien/Ordner in den Papierkorb.</summary>
+        public static void Recycle(IEnumerable<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                try
+                {
+                    if (Directory.Exists(path))
+                        FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+                    else if (File.Exists(path))
+                        FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Löschen fehlgeschlagen: {path}", ex);
+                }
+            }
+        }
+
+        /// <summary>Benennt eine Datei oder einen Ordner um (nur der Name, nicht der Pfad).</summary>
+        public static void Rename(string path, string newName)
+        {
+            if (Directory.Exists(path))
+                FileSystem.RenameDirectory(path, newName);
+            else
+                FileSystem.RenameFile(path, newName);
+        }
+
+        public static string SanitizeFileName(string name)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            var cleaned = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
+            return string.IsNullOrWhiteSpace(cleaned) ? "Block" : cleaned;
+        }
+
+        public static bool IsSamePath(string? a, string? b)
+        {
+            if (a == null || b == null)
+                return false;
+            return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsSubPathOf(string path, string parent)
+        {
+            var p = Normalize(path) + Path.DirectorySeparatorChar;
+            var root = Normalize(parent) + Path.DirectorySeparatorChar;
+            return p.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string Normalize(string path)
+        {
+            try
+            {
+                return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+        }
+    }
+}

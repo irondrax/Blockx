@@ -1,0 +1,120 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Windows.Media;
+using Blockx.Models;
+using Blockx.Native;
+
+namespace Blockx.Views
+{
+    /// <summary>Eine Datei oder ein Ordner, der in einem Block angezeigt wird.</summary>
+    public sealed class FenceItem : INotifyPropertyChanged
+    {
+        private static readonly string[] HiddenExtensions = { ".lnk", ".url", ".pif", ".appref-ms" };
+
+        private ImageSource? _icon;
+
+        private FenceItem(string path, string fileName, bool isDirectory, long size, DateTime modified)
+        {
+            Path = path;
+            FileName = fileName;
+            IsDirectory = isDirectory;
+            Size = size;
+            Modified = modified;
+            Extension = isDirectory ? "" : System.IO.Path.GetExtension(fileName).ToLowerInvariant();
+            DisplayName = !isDirectory && HiddenExtensions.Contains(Extension)
+                ? System.IO.Path.GetFileNameWithoutExtension(fileName)
+                : fileName;
+        }
+
+        public string Path { get; }
+        public string FileName { get; }
+        public string DisplayName { get; }
+        public bool IsDirectory { get; }
+        public long Size { get; }
+        public DateTime Modified { get; }
+        public string Extension { get; }
+
+        public string ToolTip =>
+            IsDirectory
+                ? $"{FileName}\nOrdner\nGeändert: {Modified:g}"
+                : $"{FileName}\nGröße: {FormatSize(Size)}\nGeändert: {Modified:g}";
+
+        public ImageSource? Icon
+        {
+            get => _icon;
+            set
+            {
+                if (!ReferenceEquals(_icon, value))
+                {
+                    _icon = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        public static FenceItem From(FileSystemInfo info)
+        {
+            bool isDir = info is DirectoryInfo;
+            long size = info is FileInfo fi ? fi.Length : 0;
+            return new FenceItem(info.FullName, info.Name, isDir, size, info.LastWriteTime);
+        }
+
+        /// <summary>Sortiert wie der Explorer: Ordner zuerst, dann nach gewähltem Kriterium.</summary>
+        public static List<FenceItem> Sort(IEnumerable<FenceItem> items, SortMode mode, bool descending)
+        {
+            var list = items.ToList();
+            list.Sort((a, b) =>
+            {
+                if (a.IsDirectory != b.IsDirectory)
+                    return a.IsDirectory ? -1 : 1;
+
+                int result = mode switch
+                {
+                    SortMode.Type => string.Compare(a.Extension, b.Extension, StringComparison.OrdinalIgnoreCase),
+                    SortMode.Date => a.Modified.CompareTo(b.Modified),
+                    SortMode.Size => a.Size.CompareTo(b.Size),
+                    _ => 0
+                };
+                if (result == 0)
+                    result = CompareNames(a.DisplayName, b.DisplayName);
+                return descending ? -result : result;
+            });
+            return list;
+        }
+
+        /// <summary>„Natürliche“ Sortierung wie im Explorer (Datei2 vor Datei10).</summary>
+        private static int CompareNames(string a, string b)
+        {
+            try
+            {
+                return NativeMethods.StrCmpLogicalW(a, b);
+            }
+            catch
+            {
+                return string.Compare(a, b, StringComparison.CurrentCultureIgnoreCase);
+            }
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            string[] units = { "Bytes", "KB", "MB", "GB", "TB" };
+            double value = bytes;
+            int unit = 0;
+            while (value >= 1024 && unit < units.Length - 1)
+            {
+                value /= 1024;
+                unit++;
+            }
+            return unit == 0 ? $"{bytes} Bytes" : $"{value:0.#} {units[unit]}";
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}

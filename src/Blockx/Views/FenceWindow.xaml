@@ -1,0 +1,197 @@
+<Window x:Class="Blockx.Views.FenceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Blockx"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        MinWidth="150"
+        MinHeight="90"
+        AllowDrop="True"
+        Foreground="White"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontSize="12"
+        UseLayoutRounding="True">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Schatten unter hellem Text; wird bei hellem Hintergrund aus dem Code entfernt -->
+        <DropShadowEffect x:Key="ItemTextEffect" ShadowDepth="1" BlurRadius="3" Opacity="0.9" Color="Black" />
+
+        <!-- schmale, moderne Scrollleiste -->
+        <Style x:Key="SlimThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Bd" CornerRadius="3" Background="#77FFFFFF" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#BBFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#DDFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="MinWidth" Value="9" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent" Margin="0,3,3,3">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource SlimThumb}" />
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" />
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FenceItemContainer" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="Padding" Value="2,3" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" CornerRadius="5" Background="Transparent"
+                                BorderThickness="1" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8099CCFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="FenceItemTemplate">
+            <StackPanel Width="78">
+                <Image Source="{Binding Icon}" Width="40" Height="40" Margin="0,1,0,3"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding DisplayName}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis"
+                           MaxHeight="31"
+                           LineHeight="15"
+                           LineStackingStrategy="BlockLineHeight"
+                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                           Effect="{DynamicResource ItemTextEffect}" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" BorderBrush="#40FFFFFF">
+        <Border.Background>
+            <SolidColorBrush x:Name="BackgroundBrush" Color="#1E1E1E" Opacity="0.55" />
+        </Border.Background>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="30" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Titelleiste: ziehen = verschieben, Doppelklick = umbenennen -->
+            <Border x:Name="TitleBar" CornerRadius="7,7,0,0" Background="#30000000"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="10,0">
+                    <TextBlock x:Name="TitleText"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center"
+                               FontWeight="SemiBold"
+                               FontSize="13"
+                               TextTrimming="CharacterEllipsis"
+                               Effect="{DynamicResource ItemTextEffect}" />
+                    <TextBox x:Name="TitleEditor"
+                             Visibility="Collapsed"
+                             VerticalAlignment="Center"
+                             HorizontalContentAlignment="Center"
+                             FontWeight="SemiBold"
+                             FontSize="13"
+                             Padding="2,1"
+                             KeyDown="TitleEditor_KeyDown"
+                             LostKeyboardFocus="TitleEditor_LostKeyboardFocus" />
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="EmptyHint"
+                       Grid.Row="1"
+                       Text="Dateien hierher ziehen"
+                       Opacity="0.65"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       IsHitTestVisible="False"
+                       Effect="{DynamicResource ItemTextEffect}" />
+
+            <ListBox x:Name="ItemsList"
+                     Grid.Row="1"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="3"
+                     SelectionMode="Extended"
+                     FocusVisualStyle="{x:Null}"
+                     ItemContainerStyle="{StaticResource FenceItemContainer}"
+                     ItemTemplate="{StaticResource FenceItemTemplate}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.CanContentScroll="False"
+                     PreviewMouseLeftButtonDown="ItemsList_PreviewMouseLeftButtonDown"
+                     PreviewMouseMove="ItemsList_PreviewMouseMove"
+                     PreviewMouseLeftButtonUp="ItemsList_PreviewMouseLeftButtonUp"
+                     MouseDoubleClick="ItemsList_MouseDoubleClick"
+                     KeyDown="ItemsList_KeyDown">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+            </ListBox>
+
+            <!-- Rahmen, der beim Hineinziehen von Dateien erscheint -->
+            <Border x:Name="DropHighlight"
+                    Grid.RowSpan="2"
+                    CornerRadius="7"
+                    BorderThickness="2"
+                    BorderBrush="#CCFFFFFF"
+                    Background="#20FFFFFF"
+                    Visibility="Collapsed"
+                    IsHitTestVisible="False" />
+        </Grid>
+    </Border>
+</Window>
