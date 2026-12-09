@@ -65,6 +65,14 @@ namespace Blockx.Views
         private readonly List<NativeMethods.RECT> _snapAreas = new();
         private int _snapGap;
         private int _snapRange;
+
+        // Eigenes Verschieben (statt der Windows-Schleife – dort greifen Snap und Kacheln)
+        private bool _movePending;
+        private bool _moveActive;
+        private NativeMethods.POINT _moveCursorStart;
+        private NativeMethods.RECT _moveWindowStart;
+        private bool _restoringFromSnap;
+        private static bool _arrangedApiMissing;
         private bool _displaced;
 
         // Tabs: zuletzt gezeigter Unterordner je Ordner-Tab, Tab beim Herausziehen
@@ -128,6 +136,9 @@ namespace Blockx.Views
                 }
             };
             Closed += (_, _) => ReleaseResources();
+            MouseMove += (_, _) => ContinueMove();
+            MouseLeftButtonUp += (_, _) => EndMove(commit: true);
+            LostMouseCapture += (_, _) => EndMove(commit: true);
         }
 
         public FenceConfig Config { get; }
@@ -183,6 +194,14 @@ namespace Blockx.Views
             exStyle = (exStyle | NativeMethods.WS_EX_TOOLWINDOW) & ~NativeMethods.WS_EX_APPWINDOW;
             NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE, new IntPtr(exStyle));
 
+            // Ohne Maximieren-/Minimieren-Knopf bietet Windows 11 weder Snap-Layouts noch Kacheln an
+            long style = NativeMethods.GetWindowLongPtr(_hwnd, NativeMethods.GWL_STYLE).ToInt64();
+            style &= ~(NativeMethods.WS_MAXIMIZEBOX | NativeMethods.WS_MINIMIZEBOX);
+            NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWL_STYLE, new IntPtr(style));
+            NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER
+                | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
+
             AttachToDesktop();
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
 
@@ -219,10 +238,23 @@ namespace Blockx.Views
                     break;
                 case NativeMethods.WM_MOVING:
                 case NativeMethods.WM_SIZING:
-                    if (SnapRect(msg == NativeMethods.WM_MOVING, wParam.ToInt32(), lParam))
+                    if (_userMoving && lParam != IntPtr.Zero)
                     {
-                        handled = true;
-                        return new IntPtr(1);
+                        var proposed = Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
+                        if (SnapRect(ref proposed, msg == NativeMethods.WM_MOVING, wParam.ToInt32()))
+                        {
+                            Marshal.StructureToPtr(proposed, lParam, false);
+                            handled = true;
+                            return new IntPtr(1);
+                        }
+                    }
+                    break;
+                case NativeMethods.WM_WINDOWPOSCHANGED:
+                    // Hat Windows den Block doch eingerastet (Win+Pfeil, Snap-Layouts)? -> zurück an seinen Platz
+                    if (!_userMoving && !_restoringFromSnap && IsArrangedByWindows())
+                    {
+                        _restoringFromSnap = true;
+                        Dispatcher.BeginInvoke(DispatcherPriority.Background, RestoreFromSnap);
                     }
                     break;
                 case NativeMethods.WM_EXITSIZEMOVE:
@@ -395,14 +427,13 @@ namespace Blockx.Views
         /// vorschlägt, so dass der Block mit Abstand an Nachbarn und Bildschirmrändern einrastet.
         /// Mit gedrückter Strg-Taste lässt er sich frei bewegen.
         /// </summary>
-        private bool SnapRect(bool moving, int sizingEdge, IntPtr lParam)
+        private bool SnapRect(ref NativeMethods.RECT r, bool moving, int sizingEdge)
         {
-            if (!_userMoving || (_snapBlocks.Count == 0 && _snapAreas.Count == 0) || lParam == IntPtr.Zero)
+            if (_snapBlocks.Count == 0 && _snapAreas.Count == 0)
                 return false;
             if (NativeMethods.GetKeyState(NativeMethods.VK_CONTROL) < 0)
                 return false;
 
-            var r = Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
             bool left = moving || sizingEdge is 1 or 4 or 7;
             bool right = moving || sizingEdge is 2 or 5 or 8;
             bool top = moving || sizingEdge is 3 or 4 or 5;
@@ -480,10 +511,116 @@ namespace Blockx.Views
                     r.Bottom += dBottom;
             }
 
-            if (r.Left == original.Left && r.Top == original.Top && r.Right == original.Right && r.Bottom == original.Bottom)
+            return r.Left != original.Left || r.Top != original.Top || r.Right != original.Right || r.Bottom != original.Bottom;
+        }
+
+        // =====================================================================
+        //  Eigenes Verschieben – ohne Snap/Kacheln von Windows 11
+        // =====================================================================
+
+        /// <summary>Linke Maustaste auf Titelleiste bzw. freier Fläche gedrückt: Verschieben vorbereiten.</summary>
+        private void BeginMove()
+        {
+            if (_hwnd == IntPtr.Zero
+                || !NativeMethods.GetCursorPos(out _moveCursorStart)
+                || !NativeMethods.GetWindowRect(_hwnd, out _moveWindowStart))
+                return;
+            _movePending = true;
+            _moveActive = false;
+            CaptureMouse();
+        }
+
+        private void ContinueMove()
+        {
+            if (!_movePending && !_moveActive)
+                return;
+            if (Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                EndMove(commit: true);
+                return;
+            }
+            if (_moveActive && NativeMethods.GetKeyState(NativeMethods.VK_ESCAPE) < 0)
+            {
+                // Esc: zurück an den Ausgangspunkt
+                NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, _moveWindowStart.Left, _moveWindowStart.Top, 0, 0,
+                    NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
+                EndMove(commit: false);
+                return;
+            }
+            if (!NativeMethods.GetCursorPos(out var cursor))
+                return;
+
+            int dx = cursor.X - _moveCursorStart.X;
+            int dy = cursor.Y - _moveCursorStart.Y;
+            if (!_moveActive)
+            {
+                // erst ab der üblichen Mindeststrecke – ein Klick (z. B. auf einen Reiter) verschiebt nichts
+                double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+                if (Math.Abs(dx) < SystemParameters.MinimumHorizontalDragDistance * scale
+                    && Math.Abs(dy) < SystemParameters.MinimumVerticalDragDistance * scale)
+                    return;
+                _moveActive = true;
+                _userMoving = true;
+                PrepareSnapping();
+            }
+
+            var r = _moveWindowStart;
+            r.Left += dx;
+            r.Right += dx;
+            r.Top += dy;
+            r.Bottom += dy;
+            SnapRect(ref r, moving: true, sizingEdge: 0);
+            NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, 0, 0,
+                NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
+        }
+
+        private void EndMove(bool commit)
+        {
+            if (!_movePending && !_moveActive)
+                return;
+            bool wasActive = _moveActive;
+            _movePending = false;
+            _moveActive = false;
+            _userMoving = false;
+            if (IsMouseCaptured)
+                ReleaseMouseCapture();
+
+            if (wasActive && commit && NativeMethods.GetWindowRect(_hwnd, out var end)
+                && (end.Left != _moveWindowStart.Left || end.Top != _moveWindowStart.Top))
+            {
+                StoreHomePlacement();
+                _app.SaveSettings();
+            }
+        }
+
+        private bool IsArrangedByWindows()
+        {
+            if (_arrangedApiMissing || _hwnd == IntPtr.Zero)
                 return false;
-            Marshal.StructureToPtr(r, lParam, false);
-            return true;
+            try
+            {
+                return NativeMethods.IsWindowArranged(_hwnd);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _arrangedApiMissing = true; // ältere Windows-Version
+                return false;
+            }
+        }
+
+        private void RestoreFromSnap()
+        {
+            try
+            {
+                // Eingerastet-Zustand aufheben (nur wenn sichtbar – ausgeblendete Blöcke bleiben ausgeblendet)
+                if (IsVisible)
+                    NativeMethods.ShowWindow(_hwnd, NativeMethods.SW_SHOWNOACTIVATE);
+                ApplyPlacement();
+            }
+            finally
+            {
+                _restoringFromSnap = false;
+            }
         }
 
         /// <summary>Verschiebung zum nächsten Einrastpunkt innerhalb der Reichweite (int.MaxValue = keiner).</summary>
@@ -1097,14 +1234,8 @@ namespace Blockx.Views
                 return;
             }
 
-            try
-            {
-                DragMove();
-            }
-            catch (InvalidOperationException)
-            {
-                // Maustaste bereits losgelassen
-            }
+            BeginMove();
+            e.Handled = true;
         }
 
         public void BeginRename()
@@ -1284,14 +1415,7 @@ namespace Blockx.Views
                     if (!IsTitleBarShown && e.ClickCount == 1)
                     {
                         e.Handled = true;
-                        try
-                        {
-                            DragMove();
-                        }
-                        catch (InvalidOperationException)
-                        {
-                            // Maustaste bereits losgelassen
-                        }
+                        BeginMove();
                     }
                 }
                 return;

@@ -15,7 +15,14 @@ namespace Blockx.Native
         public const int WM_ENTERSIZEMOVE = 0x0231;
         public const int WM_EXITSIZEMOVE = 0x0232;
         public const int WM_DISPLAYCHANGE = 0x007E;
+        public const int WM_WINDOWPOSCHANGED = 0x0047;
         public const int WM_SIZING = 0x0214;
+        public const int VK_ESCAPE = 0x1B;
+        public const int GWL_STYLE = -16;
+        public const long WS_MAXIMIZEBOX = 0x00010000;
+        public const long WS_MINIMIZEBOX = 0x00020000;
+        public const uint SWP_FRAMECHANGED = 0x0020;
+        public const int SW_SHOWNOACTIVATE = 4;
         public const int WM_MOVING = 0x0216;
         public const int VK_CONTROL = 0x11;
 
@@ -267,6 +274,15 @@ namespace Blockx.Native
 
         [DllImport("user32.dll")]
         public static extern short GetKeyState(int nVirtKey);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        /// <summary>Hat Windows das Fenster eingerastet (Snap/Kacheln)? Erst ab neueren Windows-Versionen vorhanden.</summary>
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsWindowArranged(IntPtr hWnd);
 
         // ---------- Bildschirme ----------
         public const uint MONITOR_DEFAULTTONULL = 0;
