@@ -29,6 +29,7 @@ namespace Blockx.Services
             menu.Items.Add(settingsItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Neuer Block…", null, (_, _) => _app.CreateFenceInteractive()));
+            menu.Items.Add(new ToolStripMenuItem("Neuer Ordner-Block…", null, (_, _) => _app.CreatePortalInteractive()));
             _toggleItem = new ToolStripMenuItem("Alle Blöcke ausblenden", null, (_, _) => _app.ToggleAll());
             menu.Items.Add(_toggleItem);
             menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));

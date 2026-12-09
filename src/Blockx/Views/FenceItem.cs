@@ -14,6 +14,7 @@ namespace Blockx.Views
     public sealed class FenceItem : INotifyPropertyChanged
     {
         private static readonly string[] HiddenExtensions = { ".lnk", ".url", ".pif", ".appref-ms" };
+        private static readonly Dictionary<string, string> TypeNames = new(StringComparer.OrdinalIgnoreCase);
 
         private ImageSource? _icon;
 
@@ -37,6 +38,13 @@ namespace Blockx.Views
         public long Size { get; }
         public DateTime Modified { get; }
         public string Extension { get; }
+
+        /// <summary>Dateityp wie im Explorer, z. B. „Textdokument“ (für die Detailansicht).</summary>
+        public string TypeName => IsDirectory ? "Dateiordner" : GetTypeName(Extension);
+
+        public string SizeText => IsDirectory ? "" : FormatSize(Size);
+
+        public string ModifiedText => Modified.ToString("g");
 
         public string ToolTip =>
             IsDirectory
@@ -97,6 +105,33 @@ namespace Blockx.Views
             {
                 return string.Compare(a, b, StringComparison.CurrentCultureIgnoreCase);
             }
+        }
+
+        private static string GetTypeName(string extension)
+        {
+            if (TypeNames.TryGetValue(extension, out var cached))
+                return cached;
+
+            string name = "";
+            try
+            {
+                // Nur über die Endung – greift nicht auf die Datei selbst zu
+                var info = new NativeMethods.SHFILEINFO();
+                var probe = "datei" + extension;
+                if (NativeMethods.SHGetFileInfo(probe, NativeMethods.FILE_ATTRIBUTE_NORMAL, ref info,
+                        (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.SHFILEINFO>(),
+                        NativeMethods.SHGFI_TYPENAME | NativeMethods.SHGFI_USEFILEATTRIBUTES) != IntPtr.Zero)
+                    name = info.szTypeName ?? "";
+            }
+            catch
+            {
+                // ignorieren – Ersatzname unten
+            }
+            if (string.IsNullOrWhiteSpace(name))
+                name = extension.Length > 1 ? $"{extension.TrimStart('.').ToUpperInvariant()}-Datei" : "Datei";
+
+            TypeNames[extension] = name;
+            return name;
         }
 
         private static string FormatSize(long bytes)

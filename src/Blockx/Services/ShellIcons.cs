@@ -15,6 +15,7 @@ namespace Blockx.Services
     /// </summary>
     public static class ShellIcons
     {
+        private const int MaxCacheEntries = 4000;
         private const int RequestSize = 64; // Pixel; wird mit 40 DIP angezeigt -> scharf bis 150 % Skalierung
 
         private static readonly Dictionary<string, (DateTime Stamp, ImageSource Image)> Cache =
@@ -45,7 +46,12 @@ namespace Blockx.Services
 
             var image = Load(path);
             if (image != null)
+            {
+                // Ordner-Blöcke können viele Dateien zeigen -> Speicher begrenzen (je Symbol ca. 16 KB)
+                if (Cache.Count >= MaxCacheEntries)
+                    Cache.Clear();
                 Cache[path] = (lastWrite, image);
+            }
             return image;
         }
 

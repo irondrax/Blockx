@@ -1,13 +1,10 @@
-Erste veröffentlichte Version von Blockx – Ordnung auf dem Windows-11-Desktop, ähnlich wie Fences.
+**Neu in Blockx 1.4: Ordner-Blöcke** – wie die „Folder Portals“ von Fences.
 
-**Neu in dieser Version**
-- Blöcke auf dem Desktop: Dateien hineinziehen, sortiert anzeigen (Name, Typ, Datum, Größe) und scrollen.
-- Die Dateien bleiben ganz normal im Desktop-Ordner – Blöcke ordnen sie nur zu.
-- Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke und Desktop-Symbole aus und wieder ein.
-- Einstellungsfenster (Tray → Einstellungen…) mit Schiebereglern für Deckkraft, Glaseffekt, Farbe, Titelleiste, Ecken, Rahmen, Symbol- und Schriftgröße – mit Live-Vorschau.
-- Tray-Symbol, Autostart mit Windows.
-- Updater: Blockx sucht einmal am Tag nach neuen Versionen und installiert sie auf Wunsch mit einem Klick.
-
-**Installation**
-`Blockx.exe` herunterladen und starten – keine Installation und kein .NET nötig.
-Diese Version einmal von Hand installieren; künftige Versionen kommen dann über den Updater.
+- **Ordner-Block anlegen:** Tray oder Rechtsklick in einen Block → *Neuer Ordner-Block…* (oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen*). Der Block zeigt live den Inhalt des Ordners, z. B. *Downloads* oder *Dokumente*. Der Ordner selbst bleibt, wo er ist.
+- **Ordner-Block entfernen:** Block-Menü → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert.
+- **Schnell öffnen:** Ordner-Knopf in der Titelleiste öffnet den Ordner im Explorer. Doppelklick auf einen Unterordner öffnet ihn direkt im Block (zurück mit dem Pfeil, der Rücktaste oder der Zurück-Taste der Maus).
+- **Darstellungsstil je Block:** *Symbole*, *Liste* oder *Details* (Block-Menü → *Ansicht*) – gilt für alle Blöcke.
+- **Symbolgröße je Block:** Block-Menü → *Symbolgröße* oder Strg + Mausrad.
+- **Reihenfolge:** wie bisher über *Sortieren nach*, in der Detailansicht zusätzlich per Klick auf den Spaltenkopf.
+- **Kopfzeile der Detailansicht** ein- und ausblenden (Block-Menü → *Ansicht* → *Kopfzeile anzeigen*).
+- Dateien, die in einen Ordner-Block gezogen werden, landen im Ordner (anderes Laufwerk oder Strg: kopiert).

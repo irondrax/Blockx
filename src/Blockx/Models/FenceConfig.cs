@@ -13,6 +13,24 @@ namespace Blockx.Models
         Size
     }
 
+    /// <summary>Darstellungsstil eines Blocks.</summary>
+    public enum ViewMode
+    {
+        Icons,
+        List,
+        Details
+    }
+
+    /// <summary>Symbolgröße eines Blocks (Standard = wie im gemeinsamen Design).</summary>
+    public enum IconSizeChoice
+    {
+        Default,
+        Small,
+        Medium,
+        Large,
+        ExtraLarge
+    }
+
     /// <summary>Gespeicherter Zustand eines einzelnen Blocks.</summary>
     public sealed class FenceConfig
     {
@@ -24,6 +42,16 @@ namespace Blockx.Models
         /// Die Dateien bleiben unverändert im Desktop-Ordner liegen.
         /// </summary>
         public List<string> Items { get; set; } = new();
+
+        /// <summary>
+        /// Ordner-Block (wie die „Folder Portals“ von Fences): zeigt den Inhalt dieses Ordners live an.
+        /// null = normaler Block mit Desktop-Dateien.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PortalPath { get; set; }
+
+        [JsonIgnore]
+        public bool IsPortal => !string.IsNullOrWhiteSpace(PortalPath);
 
         /// <summary>
         /// Nur noch zum Übernehmen alter Daten: Blockx 1.0 hat Dateien in einen eigenen Ordner verschoben.
@@ -38,6 +66,12 @@ namespace Blockx.Models
 
         public SortMode SortBy { get; set; } = SortMode.Name;
         public bool SortDescending { get; set; }
+
+        public ViewMode View { get; set; } = ViewMode.Icons;
+        public IconSizeChoice IconSize { get; set; } = IconSizeChoice.Default;
+
+        /// <summary>Spaltenköpfe in der Detailansicht anzeigen.</summary>
+        public bool ShowDetailsHeader { get; set; } = true;
 
         /// <summary>Nur noch zum Übernehmen alter Daten (früher hatte jeder Block eine eigene Farbe).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

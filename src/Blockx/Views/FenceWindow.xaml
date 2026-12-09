@@ -115,6 +115,151 @@
                            Effect="{DynamicResource ItemTextEffect}" />
             </StackPanel>
         </DataTemplate>
+
+        <!-- Ansicht „Liste“: Symbol und Name in einer Zeile -->
+        <DataTemplate x:Key="FenceListTemplate">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="{Binding Icon}" Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}"
+                       Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           FontSize="{DynamicResource ItemFontSize}"
+                           Effect="{DynamicResource ItemTextEffect}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="WrapItemsPanel">
+            <WrapPanel />
+        </ItemsPanelTemplate>
+
+        <ItemsPanelTemplate x:Key="StackItemsPanel">
+            <StackPanel />
+        </ItemsPanelTemplate>
+
+        <!-- Zeile der Detailansicht -->
+        <Style x:Key="FenceRowContainer" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent"
+                                BorderThickness="1" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <GridViewRowPresenter Columns="{TemplateBinding GridView.ColumnCollection}"
+                                                  Content="{TemplateBinding Content}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#8099CCFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Spaltenköpfe der Detailansicht: schlicht und durchsichtig -->
+        <Style TargetType="GridViewColumnHeader">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridViewColumnHeader">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" BorderThickness="0,0,0,1" BorderBrush="#40FFFFFF" Background="Transparent"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center"
+                                                  TextElement.FontSize="{DynamicResource ItemFontSize}"
+                                                  TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  RecognizesAccessKey="False" />
+                            </Border>
+                            <Thumb x:Name="PART_HeaderGripper" HorizontalAlignment="Right" Width="8" Margin="0,0,-4,0"
+                                   Cursor="SizeWE">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#20FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="Role" Value="Padding">
+                                <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HiddenColumnHeader" TargetType="GridViewColumnHeader">
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
+
+        <DataTemplate x:Key="NameCellTemplate">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="{Binding Icon}" Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}"
+                       Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DateCellTemplate">
+            <TextBlock Text="{Binding ModifiedText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                       FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="TypeCellTemplate">
+            <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                       FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="SizeCellTemplate">
+            <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" Opacity="0.85"
+                       FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+        </DataTemplate>
+
+        <!-- Knöpfe in der Titelleiste (Zurück, Ordner öffnen) -->
+        <Style x:Key="TitleButton" TargetType="Button">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent" Opacity="0.75">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#30FFFFFF" />
+                                <Setter TargetName="Bd" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#50FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -145,8 +290,29 @@
             <!-- Titelleiste: ziehen = verschieben, Doppelklick = umbenennen -->
             <Border x:Name="TitleBar" CornerRadius="7,7,0,0" Background="#30000000"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                <Grid Margin="10,0">
+                <Grid Margin="4,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="26" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="BackButton"
+                            Style="{StaticResource TitleButton}"
+                            Content="&#xE72B;"
+                            ToolTip="Zurück (Rücktaste)"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Left"
+                            Click="BackButton_Click" />
+                    <Button x:Name="OpenFolderButton"
+                            Grid.Column="2"
+                            Style="{StaticResource TitleButton}"
+                            Content="&#xE838;"
+                            ToolTip="Ordner im Explorer öffnen"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Right"
+                            Click="OpenFolderButton_Click" />
                     <TextBlock x:Name="TitleText"
+                               Grid.Column="1"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Center"
                                FontWeight="SemiBold"
@@ -154,6 +320,7 @@
                                TextTrimming="CharacterEllipsis"
                                Effect="{DynamicResource ItemTextEffect}" />
                     <TextBox x:Name="TitleEditor"
+                             Grid.Column="1"
                              Visibility="Collapsed"
                              VerticalAlignment="Center"
                              HorizontalContentAlignment="Center"
@@ -169,34 +336,43 @@
                        Grid.Row="1"
                        Text="Dateien hierher ziehen"
                        Opacity="0.65"
+                       Margin="12,0"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        IsHitTestVisible="False"
                        Effect="{DynamicResource ItemTextEffect}" />
 
-            <ListBox x:Name="ItemsList"
-                     Grid.Row="1"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Padding="3"
-                     SelectionMode="Extended"
-                     FocusVisualStyle="{x:Null}"
-                     ItemContainerStyle="{StaticResource FenceItemContainer}"
-                     ItemTemplate="{StaticResource FenceItemTemplate}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     ScrollViewer.CanContentScroll="False"
-                     PreviewMouseLeftButtonDown="ItemsList_PreviewMouseLeftButtonDown"
-                     PreviewMouseMove="ItemsList_PreviewMouseMove"
-                     PreviewMouseLeftButtonUp="ItemsList_PreviewMouseLeftButtonUp"
-                     MouseDoubleClick="ItemsList_MouseDoubleClick"
-                     KeyDown="ItemsList_KeyDown">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-            </ListBox>
+            <ListView x:Name="ItemsList"
+                      Grid.Row="1"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Padding="3"
+                      SelectionMode="Extended"
+                      FocusVisualStyle="{x:Null}"
+                      Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                      ItemContainerStyle="{StaticResource FenceItemContainer}"
+                      ItemTemplate="{StaticResource FenceItemTemplate}"
+                      ItemsPanel="{StaticResource WrapItemsPanel}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      ScrollViewer.CanContentScroll="False"
+                      PreviewMouseLeftButtonDown="ItemsList_PreviewMouseLeftButtonDown"
+                      PreviewMouseMove="ItemsList_PreviewMouseMove"
+                      PreviewMouseLeftButtonUp="ItemsList_PreviewMouseLeftButtonUp"
+                      MouseDoubleClick="ItemsList_MouseDoubleClick"
+                      KeyDown="ItemsList_KeyDown"
+                      GridViewColumnHeader.Click="DetailsHeader_Click">
+                <ListView.Resources>
+                    <GridView x:Key="DetailsView" AllowsColumnReorder="False">
+                        <GridViewColumn Header="Name" Width="170" CellTemplate="{StaticResource NameCellTemplate}" />
+                        <GridViewColumn Header="Änderungsdatum" Width="120" CellTemplate="{StaticResource DateCellTemplate}" />
+                        <GridViewColumn Header="Typ" Width="110" CellTemplate="{StaticResource TypeCellTemplate}" />
+                        <GridViewColumn Header="Größe" Width="70" CellTemplate="{StaticResource SizeCellTemplate}" />
+                    </GridView>
+                </ListView.Resources>
+            </ListView>
 
             <!-- Rahmen, der beim Hineinziehen von Dateien erscheint -->
             <Border x:Name="DropHighlight"

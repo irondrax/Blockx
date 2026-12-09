@@ -22,12 +22,23 @@ namespace Blockx.Views
     /// <summary>
     /// Ein Block auf dem Desktop. Zeigt eine Auswahl von Desktop-Dateien sortiert und scrollbar an.
     /// Die Dateien bleiben im Desktop-Ordner; ihre echten Desktop-Symbole liegen verdeckt hinter dem Block.
+    /// Ein Ordner-Block zeigt stattdessen live den Inhalt eines beliebigen Ordners an.
     /// </summary>
     public partial class FenceWindow : Window
     {
         private readonly App _app;
         private readonly ObservableCollection<FenceItem> _items = new();
         private readonly DispatcherTimer _refreshTimer;
+        private readonly DispatcherTimer _retryTimer;
+
+        // Spalten der Detailansicht (Reihenfolge wie in der XAML)
+        private static readonly (string Title, SortMode Mode)[] DetailColumns =
+        {
+            ("Name", SortMode.Name),
+            ("Änderungsdatum", SortMode.Date),
+            ("Typ", SortMode.Type),
+            ("Größe", SortMode.Size)
+        };
 
         private IntPtr _hwnd;
         private FenceAppearance _appearance = new();
@@ -39,15 +50,23 @@ namespace Blockx.Views
         private bool _deferSelection;
         private bool _isDraggingOut;
 
+        // Ordner-Block
+        private string? _currentFolder;
+        private FileSystemWatcher? _watcher;
+        private bool _watcherErrorLogged;
+        private bool _scrollToTop;
+
         public FenceWindow(App app, FenceConfig config)
         {
             _app = app;
             Config = config;
             InitializeComponent();
 
+            _currentFolder = config.PortalPath;
             ItemsList.ItemsSource = _items;
-            TitleText.Text = config.Name;
+            UpdateTitle();
             ApplyAppearance(app.Appearance);
+            ApplyView();
             RestorePlacement();
 
             _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -56,6 +75,10 @@ namespace Blockx.Views
                 _refreshTimer.Stop();
                 Refresh();
             };
+
+            // Ordner-Block, dessen Ordner fehlt (z. B. USB-Stick abgezogen): regelmäßig neu nachsehen
+            _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            _retryTimer.Tick += (_, _) => Refresh();
 
             SourceInitialized += OnSourceInitialized;
             Loaded += (_, _) =>
@@ -86,9 +109,36 @@ namespace Blockx.Views
             DragLeave += (_, _) => DropHighlight.Visibility = Visibility.Collapsed;
             Drop += OnDrop;
             PreviewMouseRightButtonUp += OnRightClick;
+            PreviewMouseWheel += OnPreviewMouseWheel;
+            PreviewMouseUp += (_, e) =>
+            {
+                // „Zurück“-Taste der Maus
+                if (e.ChangedButton == MouseButton.XButton1 && IsInSubfolder)
+                {
+                    NavigateUp();
+                    e.Handled = true;
+                }
+            };
+            Closed += (_, _) => ReleaseResources();
         }
 
         public FenceConfig Config { get; }
+
+        /// <summary>Ordner, den ein Ordner-Block gerade zeigt (kann ein Unterordner sein).</summary>
+        public string? CurrentFolder => _currentFolder;
+
+        private bool IsInSubfolder =>
+            Config.IsPortal && _currentFolder != null && !FileOps.IsSamePath(_currentFolder, Config.PortalPath);
+
+        private GridView DetailsView => (GridView)ItemsList.Resources["DetailsView"];
+
+        /// <summary>Beendet die Ordner-Überwachung (das Fenster wird geschlossen oder ersetzt).</summary>
+        public void ReleaseResources()
+        {
+            _retryTimer.Stop();
+            _refreshTimer.Stop();
+            StopWatching();
+        }
 
         /// <summary>Fenster-Handle (bleibt gespeichert, auch wenn das Fenster von außen zerstört wurde).</summary>
         public IntPtr Handle => _hwnd;
@@ -213,18 +263,146 @@ namespace Blockx.Views
                 : Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
             Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
 
-            // Symbol- und Schriftgröße
+            ApplySizes();
+            UpdateGlass();
+        }
+
+        /// <summary>Symbol- und Schriftgröße: Schrift aus dem Design, Symbole wahlweise je Block.</summary>
+        private void ApplySizes()
+        {
+            var a = _appearance;
+            double iconSize = Config.IconSize switch
+            {
+                IconSizeChoice.Small => 32,
+                IconSizeChoice.Medium => 48,
+                IconSizeChoice.Large => 64,
+                IconSizeChoice.ExtraLarge => 72,
+                _ => a.IconSize
+            };
+            // kleinere Symbole für die Ansichten „Liste“ und „Details“
+            double rowIconSize = Config.IconSize switch
+            {
+                IconSizeChoice.Small => 16,
+                IconSizeChoice.Medium => 24,
+                IconSizeChoice.Large => 32,
+                IconSizeChoice.ExtraLarge => 48,
+                _ => Math.Max(16, Math.Round(a.FontSize * 1.6))
+            };
+
             double lineHeight = Math.Round(a.FontSize * 1.3);
-            Resources["IconSize"] = a.IconSize;
-            Resources["TileWidth"] = Math.Max(a.IconSize + 38, a.FontSize * 6.5);
+            Resources["IconSize"] = iconSize;
+            Resources["RowIconSize"] = rowIconSize;
+            Resources["TileWidth"] = Math.Max(iconSize + 38, a.FontSize * 6.5);
             Resources["ItemFontSize"] = a.FontSize;
             Resources["ItemLineHeight"] = lineHeight;
             Resources["ItemTextMaxHeight"] = lineHeight * 2 + 1;
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;
+        }
 
-            UpdateGlass();
+        /// <summary>Darstellungsstil des Blocks: Symbole, Liste oder Details.</summary>
+        private void ApplyView()
+        {
+            switch (Config.View)
+            {
+                case ViewMode.Details:
+                    DetailsView.ColumnHeaderContainerStyle = Config.ShowDetailsHeader
+                        ? null
+                        : (Style)FindResource("HiddenColumnHeader");
+                    ItemsList.ItemTemplate = null;
+                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceRowContainer");
+                    ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("StackItemsPanel");
+                    ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Auto);
+                    ItemsList.View = DetailsView;
+                    UpdateSortIndicators();
+                    break;
+
+                case ViewMode.List:
+                    ItemsList.View = null;
+                    ItemsList.ItemTemplate = (DataTemplate)FindResource("FenceListTemplate");
+                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceItemContainer");
+                    ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("StackItemsPanel");
+                    ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Disabled);
+                    break;
+
+                default:
+                    ItemsList.View = null;
+                    ItemsList.ItemTemplate = (DataTemplate)FindResource("FenceItemTemplate");
+                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceItemContainer");
+                    ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("WrapItemsPanel");
+                    ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Disabled);
+                    break;
+            }
+        }
+
+        private void SetView(ViewMode mode)
+        {
+            Config.View = mode;
+            ApplyView();
+            _app.SaveSettings();
+        }
+
+        private void SetDetailsHeader(bool show)
+        {
+            Config.ShowDetailsHeader = show;
+            ApplyView();
+            _app.SaveSettings();
+        }
+
+        private void SetIconSize(IconSizeChoice size)
+        {
+            Config.IconSize = size;
+            ApplySizes();
+            _app.SaveSettingsDelayed();
+        }
+
+        /// <summary>Strg + Mausrad: Symbole dieses Blocks vergrößern/verkleinern.</summary>
+        private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0)
+                return;
+            e.Handled = true;
+            int current = Config.IconSize == IconSizeChoice.Default ? (int)IconSizeChoice.Medium : (int)Config.IconSize;
+            int next = Math.Clamp(current + (e.Delta > 0 ? 1 : -1), (int)IconSizeChoice.Small, (int)IconSizeChoice.ExtraLarge);
+            if (next != (int)Config.IconSize)
+                SetIconSize((IconSizeChoice)next);
+        }
+
+        /// <summary>Pfeil am Spaltenkopf, nach dem gerade sortiert wird.</summary>
+        private void UpdateSortIndicators()
+        {
+            var columns = DetailsView.Columns;
+            for (int i = 0; i < columns.Count && i < DetailColumns.Length; i++)
+            {
+                var (title, mode) = DetailColumns[i];
+                columns[i].Header = Config.SortBy == mode
+                    ? $"{title} {(Config.SortDescending ? "\u25BE" : "\u25B4")}"
+                    : title;
+            }
+        }
+
+        /// <summary>Klick auf einen Spaltenkopf sortiert nach dieser Spalte (erneuter Klick dreht die Richtung um).</summary>
+        private void DetailsHeader_Click(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource is not GridViewColumnHeader { Column: { } column })
+                return;
+            int index = DetailsView.Columns.IndexOf(column);
+            if (index < 0 || index >= DetailColumns.Length)
+                return;
+
+            var mode = DetailColumns[index].Mode;
+            if (Config.SortBy == mode)
+            {
+                Config.SortDescending = !Config.SortDescending;
+            }
+            else
+            {
+                Config.SortBy = mode;
+                Config.SortDescending = false;
+            }
+            _app.SaveSettings();
+            Refresh();
         }
 
         /// <summary>Zeichnet den passenden Ausschnitt des Hintergrundbilds (unscharf) hinter den Block.</summary>
@@ -255,7 +433,19 @@ namespace Blockx.Views
             GlassHost.Visibility = Visibility.Visible;
         }
 
-        public void UpdateTitle() => TitleText.Text = Config.Name;
+        public void UpdateTitle()
+        {
+            string title = Config.Name;
+            if (IsInSubfolder)
+            {
+                var relative = Path.GetRelativePath(Config.PortalPath!, _currentFolder!);
+                title += " \u203A " + relative.Replace(Path.DirectorySeparatorChar.ToString(), " \u203A ");
+            }
+            TitleText.Text = title;
+            TitleText.ToolTip = Config.IsPortal ? _currentFolder : null;
+            BackButton.Visibility = IsInSubfolder ? Visibility.Visible : Visibility.Collapsed;
+            OpenFolderButton.Visibility = Config.IsPortal ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         // =====================================================================
         //  Inhalt laden und überwachen
@@ -271,8 +461,55 @@ namespace Blockx.Views
         {
             var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
             var scrollViewer = FindChild<ScrollViewer>(ItemsList);
-            double offset = scrollViewer?.VerticalOffset ?? 0;
+            double offset = _scrollToTop ? 0 : scrollViewer?.VerticalOffset ?? 0;
+            if (_scrollToTop)
+            {
+                _scrollToTop = false;
+                scrollViewer?.ScrollToHome();
+            }
 
+            List<FenceItem> list;
+            string emptyText;
+            if (Config.IsPortal)
+            {
+                // Unterordner verschwunden? -> zurück zum Ordner des Blocks
+                if (IsInSubfolder && !Directory.Exists(_currentFolder))
+                {
+                    _currentFolder = Config.PortalPath;
+                    UpdateTitle();
+                }
+
+                list = ReadFolder(_currentFolder!, out bool exists);
+                emptyText = exists ? "Dieser Ordner ist leer" : $"Ordner nicht gefunden:\n{_currentFolder}";
+                UpdateWatcher(exists);
+            }
+            else
+            {
+                list = ReadDesktopItems();
+                emptyText = "Dateien hierher ziehen";
+            }
+
+            var sorted = FenceItem.Sort(list, Config.SortBy, Config.SortDescending);
+
+            _items.Clear();
+            foreach (var item in sorted)
+                _items.Add(item);
+
+            foreach (var item in _items.Where(i => selected.Contains(i.Path)))
+                ItemsList.SelectedItems.Add(item);
+
+            EmptyHint.Text = emptyText;
+            EmptyHint.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSortIndicators();
+
+            if (scrollViewer != null && offset > 0)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scrollViewer.ScrollToVerticalOffset(offset));
+
+            LoadIcons();
+        }
+
+        private List<FenceItem> ReadDesktopItems()
+        {
             var list = new List<FenceItem>();
             foreach (var path in Config.Items)
             {
@@ -288,23 +525,142 @@ namespace Blockx.Views
                     Log.Error($"Datei konnte nicht gelesen werden: {path}", ex);
                 }
             }
-
-            var sorted = FenceItem.Sort(list, Config.SortBy, Config.SortDescending);
-
-            _items.Clear();
-            foreach (var item in sorted)
-                _items.Add(item);
-
-            foreach (var item in _items.Where(i => selected.Contains(i.Path)))
-                ItemsList.SelectedItems.Add(item);
-
-            EmptyHint.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            if (scrollViewer != null && offset > 0)
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scrollViewer.ScrollToVerticalOffset(offset));
-
-            LoadIcons();
+            return list;
         }
+
+        /// <summary>Liest einen Ordner wie der Explorer (ohne versteckte und Systemdateien).</summary>
+        private static List<FenceItem> ReadFolder(string folder, out bool exists)
+        {
+            var list = new List<FenceItem>();
+            exists = false;
+            try
+            {
+                var dir = new DirectoryInfo(folder);
+                if (!dir.Exists)
+                    return list;
+                exists = true;
+
+                var options = new EnumerationOptions
+                {
+                    AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+                    IgnoreInaccessible = true
+                };
+                foreach (var info in dir.EnumerateFileSystemInfos("*", options))
+                    list.Add(FenceItem.From(info));
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Ordner konnte nicht gelesen werden: {folder}", ex);
+            }
+            return list;
+        }
+
+        // =====================================================================
+        //  Ordner-Block: Ordner überwachen und darin navigieren
+        // =====================================================================
+
+        private void UpdateWatcher(bool folderExists)
+        {
+            if (!folderExists)
+            {
+                StopWatching();
+                _retryTimer.Start();
+                return;
+            }
+            _retryTimer.Stop();
+
+            if (_watcher != null && FileOps.IsSamePath(_watcher.Path, _currentFolder))
+                return;
+
+            StopWatching();
+            try
+            {
+                var watcher = new FileSystemWatcher(_currentFolder!)
+                {
+                    IncludeSubdirectories = false,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite
+                                   | NotifyFilters.Size | NotifyFilters.Attributes
+                };
+                watcher.Created += OnFolderChanged;
+                watcher.Deleted += OnFolderChanged;
+                watcher.Changed += OnFolderChanged;
+                watcher.Renamed += OnFolderChanged;
+                watcher.Error += (_, _) => Dispatcher.InvokeAsync(() =>
+                {
+                    StopWatching();
+                    ScheduleRefresh();
+                });
+                watcher.EnableRaisingEvents = true;
+                _watcher = watcher;
+            }
+            catch (Exception ex)
+            {
+                // z. B. Netzlaufwerk ohne Änderungsmeldungen -> regelmäßig neu einlesen
+                if (!_watcherErrorLogged)
+                {
+                    _watcherErrorLogged = true;
+                    Log.Error($"Ordner kann nicht überwacht werden: {_currentFolder}", ex);
+                }
+                _retryTimer.Start();
+            }
+        }
+
+        private void OnFolderChanged(object sender, FileSystemEventArgs e) => Dispatcher.InvokeAsync(ScheduleRefresh);
+
+        private void StopWatching()
+        {
+            if (_watcher == null)
+                return;
+            _watcher.EnableRaisingEvents = false;
+            _watcher.Dispose();
+            _watcher = null;
+        }
+
+        private void NavigateTo(string folder)
+        {
+            if (!Config.IsPortal || !Directory.Exists(folder))
+                return;
+            ItemsList.UnselectAll();
+            _currentFolder = folder;
+            _scrollToTop = true;
+            UpdateTitle();
+            Refresh();
+        }
+
+        private void NavigateUp()
+        {
+            if (!IsInSubfolder)
+                return;
+            var previous = _currentFolder!;
+            var parent = Path.GetDirectoryName(previous.TrimEnd(Path.DirectorySeparatorChar));
+            if (parent == null || !FileOps.IsSubPathOf(parent, Config.PortalPath!))
+                parent = Config.PortalPath!;
+            NavigateTo(parent);
+
+            // den Ordner markieren, aus dem man kommt
+            var cameFrom = _items.FirstOrDefault(i => FileOps.IsSamePath(i.Path, previous));
+            if (cameFrom != null)
+            {
+                ItemsList.SelectedItem = cameFrom;
+                ItemsList.ScrollIntoView(cameFrom);
+            }
+        }
+
+        /// <summary>Der Ordner des Blocks wurde geändert: von vorn anfangen.</summary>
+        public void ResetPortal()
+        {
+            _currentFolder = Config.PortalPath;
+            _watcherErrorLogged = false;
+            StopWatching();
+            ItemsList.UnselectAll();
+            _scrollToTop = true;
+            UpdateTitle();
+            Refresh();
+        }
+
+        private void BackButton_Click(object sender, RoutedEventArgs e) => NavigateUp();
+
+        private void OpenFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder();
 
         /// <summary>Lädt die Symbole nach und nach, damit das Fenster sofort erscheint.</summary>
         private void LoadIcons()
@@ -393,6 +749,8 @@ namespace Blockx.Views
                 return DragDropEffects.None;
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
                 return DragDropEffects.None;
+            if (Config.IsPortal)
+                return GetPortalDropEffect(e, files);
             if (files.All(f => Config.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
                 return DragDropEffects.None;
 
@@ -401,6 +759,37 @@ namespace Blockx.Views
                 return e.AllowedEffects.HasFlag(DragDropEffects.Move) ? DragDropEffects.Move : DragDropEffects.Copy;
 
             bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+            if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
+                return DragDropEffects.Copy;
+            if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
+                return DragDropEffects.Move;
+            if (e.AllowedEffects.HasFlag(DragDropEffects.Copy))
+                return DragDropEffects.Copy;
+            return DragDropEffects.None;
+        }
+
+        /// <summary>
+        /// Ordner-Block: wie im Explorer – auf demselben Laufwerk verschieben, sonst kopieren.
+        /// Strg = kopieren, Umschalt = verschieben.
+        /// </summary>
+        private DragDropEffects GetPortalDropEffect(DragEventArgs e, string[] files)
+        {
+            var folder = _currentFolder;
+            if (folder == null || !Directory.Exists(folder))
+                return DragDropEffects.None;
+
+            var sources = files.Select(f => f.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).ToList();
+            if (sources.All(f => FileOps.IsSamePath(Path.GetDirectoryName(f), folder)))
+                return DragDropEffects.None; // liegt schon hier
+            if (sources.Any(f => Directory.Exists(f) && FileOps.IsSubPathOf(folder, f)))
+                return DragDropEffects.None; // Ordner in sich selbst
+
+            bool ctrl = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+            bool shift = (e.KeyStates & DragDropKeyStates.ShiftKey) != 0;
+            string? targetRoot = Path.GetPathRoot(folder);
+            bool sameDrive = sources.All(f => string.Equals(Path.GetPathRoot(f), targetRoot, StringComparison.OrdinalIgnoreCase));
+            bool copy = ctrl || (!shift && !sameDrive);
+
             if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
                 return DragDropEffects.Copy;
             if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
@@ -428,7 +817,7 @@ namespace Blockx.Views
 
             // Wir melden der Quelle „nichts passiert“ (Effects = None), damit z. B. der Desktop
             // die Datei nicht selbst verschiebt. Die eigentliche Arbeit folgt nach dem Drag-Vorgang.
-            bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+            bool copy = effect == DragDropEffects.Copy;
             Dispatcher.BeginInvoke(() => AcceptFiles(files, copy));
         }
 
@@ -438,6 +827,15 @@ namespace Blockx.Views
         /// </summary>
         private void AcceptFiles(string[] files, bool copy)
         {
+            if (Config.IsPortal)
+            {
+                // Ordner-Block: Dateien landen im angezeigten Ordner
+                if (_currentFolder != null)
+                    FileOps.TransferInto(files, _currentFolder, copy);
+                ScheduleRefresh();
+                return;
+            }
+
             var onDesktop = files.Where(DesktopFiles.IsOnDesktop).ToList();
             var external = files.Where(f => !DesktopFiles.IsOnDesktop(f)).ToList();
             var toAssign = new List<string>(onDesktop);
@@ -513,7 +911,9 @@ namespace Blockx.Views
                 DragDrop.DoDragDrop(ItemsList, data, DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
 
                 // Auf den freien Desktop gezogen? -> aus dem Block nehmen und dort ablegen
-                if (NativeMethods.GetCursorPos(out var cursor)
+                // (bei Ordner-Blöcken verschiebt/kopiert der Desktop die Dateien selbst)
+                if (!Config.IsPortal
+                    && NativeMethods.GetCursorPos(out var cursor)
                     && DesktopHook.IsDesktopWindow(NativeMethods.WindowFromPoint(cursor)))
                 {
                     var spacing = DesktopFolderView.GetSpacing();
@@ -551,7 +951,7 @@ namespace Blockx.Views
             var item = ItemFromSource(e.OriginalSource);
             if (item != null)
             {
-                Open(item);
+                OpenItems(new List<FenceItem> { item });
                 e.Handled = true;
             }
         }
@@ -559,11 +959,16 @@ namespace Blockx.Views
         private void ItemsList_KeyDown(object sender, KeyEventArgs e)
         {
             var selected = SelectedItems();
+            if ((e.Key == Key.Back || (e.Key == Key.System && e.SystemKey == Key.Left)) && IsInSubfolder)
+            {
+                NavigateUp();
+                e.Handled = true;
+                return;
+            }
             switch (e.Key)
             {
                 case Key.Enter when selected.Count > 0:
-                    foreach (var item in selected)
-                        Open(item);
+                    OpenItems(selected);
                     break;
                 case Key.Delete when selected.Count > 0:
                     RecycleItems(selected);
@@ -584,6 +989,15 @@ namespace Blockx.Views
         }
 
         private List<FenceItem> SelectedItems() => ItemsList.SelectedItems.Cast<FenceItem>().ToList();
+
+        /// <summary>Im Ordner-Block öffnet ein einzelner Ordner sich im Block selbst, sonst wie gewohnt.</summary>
+        private void OpenItems(List<FenceItem> items)
+        {
+            if (Config.IsPortal && items.Count == 1 && items[0].IsDirectory)
+                NavigateTo(items[0].Path);
+            else
+                items.ForEach(Open);
+        }
 
         private void Open(FenceItem item)
         {
@@ -689,12 +1103,18 @@ namespace Blockx.Views
             var first = selected[0];
             var menu = new ContextMenu();
 
-            var open = MenuEntry("Öffnen", () => selected.ForEach(Open));
+            var open = MenuEntry("Öffnen", () => OpenItems(selected));
             open.FontWeight = FontWeights.Bold;
             menu.Items.Add(open);
+            bool singleFolder = selected.Count == 1 && first.IsDirectory;
+            if (Config.IsPortal && singleFolder)
+                menu.Items.Add(MenuEntry("In neuem Fenster öffnen", () => Open(first)));
             menu.Items.Add(MenuEntry("Im Explorer anzeigen", () => ShowInExplorer(first)));
+            if (singleFolder)
+                menu.Items.Add(MenuEntry("Als Ordner-Block anzeigen", () => _app.CreatePortal(first.Path)));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
+            if (!Config.IsPortal)
+                menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
             menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1, "F2"));
             menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
             menu.Items.Add(new Separator());
@@ -706,7 +1126,31 @@ namespace Blockx.Views
         {
             var menu = new ContextMenu();
             menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateFenceInteractive));
+            menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
             menu.Items.Add(new Separator());
+
+            var view = new MenuItem { Header = "Ansicht" };
+            view.Items.Add(ViewEntry("Symbole", ViewMode.Icons));
+            view.Items.Add(ViewEntry("Liste", ViewMode.List));
+            view.Items.Add(ViewEntry("Details", ViewMode.Details));
+            view.Items.Add(new Separator());
+            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Config.ShowDetailsHeader),
+                Config.View == ViewMode.Details);
+            header.IsCheckable = true;
+            header.IsChecked = Config.ShowDetailsHeader;
+            view.Items.Add(header);
+            menu.Items.Add(view);
+
+            var size = new MenuItem { Header = "Symbolgröße" };
+            size.Items.Add(SizeEntry("Wie im Design", IconSizeChoice.Default));
+            size.Items.Add(new Separator());
+            size.Items.Add(SizeEntry("Klein", IconSizeChoice.Small));
+            size.Items.Add(SizeEntry("Mittel", IconSizeChoice.Medium));
+            size.Items.Add(SizeEntry("Groß", IconSizeChoice.Large));
+            size.Items.Add(SizeEntry("Sehr groß", IconSizeChoice.ExtraLarge));
+            size.Items.Add(new Separator());
+            size.Items.Add(new MenuItem { Header = "Tipp: Strg + Mausrad", IsEnabled = false });
+            menu.Items.Add(size);
 
             var sort = new MenuItem { Header = "Sortieren nach" };
             sort.Items.Add(SortEntry("Name", SortMode.Name));
@@ -717,15 +1161,42 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
+            menu.Items.Add(new Separator());
 
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
+            if (Config.IsPortal)
+            {
+                if (IsInSubfolder)
+                    menu.Items.Add(MenuEntry("Zurück", NavigateUp, true, "Rücktaste"));
+                menu.Items.Add(MenuEntry("Ordner im Explorer öffnen", OpenFolder));
+                menu.Items.Add(MenuEntry("Anderen Ordner wählen…", () => _app.ChangePortalFolder(this)));
+            }
+            else
+            {
+                menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
+            }
             menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry("Block entfernen…", () => _app.DeleteFence(this)));
+            menu.Items.Add(MenuEntry(Config.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
             return menu;
+        }
+
+        private MenuItem ViewEntry(string header, ViewMode mode)
+        {
+            var entry = MenuEntry(header, () => SetView(mode));
+            entry.IsCheckable = true;
+            entry.IsChecked = Config.View == mode;
+            return entry;
+        }
+
+        private MenuItem SizeEntry(string header, IconSizeChoice size)
+        {
+            var entry = MenuEntry(header, () => SetIconSize(size));
+            entry.IsCheckable = true;
+            entry.IsChecked = Config.IconSize == size;
+            return entry;
         }
 
         private MenuItem SortEntry(string header, SortMode mode)
@@ -761,11 +1232,18 @@ namespace Blockx.Views
             return entry;
         }
 
+        /// <summary>Öffnet den angezeigten Ordner (bzw. den Desktop-Ordner) im Explorer.</summary>
         private void OpenFolder()
         {
+            var folder = Config.IsPortal ? _currentFolder ?? Config.PortalPath! : DesktopFiles.UserDesktop;
+            if (Config.IsPortal && !Directory.Exists(folder))
+            {
+                MessageBox.Show($"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             try
             {
-                Process.Start("explorer.exe", $"\"{DesktopFiles.UserDesktop}\"");
+                Process.Start("explorer.exe", $"\"{folder}\"");
             }
             catch (Exception ex)
             {

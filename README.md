@@ -18,6 +18,16 @@ angezeigt und lässt sich scrollen.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
   (Ordner stehen immer oben, Namen werden „natürlich“ sortiert: *Datei2* vor *Datei10*).
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
+- **Ordner-Blöcke** (wie die *Folder Portals* von Fences): Ein Ordner-Block zeigt live den Inhalt
+  eines beliebigen Ordners – z. B. *Downloads*, *Dokumente* oder ein Netzlaufwerk. Der Ordner bleibt
+  dabei, wo er ist. Anlegen über Tray oder Block-Menü → *Neuer Ordner-Block…* oder Rechtsklick auf
+  einen Ordner → *Als Ordner-Block anzeigen*. Doppelklick auf einen Unterordner öffnet ihn direkt im
+  Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
+  der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
+  werden in den Ordner verschoben (anderes Laufwerk oder <kbd>Strg</kbd>: kopiert).
+- **Darstellungsstil je Block**: *Symbole*, *Liste* oder *Details* (mit Spalten Name,
+  Änderungsdatum, Typ, Größe; Klick auf einen Spaltenkopf sortiert, die Kopfzeile lässt sich
+  ausblenden). Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
   Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
   Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
@@ -41,7 +51,7 @@ angezeigt und lässt sich scrollen.
 |---|---|
 | Block verschieben | Titelleiste ziehen |
 | Block‑Größe ändern | Am Rand ziehen |
-| Block umbenennen | Doppelklick auf die Titelleiste (benennt auch den Ordner um) |
+| Block umbenennen | Doppelklick auf die Titelleiste |
 | Datei öffnen | Doppelklick oder <kbd>Enter</kbd> |
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
 | Datei löschen | <kbd>Entf</kbd> (in den Papierkorb) |
@@ -49,6 +59,14 @@ angezeigt und lässt sich scrollen.
 | Aktualisieren | <kbd>F5</kbd> |
 | Block‑Menü | Rechtsklick auf Titelleiste oder freie Fläche im Block |
 | Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
+| Ordner-Block anlegen | Tray oder Block‑Menü → *Neuer Ordner-Block…*, oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen* |
+| Ordner-Block entfernen | Block‑Menü → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert |
+| In Unterordner wechseln | Doppelklick auf den Ordner im Ordner-Block; zurück mit dem Pfeil, <kbd>Rücktaste</kbd> oder <kbd>Alt</kbd> + <kbd>←</kbd> |
+| Ordner im Explorer öffnen | Ordner-Knopf rechts in der Titelleiste eines Ordner-Blocks |
+| Darstellungsstil ändern | Block‑Menü → *Ansicht* → *Symbole* / *Liste* / *Details* |
+| Kopfzeile ein-/ausblenden | Block‑Menü → *Ansicht* → *Kopfzeile anzeigen* (Detailansicht) |
+| Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Symbolgröße* |
+| Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
 
 ## So funktioniert es
 
@@ -116,7 +134,7 @@ dotnet publish src/Blockx/Blockx.csproj -c Release -r win-x64 --self-contained t
 ```
 src/Blockx/
   App.xaml(.cs)            Start, Blöcke verwalten, Aus-/Einblenden, Explorer-Neustart abfangen
-  Views/FenceWindow        Das Block-Fenster (Anzeige, Drag & Drop, Menüs)
+  Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/InputDialog        Namenseingabe
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Info)
@@ -157,5 +175,13 @@ src/Blockx/
 11. Einstellungen → *Updates* → *Nach Updates suchen*: zeigt „auf dem neuesten Stand“ oder die neue
     Version. *Jetzt aktualisieren und neu starten* → Fortschrittsbalken, danach startet Blockx neu und
     meldet „Blockx wurde aktualisiert“.
+12. Tray → *Neuer Ordner-Block…* → z. B. *Downloads* wählen → der Block zeigt den Ordnerinhalt.
+    Im Explorer eine Datei in *Downloads* anlegen/umbenennen/löschen → der Block zeigt es sofort.
+    Datei vom Desktop in den Ordner-Block ziehen → sie liegt danach in *Downloads*.
+    Doppelklick auf einen Unterordner → Inhalt erscheint im Block, Pfeil oben links führt zurück.
+    Ordner-Knopf oben rechts → Explorer öffnet den Ordner.
+13. Block‑Menü → *Ansicht* → *Details* → Spalten erscheinen; Klick auf „Größe“ sortiert nach Größe,
+    erneuter Klick dreht die Reihenfolge um; *Kopfzeile anzeigen* abhaken → Spaltenköpfe verschwinden.
+    <kbd>Strg</kbd> + Mausrad → Symbole werden größer/kleiner. Blockx neu starten → alles bleibt erhalten.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

@@ -422,7 +422,11 @@ namespace Blockx
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var config in Settings.Fences)
-                config.Items = config.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
+            {
+                config.Items = config.IsPortal
+                    ? new List<string>() // Ordner-Blöcke zeigen ihren Ordner, keine Desktop-Dateien
+                    : config.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
+            }
         }
 
         // =====================================================================
@@ -435,6 +439,8 @@ namespace Blockx
         /// <summary>Ordnet Desktop-Dateien einem Block zu (und entfernt sie aus anderen Blöcken).</summary>
         public void Assign(IEnumerable<string> paths, FenceWindow target)
         {
+            if (target.Config.IsPortal)
+                return;
             var list = paths.Where(DesktopFiles.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (list.Count == 0)
                 return;
@@ -508,7 +514,8 @@ namespace Blockx
 
         private void RefreshAll()
         {
-            foreach (var window in _windows)
+            // Ordner-Blöcke überwachen ihren Ordner selbst
+            foreach (var window in _windows.Where(w => !w.Config.IsPortal))
                 window.ScheduleRefresh();
         }
 
@@ -580,16 +587,22 @@ namespace Blockx
             return window;
         }
 
-        private FenceConfig CreateFence(string name)
+        private FenceConfig CreateFence(string name, string? portalPath = null)
         {
             var work = SystemParameters.WorkArea;
             double offset = (Settings.Fences.Count % 8) * 32;
             var config = new FenceConfig
             {
                 Name = name,
+                PortalPath = portalPath,
                 Left = work.Left + 80 + offset,
                 Top = work.Top + 80 + offset
             };
+            if (portalPath != null)
+            {
+                config.Width = 380;
+                config.Height = 280;
+            }
             Settings.Fences.Add(config);
             SaveSettings();
             return config;
@@ -605,6 +618,81 @@ namespace Blockx
             OpenWindow(CreateFence(name));
         }
 
+        // ---------- Ordner-Blöcke (wie „Folder Portals“ in Fences) ----------
+
+        /// <summary>Fragt nach einem Ordner und zeigt ihn als neuen Ordner-Block an.</summary>
+        public void CreatePortalInteractive()
+        {
+            var folder = AskForFolder("Ordner für den neuen Ordner-Block wählen", null);
+            if (folder != null)
+                CreatePortal(folder);
+        }
+
+        /// <summary>Zeigt einen Ordner als Ordner-Block an. Der Ordner selbst bleibt, wo er ist.</summary>
+        public void CreatePortal(string folder)
+        {
+            folder = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (folder.EndsWith(':'))
+                folder += Path.DirectorySeparatorChar; // Laufwerk, z. B. „D:\“
+            if (!CheckPortalFolder(folder))
+                return;
+
+            if (IsHidden)
+                ToggleAll();
+            OpenWindow(CreateFence(PortalName(folder), folder));
+        }
+
+        /// <summary>Lässt einen Ordner-Block einen anderen Ordner anzeigen.</summary>
+        public void ChangePortalFolder(FenceWindow window)
+        {
+            var config = window.Config;
+            var folder = AskForFolder("Anderen Ordner für diesen Ordner-Block wählen", config.PortalPath);
+            if (folder == null || !CheckPortalFolder(folder))
+                return;
+
+            // Hieß der Block wie sein Ordner, heißt er künftig wie der neue Ordner
+            if (config.PortalPath != null && config.Name == PortalName(config.PortalPath))
+                config.Name = PortalName(folder);
+            config.PortalPath = folder;
+            SaveSettings();
+            window.ResetPortal();
+        }
+
+        private static string? AskForFolder(string title, string? initial)
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = title,
+                Multiselect = false
+            };
+            if (initial != null && Directory.Exists(initial))
+                dialog.InitialDirectory = initial;
+            return dialog.ShowDialog() == true ? dialog.FolderName : null;
+        }
+
+        private static bool CheckPortalFolder(string folder)
+        {
+            if (!Directory.Exists(folder))
+            {
+                MessageBox.Show($"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            if (DesktopFiles.Folders.Any(d => FileOps.IsSamePath(d, folder)))
+            {
+                MessageBox.Show("Der Desktop selbst kann nicht als Ordner-Block angezeigt werden.\n\n" +
+                                "Für Dateien auf dem Desktop gibt es die normalen Blöcke: einfach die Dateien hineinziehen.",
+                    "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
+            }
+            return true;
+        }
+
+        private static string PortalName(string folder)
+        {
+            var name = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            return string.IsNullOrEmpty(name) ? folder : name;
+        }
+
         public void RenameFence(FenceWindow window, string newName)
         {
             window.Config.Name = newName;
@@ -616,9 +704,10 @@ namespace Blockx
         public void DeleteFence(FenceWindow window)
         {
             var config = window.Config;
-            var answer = MessageBox.Show(
-                $"Block „{config.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.",
-                "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            var question = config.IsPortal
+                ? $"Ordner-Block „{config.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{config.PortalPath}"
+                : $"Block „{config.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.";
+            var answer = MessageBox.Show(question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             if (answer != MessageBoxResult.Yes)
                 return;
 
@@ -717,6 +806,7 @@ namespace Blockx
                 if (!NativeMethods.IsWindow(window.Handle))
                 {
                     // Fenster wurde mit dem alten Explorer zerstört -> neu erstellen
+                    window.ReleaseResources();
                     _windows.Remove(window);
                     OpenWindow(window.Config);
                     desktopChanged = true;
