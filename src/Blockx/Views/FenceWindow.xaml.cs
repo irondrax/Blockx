@@ -31,6 +31,19 @@ namespace Blockx.Views
         private readonly DispatcherTimer _refreshTimer;
         private readonly DispatcherTimer _retryTimer;
         private readonly DispatcherTimer _colorTimer;
+        private readonly DispatcherTimer _privacyTimer;
+        private bool _menuOpen;
+        private bool _dragHover;
+
+        /// <summary>Privatmodus: Inhalte sind gerade durch Platzhalter ersetzt (die Vorlagen reagieren darauf).</summary>
+        public static readonly DependencyProperty ContentHiddenProperty =
+            DependencyProperty.Register(nameof(ContentHidden), typeof(bool), typeof(FenceWindow), new PropertyMetadata(false));
+
+        public bool ContentHidden
+        {
+            get => (bool)GetValue(ContentHiddenProperty);
+            private set => SetValue(ContentHiddenProperty, value);
+        }
         private Color? _appliedColor;
         private bool? _darkText;
 
@@ -95,6 +108,15 @@ namespace Blockx.Views
                 ApplyColor(CurrentColor());
             };
 
+            // Privatmodus: kurz nach dem Verlassen des Blocks wieder verbergen (verhindert Flackern)
+            _privacyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _privacyTimer.Tick += (_, _) =>
+            {
+                _privacyTimer.Stop();
+                UpdatePrivacy();
+            };
+            ContentHidden = app.Settings.PrivacyMode;
+
             config.EnsureTabs();
             _currentFolder = config.Tab.PortalPath;
             ItemsList.ItemsSource = _items;
@@ -147,11 +169,47 @@ namespace Blockx.Views
             };
             Closed += (_, _) => ReleaseResources();
             MouseMove += (_, _) => ContinueMove();
+            MouseEnter += (_, _) =>
+            {
+                _privacyTimer.Stop();
+                UpdatePrivacy();
+            };
+            MouseLeave += (_, _) => RestartPrivacyTimer();
+            DragEnter += (_, _) =>
+            {
+                _dragHover = true;
+                UpdatePrivacy();
+            };
+            DragLeave += (_, _) =>
+            {
+                _dragHover = false;
+                RestartPrivacyTimer();
+            };
+            Drop += (_, _) =>
+            {
+                _dragHover = false;
+                RestartPrivacyTimer();
+            };
             MouseLeftButtonUp += (_, _) => EndMove(commit: true);
             LostMouseCapture += (_, _) => EndMove(commit: true);
         }
 
         public FenceConfig Config { get; }
+
+        /// <summary>Privatmodus: Inhalte zeigen, solange die Maus über dem Block ist (oder ein Menü offen ist).</summary>
+        public void UpdatePrivacy()
+        {
+            bool reveal = IsMouseOver || _menuOpen || _dragHover || _isDraggingOut;
+            ContentHidden = _app.Settings.PrivacyMode && !reveal;
+        }
+
+        private void RestartPrivacyTimer()
+        {
+            if (!_app.Settings.PrivacyMode)
+                return;
+            _privacyTimer.Stop();
+            _privacyTimer.Start();
+        }
 
         /// <summary>Der gerade gezeigte Tab.</summary>
         private FenceTab Tab => Config.Tab;
@@ -913,7 +971,7 @@ namespace Blockx.Views
             bool editing = TitleEditor.Visibility == Visibility.Visible;
             bool hasTabs = Config.Tabs.Count > 1;
             TitleText.Text = title;
-            TitleText.ToolTip = Tab.IsPortal ? _currentFolder : null;
+            TitleText.ToolTip = Tab.IsPortal && !_app.Settings.PrivacyMode ? _currentFolder : null;
             TitleText.Visibility = !hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             bool showBar = editing || IsTitleBarShown;
             TitleRow.Height = new GridLength(showBar ? 30 : 0);
@@ -956,7 +1014,7 @@ namespace Blockx.Views
                     Tag = active ? "active" : null,
                     DataContext = tab,
                     Child = text,
-                    ToolTip = tab.IsPortal ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
+                    ToolTip = tab.IsPortal && !_app.Settings.PrivacyMode ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
                 };
                 int index = i;
                 // Klick wechselt den Tab; die Titelleiste darunter verschiebt den Block wie gewohnt
@@ -1530,6 +1588,7 @@ namespace Blockx.Views
             {
                 _isDraggingOut = false;
                 _dragSourceTab = -1;
+                RestartPrivacyTimer();
             }
             ScheduleRefresh();
         }
@@ -1702,6 +1761,12 @@ namespace Blockx.Views
 
         private void ShowMenu(ContextMenu menu)
         {
+            _menuOpen = true;
+            menu.Closed += (_, _) =>
+            {
+                _menuOpen = false;
+                RestartPrivacyTimer();
+            };
             menu.PlacementTarget = this;
             menu.Placement = PlacementMode.MousePoint;
             menu.IsOpen = true;

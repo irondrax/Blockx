@@ -71,6 +71,27 @@
             </Setter>
         </Style>
 
+        <!-- Privatmodus: echte Inhalte verbergen (Platz bleibt), Platzhalter zeigen -->
+        <Style x:Key="PrivateContent" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ContentHidden, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PrivatePlaceholder" TargetType="Border">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Background" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="Opacity" Value="0.22" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ContentHidden, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="FenceItemContainer" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="1" />
             <Setter Property="Padding" Value="2,3" />
@@ -97,13 +118,24 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ContentHidden, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="ToolTip" Value="{x:Null}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="FenceItemTemplate">
             <StackPanel Width="{DynamicResource TileWidth}">
-                <Image Source="{Binding Icon}" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3"
-                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <Grid Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3">
+                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="6" Margin="3" />
+                </Grid>
+                <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Margin="8,4,8,0" VerticalAlignment="Top" />
                 <TextBlock Text="{Binding DisplayName}"
+                           Style="{StaticResource PrivateContent}"
                            TextAlignment="Center"
                            TextWrapping="Wrap"
                            TextTrimming="CharacterEllipsis"
@@ -113,18 +145,23 @@
                            LineStackingStrategy="BlockLineHeight"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                            Effect="{DynamicResource ItemTextEffect}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
 
         <!-- Ansicht „Liste“: Symbol und Name in einer Zeile -->
         <DataTemplate x:Key="FenceListTemplate">
             <StackPanel Orientation="Horizontal">
-                <Image Source="{Binding Icon}" Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}"
-                       Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           FontSize="{DynamicResource ItemFontSize}"
-                           Effect="{DynamicResource ItemTextEffect}" />
+                <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Margin="1" />
+                </Grid>
+                <Grid VerticalAlignment="Center">
+                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="90" HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource PrivateContent}"
+                               TextTrimming="CharacterEllipsis"
+                               FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
 
@@ -164,6 +201,11 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ContentHidden, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="ToolTip" Value="{x:Null}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Spaltenköpfe der Detailansicht: schlicht und durchsichtig -->
@@ -210,26 +252,41 @@
 
         <DataTemplate x:Key="NameCellTemplate">
             <StackPanel Orientation="Horizontal">
-                <Image Source="{Binding Icon}" Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}"
-                       Margin="0,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
-                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                           FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+                <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Margin="1" />
+                </Grid>
+                <Grid VerticalAlignment="Center">
+                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="90" HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource PrivateContent}"
+                               TextTrimming="CharacterEllipsis"
+                               FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="DateCellTemplate">
-            <TextBlock Text="{Binding ModifiedText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+            <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="60" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding ModifiedText}" Style="{StaticResource PrivateContent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
                        FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="TypeCellTemplate">
-            <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+            <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="60" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding TypeName}" Style="{StaticResource PrivateContent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
                        FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="SizeCellTemplate">
-            <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" Opacity="0.85"
+            <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="40" HorizontalAlignment="Right" />
+                <TextBlock Text="{Binding SizeText}" Style="{StaticResource PrivateContent}" VerticalAlignment="Center" TextAlignment="Right" Opacity="0.85"
                        FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </Grid>
         </DataTemplate>
 
         <!-- Tab-Reiter in der Titelleiste (Tag="active" = gerade gezeigter Tab) -->
@@ -296,7 +353,7 @@
         </Rectangle>
     </Grid>
 
-    <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" BorderBrush="#40FFFFFF">
+    <Border x:Name="Frame" CornerRadius="8" BorderThickness="0" BorderBrush="Transparent">
         <Border.Background>
             <SolidColorBrush x:Name="BackgroundBrush" Color="#1E1E1E" Opacity="0.55" />
         </Border.Background>

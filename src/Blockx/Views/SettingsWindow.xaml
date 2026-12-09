@@ -274,7 +274,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="56" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Rahmen" Style="{StaticResource RowLabel}" />
+                                <TextBlock Text="Rahmenlinie" Style="{StaticResource RowLabel}" />
                                 <Slider x:Name="BorderSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
                                 <TextBlock x:Name="BorderValue" Grid.Column="2" Style="{StaticResource RowValue}" />
                             </Grid>
@@ -328,6 +328,15 @@
                             <CheckBox x:Name="DoubleClickBox" Content="Doppelklick auf freien Desktop blendet alle Blöcke aus und ein" />
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
                                        Text="Dabei werden auch die Desktop-Symbole ausgeblendet – nur das Hintergrundbild bleibt sichtbar." />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Privatsphäre" Style="{StaticResource CardTitle}" />
+                            <CheckBox x:Name="PrivacyBox" Content="Privatmodus: Inhalte der Blöcke erst beim Darüberfahren mit der Maus zeigen" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
+                                       Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen – keine Namen, keine Symbole, keine Tooltips. Fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus." />
                         </StackPanel>
                     </Border>
 

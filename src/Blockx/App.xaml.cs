@@ -353,6 +353,20 @@ namespace Blockx
             Shutdown();
         }
 
+        /// <summary>Privatmodus ein-/ausschalten (Einstellungen oder Tray).</summary>
+        public void SetPrivacyMode(bool enabled)
+        {
+            if (Settings.PrivacyMode == enabled)
+                return;
+            Settings.PrivacyMode = enabled;
+            SaveSettings();
+            foreach (var window in _windows)
+            {
+                window.UpdatePrivacy();
+                window.UpdateTitle(); // Ordnerpfade in Tooltips verbergen/zeigen
+            }
+        }
+
         /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>
         public void PreviewAppearance(FenceAppearance appearance)
         {
@@ -380,6 +394,13 @@ namespace Blockx
                 Settings.Appearance = appearance;
             }
             Settings.Appearance = Settings.Appearance.Normalized();
+
+            // Seit 1.5 sind Blöcke randlos – die frühere Rahmenlinie einmalig entfernen.
+            if (!Settings.BorderlessApplied)
+            {
+                Settings.Appearance.BorderOpacity = 0;
+                Settings.BorderlessApplied = true;
+            }
 
             foreach (var fence in Settings.Fences)
             {

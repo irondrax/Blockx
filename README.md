@@ -38,6 +38,19 @@ angezeigt und lässt sich scrollen.
 - **Titelleiste optional**: Einstellungen → *Design* → *Titelleiste anzeigen* (für alle Blöcke) oder je
   Block per Rechtsklick → *Ansicht* → *Titelleiste*. Blöcke mit mehreren Tabs zeigen sie immer, weil dort
   die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block.
+- **Kein Windows-Kacheln**: Blöcke lassen sich nicht von Windows 11 andocken oder kacheln – kein
+  Snap-Layout am oberen Rand, keine halbe Bildschirmbreite am Rand, kein <kbd>Win</kbd> + Pfeiltaste.
+- **Randlos**: Blöcke haben keine Rahmenlinie (wer sie möchte: Einstellungen → *Design* → *Rahmenlinie*).
+- **Layout-Snapshots**: Blockx sichert einmal am Tag das komplette Layout – Positionen, Tabs,
+  Dateizuordnung, Ordner-Tabs, Ansicht und Sortierung. Unter Einstellungen → *Layouts* stehen die
+  Snapshots mit einer kleinen Vorschau; ein Klick stellt das Layout wieder her. *Jetzt Snapshot erstellen*
+  sichert sofort. Vor jedem Wiederherstellen entsteht automatisch ein Snapshot „Vor dem Wiederherstellen“,
+  so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
+- **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
+  Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
+- **Privatmodus**: Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*. Statt der Dateien
+  zeigen die Blöcke neutrale Platzhalter (keine Namen, Symbole oder Tooltips). Erst wenn die Maus über
+  einem Block ist, erscheinen seine Dateien.
 - **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
   Bildschirm-Pixeln, auch bei Monitoren mit unterschiedlicher Skalierung). Ist ein Monitor nicht
   verfügbar (abgesteckt, ausgeschaltet, beim Anmelden noch nicht bereit), rücken seine Blöcke
@@ -50,7 +63,7 @@ angezeigt und lässt sich scrollen.
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
   Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
   Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
-  Ecken, Rahmen, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
+  Ecken, Rahmenlinie, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
 - **Doppelklick auf eine freie Stelle des Desktops** blendet alle Blöcke *und* die
   Desktop‑Symbole aus – nur das Hintergrundbild bleibt. Ein weiterer Doppelklick holt alles zurück.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
@@ -91,6 +104,8 @@ angezeigt und lässt sich scrollen.
 | Kopfzeile ein-/ausblenden | Block‑Menü → *Ansicht* → *Kopfzeile anzeigen* (Detailansicht) |
 | Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Symbolgröße* |
 | Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
+| Layout wiederherstellen | Einstellungen → *Layouts* → Snapshot anklicken (Rechtsklick → *Löschen*) |
+| Privatmodus umschalten | Tray → *Privatmodus* |
 
 ## So funktioniert es
 
@@ -161,7 +176,7 @@ src/Blockx/
   Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/InputDialog        Namenseingabe
-  Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Info)
+  Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2)
@@ -174,6 +189,8 @@ src/Blockx/
   Services/Autostart       Start mit Windows
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
+  Services/LayoutSnapshots Tägliche und manuelle Layout-Snapshots
+  Services/Monitors        Bildschirme, Skalierung, Ausweichen bei fehlendem Monitor
   Native/NativeMethods.cs  Windows-API-Aufrufe
 ```
 
@@ -221,5 +238,18 @@ src/Blockx/
 17. Einstellungen → *Design* → *Titelleiste anzeigen* aus → alle Blöcke ohne Titelleiste, außer Blöcken mit
     mehreren Tabs. An freier Fläche ziehen verschiebt den Block. Rechtsklick → *Ansicht* → *Titelleiste* →
     *Anzeigen* → nur dieser Block zeigt sie wieder.
+18. Block an den oberen Bildschirmrand ziehen → kein Snap-Layout-Menü; an den linken/rechten Rand ziehen →
+    der Block wird nicht auf halbe Bildschirmbreite gezogen. Block anklicken, <kbd>Win</kbd> + Pfeiltaste →
+    nichts wird gekachelt. <kbd>Esc</kbd> während des Ziehens → Block springt zurück.
+19. Einstellungen → *Layouts* → *Jetzt Snapshot erstellen*. Blöcke verschieben, einen Tab entfernen, eine
+    Datei auf den Desktop ziehen → Snapshot anklicken und bestätigen → alles wie vorher. Der Snapshot
+    „Vor dem Wiederherstellen“ macht es wieder rückgängig. Am nächsten Tag steht ein täglicher Snapshot da.
+20. Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* → jeder Block hat eine andere,
+    passende Farbe. Block über einen hellen/dunklen Bildbereich ziehen → Farbe folgt. Neues
+    Hintergrundbild wählen → Farben passen sich an.
+21. Tray → *Privatmodus* → Blöcke zeigen nur Platzhalter, Tooltips verraten nichts. Maus über einen Block →
+    seine Dateien erscheinen; Maus weg → nach kurzer Zeit wieder Platzhalter. Datei auf einen Block ziehen →
+    Inhalt wird sichtbar.
+22. Nach dem Update auf 1.5 haben alle Blöcke keine Rahmenlinie mehr.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

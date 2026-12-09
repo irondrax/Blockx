@@ -13,6 +13,7 @@ namespace Blockx.Services
         private readonly NotifyIcon _notifyIcon;
         private readonly Icon _icon;
         private readonly ToolStripMenuItem _toggleItem;
+        private readonly ToolStripMenuItem _privacyItem;
         private Action? _balloonAction;
 
         [DllImport("user32.dll")]
@@ -32,13 +33,18 @@ namespace Blockx.Services
             menu.Items.Add(new ToolStripMenuItem("Neuer Ordner-Block…", null, (_, _) => _app.CreatePortalInteractive()));
             _toggleItem = new ToolStripMenuItem("Alle Blöcke ausblenden", null, (_, _) => _app.ToggleAll());
             menu.Items.Add(_toggleItem);
+            _privacyItem = new ToolStripMenuItem("Privatmodus", null, (_, _) => _app.SetPrivacyMode(!_app.Settings.PrivacyMode));
+            menu.Items.Add(_privacyItem);
             menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Nach Updates suchen…", null, (_, _) => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true)));
             menu.Items.Add(new ToolStripMenuItem("Beenden", null, (_, _) => _app.ExitApp()));
 
             menu.Opening += (_, _) =>
+            {
                 _toggleItem.Text = _app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden";
+                _privacyItem.Checked = _app.Settings.PrivacyMode;
+            };
 
             _notifyIcon = new NotifyIcon
             {

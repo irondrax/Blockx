@@ -32,6 +32,12 @@ namespace Blockx.Models
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;
 
+        /// <summary>Blöcke sind seit 1.5 randlos – ältere Einstellungen wurden einmalig umgestellt.</summary>
+        public bool BorderlessApplied { get; set; }
+
+        /// <summary>Privatmodus: Dateien in Blöcken erscheinen als Platzhalter, bis die Maus über dem Block ist.</summary>
+        public bool PrivacyMode { get; set; }
+
         /// <summary>Blöcke rasten beim Verschieben magnetisch an anderen Blöcken und am Bildschirmrand ein.</summary>
         public bool SnapBlocks { get; set; } = true;
 
