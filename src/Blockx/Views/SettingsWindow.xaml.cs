@@ -106,6 +106,7 @@ namespace Blockx.Views
             AutostartBox.IsChecked = Autostart.IsEnabled;
             DoubleClickBox.IsChecked = _app.Settings.HideOnDesktopDoubleClick;
             SnapBox.IsChecked = _app.Settings.SnapBlocks;
+            SnapSizeBox.IsChecked = _app.Settings.SnapSizeToItems;
             PrivacyBox.IsChecked = _app.Settings.PrivacyMode;
             GapSlider.Value = Math.Clamp(_app.Settings.SnapGap, 0, 40);
             UpdateSnapControls();
@@ -186,6 +187,7 @@ namespace Blockx.Views
             settings.Appearance = _current.Normalized();
             settings.HideOnDesktopDoubleClick = DoubleClickBox.IsChecked == true;
             settings.SnapBlocks = SnapBox.IsChecked == true;
+            settings.SnapSizeToItems = SnapSizeBox.IsChecked == true;
             settings.SnapGap = GapSlider.Value;
             _app.SetPrivacyMode(PrivacyBox.IsChecked == true);
             settings.ArrangeIconsOnExit = ArrangeCombo.SelectedIndex switch

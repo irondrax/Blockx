@@ -80,6 +80,7 @@ namespace Blockx.Views
         private readonly List<NativeMethods.RECT> _snapAreas = new();
         private int _snapGap;
         private int _snapRange;
+        private ItemGrid? _itemGrid;
 
         // Eigenes Verschieben (statt der Windows-Schleife – dort greifen Snap und Kacheln)
         private bool _movePending;
@@ -334,13 +335,24 @@ namespace Blockx.Views
                     _userMoving = true;
                     NativeMethods.GetWindowRect(hwnd, out _moveStartRect);
                     PrepareSnapping();
+                    PrepareItemSnapping();
                     break;
                 case NativeMethods.WM_MOVING:
                 case NativeMethods.WM_SIZING:
                     if (_userMoving && lParam != IntPtr.Zero)
                     {
                         var proposed = Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
-                        if (SnapRect(ref proposed, msg == NativeMethods.WM_MOVING, wParam.ToInt32()))
+                        var before = proposed;
+                        bool sizing = msg == NativeMethods.WM_SIZING;
+                        bool changed = SnapRect(ref proposed, !sizing, wParam.ToInt32());
+                        if (sizing)
+                        {
+                            // Hat der Magnet eine Kante gesetzt, hat er Vorrang vor dem Symbol-Raster
+                            bool magnetH = proposed.Left != before.Left || proposed.Right != before.Right;
+                            bool magnetV = proposed.Top != before.Top || proposed.Bottom != before.Bottom;
+                            changed |= SnapSizeToItems(ref proposed, wParam.ToInt32(), magnetH, magnetV);
+                        }
+                        if (changed)
                         {
                             Marshal.StructureToPtr(proposed, lParam, false);
                             handled = true;
@@ -613,6 +625,97 @@ namespace Blockx.Views
 
             return r.Left != original.Left || r.Top != original.Top || r.Right != original.Right || r.Bottom != original.Bottom;
         }
+
+        // =====================================================================
+        //  Größe an den Symbolen einrasten (ganze Spalten und Zeilen)
+        // =====================================================================
+
+        /// <summary>Misst beim Start des Größe-Änderns Rand, Scrollleiste und Elemente des Blocks.</summary>
+        private void PrepareItemSnapping()
+        {
+            _itemGrid = null;
+            if (!_app.Settings.SnapSizeToItems || ItemsList.Items.Count == 0)
+                return;
+            var viewer = FindChild<ScrollViewer>(ItemsList);
+            if (viewer == null || viewer.ViewportWidth <= 0 || viewer.ViewportHeight <= 0)
+                return;
+
+            double scrollBar = 9;
+            if (viewer.Template?.FindName("PART_VerticalScrollBar", viewer) is ScrollBar bar)
+            {
+                if (bar.ActualWidth > 0)
+                    scrollBar = bar.ActualWidth;
+                else if (!double.IsNaN(bar.Width) && bar.Width > 0)
+                    scrollBar = bar.Width;
+            }
+            bool barShown = viewer.ComputedVerticalScrollBarVisibility == Visibility.Visible;
+
+            var heights = new List<double>(ItemsList.Items.Count);
+            double cellWidth = 0;
+            for (int i = 0; i < ItemsList.Items.Count; i++)
+            {
+                if (ItemsList.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container
+                    || container.DesiredSize.Height <= 0)
+                    return; // noch nicht gemessen -> diesmal ohne Raster
+                heights.Add(container.DesiredSize.Height);
+                if (Tab.View == ViewMode.Icons)
+                    cellWidth = Math.Max(cellWidth, container.DesiredSize.Width);
+            }
+
+            _itemGrid = new ItemGrid
+            {
+                ChromeWidth = ActualWidth - viewer.ViewportWidth - (barShown ? scrollBar : 0),
+                ChromeHeight = ActualHeight - viewer.ViewportHeight,
+                ScrollBarWidth = scrollBar,
+                CellWidth = cellWidth,
+                ItemHeights = heights,
+                MinWidth = MinWidth,
+                MinHeight = MinHeight
+            };
+        }
+
+        /// <summary>
+        /// Rastet die gezogenen Kanten so ein, dass ganze Symbolspalten und -zeilen hineinpassen.
+        /// Richtungen, in denen der Magnet schon eingerastet hat, bleiben unverändert. Strg = frei.
+        /// </summary>
+        private bool SnapSizeToItems(ref NativeMethods.RECT r, int sizingEdge, bool skipHorizontal, bool skipVertical)
+        {
+            var grid = _itemGrid;
+            if (grid == null || grid.IsEmpty || NativeMethods.GetKeyState(NativeMethods.VK_CONTROL) < 0)
+                return false;
+
+            bool left = sizingEdge is 1 or 4 or 7;
+            bool right = sizingEdge is 2 or 5 or 8;
+            bool top = sizingEdge is 3 or 4 or 5;
+            bool bottom = sizingEdge is 6 or 7 or 8;
+
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double width = (r.Right - r.Left) / scale;
+            double height = (r.Bottom - r.Top) / scale;
+            var original = r;
+
+            if ((left || right) && !skipHorizontal)
+            {
+                int px = ToPixels(grid.SnapWidth(width, height), scale);
+                if (right)
+                    r.Right = r.Left + px;
+                else
+                    r.Left = r.Right - px;
+                width = px / scale;
+            }
+            if ((top || bottom) && !skipVertical)
+            {
+                int px = ToPixels(grid.SnapHeight(width, height), scale);
+                if (bottom)
+                    r.Bottom = r.Top + px;
+                else
+                    r.Top = r.Bottom - px;
+            }
+            return r.Left != original.Left || r.Top != original.Top || r.Right != original.Right || r.Bottom != original.Bottom;
+        }
+
+        /// <summary>Aufrunden, damit die letzte Spalte nicht wegen eines Bruchteils umbricht.</summary>
+        private static int ToPixels(double dip, double scale) => (int)Math.Ceiling(dip * scale - 0.01);
 
         // =====================================================================
         //  Eigenes Verschieben – ohne Snap/Kacheln von Windows 11

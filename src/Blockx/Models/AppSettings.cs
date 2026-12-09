@@ -41,6 +41,9 @@ namespace Blockx.Models
         /// <summary>Abstand, der beim Einrasten zwischen den Blöcken bleibt (in WPF-Einheiten, 0 – 40).</summary>
         public double SnapGap { get; set; } = 12;
 
+        /// <summary>Beim Ziehen am Rand rastet die Größe an ganzen Symbolspalten und -zeilen ein.</summary>
+        public bool SnapSizeToItems { get; set; } = true;
+
         /// <summary>
         /// Merkt sich, dass Blockx die Desktop-Symbole versteckt hat – damit sie nach einem
         /// Absturz beim nächsten Start wieder eingeblendet werden.

@@ -35,6 +35,9 @@ angezeigt und lässt sich scrollen.
   (daneben, darüber, darunter, Kanten bündig) und an den Bildschirmrändern ein – mit einem einstellbaren
   Abstand, damit sie sich nie berühren. Jeder Block bleibt einzeln verschiebbar; mit gedrückter
   <kbd>Strg</kbd>-Taste ganz ohne Magnet. Einstellungen → *Allgemein* → *Anordnen*.
+- **Größe rastet an den Symbolen ein**: Beim Ziehen am Rand passen immer ganze Symbolspalten und -zeilen in
+  den Block – keine halb abgeschnittenen Symbole, kein leerer Rest. Liegt ein anderer Block in der Nähe, hat
+  der Magnet Vorrang; mit <kbd>Strg</kbd> frei. Abschaltbar unter Einstellungen → *Allgemein* → *Anordnen*.
 - **Titelleiste optional**: Einstellungen → *Design* → *Titelleiste anzeigen* (für alle Blöcke) oder je
   Block per Rechtsklick → *Ansicht* → *Titelleiste*. Blöcke mit mehreren Tabs zeigen sie immer, weil dort
   die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block am Griff am oberen Rand (der kleine Balken,
@@ -84,7 +87,7 @@ angezeigt und lässt sich scrollen.
 | Aktion | So geht's |
 |---|---|
 | Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand oder freie Stelle im Block ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
-| Block‑Größe ändern | Am Rand ziehen |
+| Block‑Größe ändern | Am Rand ziehen – rastet an ganzen Symbolspalten und -zeilen ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
 | Tab wechseln | Klick auf den Reiter in der Titelleiste |
@@ -259,5 +262,9 @@ src/Blockx/
 23. Ein Programm öffnen, in der Taskleiste über sein Symbol und dann über die Vorschau fahren → die Blöcke
     bleiben sichtbar, das Programmfenster liegt darüber. Ganz rechts unten in die Ecke der Taskleiste fahren
     („Desktop kurz anzeigen“) → die Blöcke bleiben sichtbar.
+24. Block mit vielen Dateien am rechten Rand ziehen → die Breite springt spaltenweise, keine halben Symbole.
+    Am unteren Rand ziehen → der Block endet immer unter einer ganzen Symbolzeile (auch mit leeren Zeilen
+    darunter). Neben einem anderen Block → er rastet am Nachbarn ein. Mit <kbd>Strg</kbd> frei. In der
+    Listen‑ oder Detailansicht rastet nur die Höhe zeilenweise.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

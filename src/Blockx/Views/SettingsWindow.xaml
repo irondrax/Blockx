@@ -359,6 +359,10 @@
                             </Grid>
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
                                        Text="Beim Verschieben und beim Ändern der Größe rasten Blöcke ein und halten diesen Abstand zueinander. Jeder Block bleibt einzeln verschiebbar – mit gedrückter Strg-Taste ganz ohne Magnet." />
+                            <CheckBox x:Name="SnapSizeBox" Margin="0,12,0,0"
+                                      Content="Größe beim Ziehen am Rand an den Symbolen ausrichten (ganze Spalten und Zeilen)" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
+                                       Text="Keine halb abgeschnittenen Symbole und kein leerer Rest am Rand. Liegt ein anderer Block in der Nähe, hat der Magnet Vorrang. Mit gedrückter Strg-Taste frei." />
                         </StackPanel>
                     </Border>
 

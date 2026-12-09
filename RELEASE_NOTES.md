@@ -6,3 +6,7 @@
 
 **Privatmodus reagiert sofort**
 - Verlässt die Maus einen Block, sind seine Dateien sofort wieder verdeckt – ohne Verzögerung.
+
+**Größe rastet an den Symbolen ein**
+- Ziehst du einen Block am Rand größer oder kleiner, passen immer ganze Symbolspalten und -zeilen hinein – keine halb abgeschnittenen Symbole, kein leerer Rest am Rand.
+- Liegt ein anderer Block in der Nähe, hat der Magnet Vorrang. Mit gedrückter Strg-Taste änderst du die Größe frei. Abschaltbar unter Einstellungen → *Allgemein* → *Anordnen*.
