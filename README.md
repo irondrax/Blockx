@@ -275,5 +275,7 @@ src/Blockx/
     folgen. *Abbrechen* → das alte Design ist zurück.
 26. Einen Block neben normale Desktopsymbole legen → die Beschriftungen haben dieselbe Schrift, Größe, Schärfe
     und denselben Schatten.
+27. Einstellungen öffnen, einen Regler verschieben, Fenster mit dem X schließen → Rückfrage. *Ja* → Änderung
+    bleibt; *Nein* → altes Design ist zurück; *Abbrechen* → Fenster bleibt offen. Ohne Änderung → keine Rückfrage.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

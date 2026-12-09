@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -34,6 +35,7 @@ namespace Blockx.Views
         private FenceAppearance _current;
         private bool _ready;
         private bool _updateBusy;
+        private bool _closeWithoutAsking;
         private readonly CancellationTokenSource _closing = new();
 
         public SettingsWindow(App app)
@@ -73,7 +75,21 @@ namespace Blockx.Views
             {
                 if (_updateBusy && MessageBox.Show(this, "Das Update wird gerade heruntergeladen. Abbrechen?", "Blockx",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
                     e.Cancel = true;
+                    return;
+                }
+
+                // Geändert, aber weder „OK“ noch „Übernehmen“ geklickt -> nachfragen
+                if (_closeWithoutAsking || _app.IsShuttingDown || !HasUnsavedChanges())
+                    return;
+                var answer = MessageBox.Show(this,
+                    "Du hast Einstellungen geändert, aber noch nicht übernommen.\n\nSollen die Änderungen übernommen werden?",
+                    "Blockx – Einstellungen", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes)
+                    Apply();
+                else if (answer != MessageBoxResult.No)
+                    e.Cancel = true; // Abbrechen: Fenster bleibt offen
             };
 
             ShowUpdateState();
@@ -225,13 +241,42 @@ namespace Blockx.Views
             _app.ApplyAppearanceToAll();
         }
 
+        /// <summary>Unterscheiden sich die Eingaben von den gespeicherten Einstellungen?</summary>
+        private bool HasUnsavedChanges()
+        {
+            var settings = _app.Settings;
+            string Json(FenceAppearance a) => JsonSerializer.Serialize(a.Normalized(), SettingsStore.Options);
+            if (Json(_current) != Json(_app.Appearance))
+                return true;
+
+            var arrange = ArrangeCombo.SelectedIndex switch
+            {
+                1 => ArrangeOnExit.Always,
+                2 => ArrangeOnExit.Never,
+                _ => ArrangeOnExit.Ask
+            };
+            return settings.HideOnDesktopDoubleClick != (DoubleClickBox.IsChecked == true)
+                || settings.SnapBlocks != (SnapBox.IsChecked == true)
+                || settings.SnapSizeToItems != (SnapSizeBox.IsChecked == true)
+                || Math.Abs(settings.SnapGap - GapSlider.Value) > 0.01
+                || settings.PrivacyMode != (PrivacyBox.IsChecked == true)
+                || settings.ArrangeIconsOnExit != arrange
+                || settings.CheckForUpdates != (AutoUpdateBox.IsChecked == true)
+                || Autostart.IsEnabled != (AutostartBox.IsChecked == true);
+        }
+
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
             Apply();
             Close();
         }
 
-        private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+        /// <summary>„Abbrechen“ verwirft ausdrücklich – ohne Rückfrage.</summary>
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            _closeWithoutAsking = true;
+            Close();
+        }
 
         private void Apply_Click(object sender, RoutedEventArgs e) => Apply();
 

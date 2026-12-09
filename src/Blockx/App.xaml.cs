@@ -44,6 +44,9 @@ namespace Blockx
         private DispatcherTimer? _layoutTimer;
         private DispatcherTimer? _pruneTimer;
         private SettingsWindow? _settingsWindow;
+
+        /// <summary>Blockx wird gerade beendet (Tray → Beenden, Neustart nach Update) – keine Rückfragen mehr.</summary>
+        public bool IsShuttingDown { get; private set; }
         private DispatcherTimer? _updateTimer;
         private DispatcherTimer? _monitorTimer;
         private DispatcherTimer? _snapshotTimer;
@@ -274,6 +277,7 @@ namespace Blockx
                     DesktopIcons.SetVisible(true);
                 DesktopFolderView.ArrangeAllIcons();
             }
+            IsShuttingDown = true;
             Shutdown();
         }
 
@@ -350,6 +354,7 @@ namespace Blockx
         public void RestartAfterUpdate()
         {
             Updater.RestartIntoNewVersion();
+            IsShuttingDown = true;
             Shutdown();
         }
 
