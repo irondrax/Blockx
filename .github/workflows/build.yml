@@ -1,16 +1,27 @@
 name: Build
 
 # Jeder Push baut eine Blockx.exe als Artefakt.
-# Ein Tag wie „v1.4.0“ erstellt zusätzlich ein GitHub-Release – das findet der Updater in Blockx.
+# Für den Updater in Blockx braucht es ein GitHub-Release mit der Blockx.exe. Zwei Wege:
+#  - Tag wie „v1.4.0“ pushen → das Release wird automatisch erstellt.
+#  - Auf GitHub unter „Releases → Draft a new release“ ein Release mit neuem Tag veröffentlichen
+#    → die Blockx.exe wird automatisch an dieses Release angehängt.
 on:
   push:
     branches: ["**"]
     tags: ["v*"]
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Ein im Browser veröffentlichtes Release löst zwei Ereignisse aus (Tag + Release) –
+# Läufe für denselben Tag deshalb nacheinander statt gleichzeitig ausführen.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -50,13 +61,17 @@ jobs:
           name: Blockx-win-x64
           path: publish/Blockx.exe
 
-      - name: GitHub-Release erstellen
+      - name: GitHub-Release erstellen bzw. Blockx.exe anhängen
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" publish/Blockx.exe
-          --repo "$GITHUB_REPOSITORY"
-          --title "Blockx ${GITHUB_REF_NAME#v}"
-          --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" publish/Blockx.exe --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" publish/Blockx.exe \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Blockx ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi
