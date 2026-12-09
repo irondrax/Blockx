@@ -18,6 +18,7 @@ namespace Blockx.Native
         public const int WM_WINDOWPOSCHANGED = 0x0047;
         public const int WM_SIZING = 0x0214;
         public const int VK_ESCAPE = 0x1B;
+        public const int DWMWA_EXCLUDED_FROM_PEEK = 12;
         public const int GWL_STYLE = -16;
         public const long WS_MAXIMIZEBOX = 0x00010000;
         public const long WS_MINIMIZEBOX = 0x00020000;
@@ -283,6 +284,9 @@ namespace Blockx.Native
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool IsWindowArranged(IntPtr hWnd);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         // ---------- Bildschirme ----------
         public const uint MONITOR_DEFAULTTONULL = 0;

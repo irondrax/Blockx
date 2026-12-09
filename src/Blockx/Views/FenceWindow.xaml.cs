@@ -270,6 +270,7 @@ namespace Blockx.Views
                 NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER
                 | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
 
+            ExcludeFromPeek();
             AttachToDesktop();
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
 
@@ -278,6 +279,25 @@ namespace Blockx.Views
                 StoreHomePlacement();
             ApplyPlacement();
             UpdateGlass();
+        }
+
+        /// <summary>
+        /// Block bleibt sichtbar, wenn Windows per Aero Peek nur ein Fenster zeigt
+        /// (Maus über einer Vorschau in der Taskleiste oder „Desktop kurz anzeigen“).
+        /// </summary>
+        private void ExcludeFromPeek()
+        {
+            try
+            {
+                int on = 1;
+                int hr = NativeMethods.DwmSetWindowAttribute(_hwnd, NativeMethods.DWMWA_EXCLUDED_FROM_PEEK, ref on, sizeof(int));
+                if (hr != 0)
+                    Log.Error($"Block konnte nicht von Aero Peek ausgenommen werden (0x{hr:X8})");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Block konnte nicht von Aero Peek ausgenommen werden", ex);
+            }
         }
 
         /// <summary>

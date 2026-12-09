@@ -68,8 +68,8 @@ angezeigt und lässt sich scrollen.
 - **Doppelklick auf eine freie Stelle des Desktops** blendet alle Blöcke *und* die
   Desktop‑Symbole aus – nur das Hintergrundbild bleibt. Ein weiterer Doppelklick holt alles zurück.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
-- Blöcke bleiben bei **Win + D** („Desktop anzeigen“) sichtbar und liegen immer unter
-  allen anderen Fenstern.
+- Blöcke bleiben bei **Win + D** („Desktop anzeigen“) und bei der **Fenster-Vorschau der Taskleiste**
+  (Aero Peek) sichtbar und liegen immer unter allen anderen Fenstern.
 - **Tray‑Symbol** mit Menü; Linksklick blendet ebenfalls aus/ein.
 - **Autostart** mit Windows (in den Einstellungen unter *Allgemein*).
 - **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
@@ -254,5 +254,8 @@ src/Blockx/
 22. Titelleiste ausschalten und einen Block ganz mit Dateien füllen. Maus über den Block → oben erscheint ein
     kleiner Balken. Knapp darunter ziehen → der Block lässt sich verschieben und rastet magnetisch ein.
     Ganz oben am Rand ziehen → die Größe ändert sich. Doppelklick auf den Griff → Block umbenennen.
+23. Ein Programm öffnen, in der Taskleiste über sein Symbol und dann über die Vorschau fahren → die Blöcke
+    bleiben sichtbar, das Programmfenster liegt darüber. Ganz rechts unten in die Ecke der Taskleiste fahren
+    („Desktop kurz anzeigen“) → die Blöcke bleiben sichtbar.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

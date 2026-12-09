@@ -7,6 +7,9 @@
 **Verschieben ohne Titelleiste**
 - Blöcke ohne Titelleiste haben am oberen Rand einen Griff (ein kleiner Balken, der beim Darüberfahren erscheint). Daran lässt sich der Block auch dann verschieben, wenn er ganz mit Dateien gefüllt ist. Ganz oben am Rand änderst du weiterhin die Größe.
 
+**Blöcke bleiben bei der Taskleisten-Vorschau sichtbar**
+- Fährst du über die Fenster-Vorschau eines Programms in der Taskleiste (Aero Peek) oder über „Desktop kurz anzeigen“, verschwinden die Blöcke nicht mehr – sie bleiben wie ein Teil des Desktops stehen.
+
 **Tägliche Layout-Snapshots**
 - Blockx sichert einmal am Tag das komplette Layout: Positionen, Tabs, Dateizuordnung, Ordner-Tabs, Ansicht und Sortierung.
 - Einstellungen → *Layouts* zeigt alle Snapshots mit einer kleinen Vorschau. Ein Klick stellt das Layout wieder her, *Jetzt Snapshot erstellen* sichert sofort.
