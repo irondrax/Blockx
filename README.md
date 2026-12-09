@@ -37,7 +37,9 @@ angezeigt und lässt sich scrollen.
   <kbd>Strg</kbd>-Taste ganz ohne Magnet. Einstellungen → *Allgemein* → *Anordnen*.
 - **Titelleiste optional**: Einstellungen → *Design* → *Titelleiste anzeigen* (für alle Blöcke) oder je
   Block per Rechtsklick → *Ansicht* → *Titelleiste*. Blöcke mit mehreren Tabs zeigen sie immer, weil dort
-  die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block.
+  die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block am Griff am oberen Rand (der kleine Balken,
+  der beim Darüberfahren erscheint – ganz oben am Rand änderst du weiter die Größe) oder an einer freien
+  Stelle im Block.
 - **Kein Windows-Kacheln**: Blöcke lassen sich nicht von Windows 11 andocken oder kacheln – kein
   Snap-Layout am oberen Rand, keine halbe Bildschirmbreite am Rand, kein <kbd>Win</kbd> + Pfeiltaste.
 - **Layout-Snapshots**: Blockx sichert einmal am Tag das komplette Layout – Positionen, Tabs,
@@ -80,7 +82,7 @@ angezeigt und lässt sich scrollen.
 
 | Aktion | So geht's |
 |---|---|
-| Block verschieben | Titelleiste ziehen – ohne Titelleiste: freie Stelle im Block ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
+| Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand oder freie Stelle im Block ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block‑Größe ändern | Am Rand ziehen |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
@@ -249,5 +251,8 @@ src/Blockx/
 21. Tray → *Privatmodus* → Blöcke zeigen nur Platzhalter, Tooltips verraten nichts. Maus über einen Block →
     seine Dateien erscheinen; Maus weg → nach kurzer Zeit wieder Platzhalter. Datei auf einen Block ziehen →
     Inhalt wird sichtbar.
+22. Titelleiste ausschalten und einen Block ganz mit Dateien füllen. Maus über den Block → oben erscheint ein
+    kleiner Balken. Knapp darunter ziehen → der Block lässt sich verschieben und rastet magnetisch ein.
+    Ganz oben am Rand ziehen → die Größe ändert sich. Doppelklick auf den Griff → Block umbenennen.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

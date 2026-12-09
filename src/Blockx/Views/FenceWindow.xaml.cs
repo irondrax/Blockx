@@ -974,8 +974,9 @@ namespace Blockx.Views
             TitleText.ToolTip = Tab.IsPortal && !_app.Settings.PrivacyMode ? _currentFolder : null;
             TitleText.Visibility = !hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             bool showBar = editing || IsTitleBarShown;
-            TitleRow.Height = new GridLength(showBar ? 30 : 0);
+            TitleRow.Height = new GridLength(showBar ? 30 : 14);
             TitleBar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
+            MoveGrip.Visibility = showBar ? Visibility.Collapsed : Visibility.Visible;
             TabStrip.Visibility = hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             if (hasTabs)
                 RebuildTabStrip(title);

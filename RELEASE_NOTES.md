@@ -4,6 +4,9 @@
 - Blöcke lassen sich nicht mehr versehentlich von Windows andocken: kein Snap-Layout am oberen Bildschirmrand, keine halbe Bildschirmbreite am Rand, kein Kacheln mit Win + Pfeiltaste.
 - Esc während des Verschiebens setzt den Block an seinen Platz zurück.
 
+**Verschieben ohne Titelleiste**
+- Blöcke ohne Titelleiste haben am oberen Rand einen Griff (ein kleiner Balken, der beim Darüberfahren erscheint). Daran lässt sich der Block auch dann verschieben, wenn er ganz mit Dateien gefüllt ist. Ganz oben am Rand änderst du weiterhin die Größe.
+
 **Tägliche Layout-Snapshots**
 - Blockx sichert einmal am Tag das komplette Layout: Positionen, Tabs, Dateizuordnung, Ordner-Tabs, Ansicht und Sortierung.
 - Einstellungen → *Layouts* zeigt alle Snapshots mit einer kleinen Vorschau. Ein Klick stellt das Layout wieder her, *Jetzt Snapshot erstellen* sichert sofort.

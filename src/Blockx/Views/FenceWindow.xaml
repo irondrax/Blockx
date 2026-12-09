@@ -413,6 +413,32 @@
                 </Grid>
             </Border>
 
+            <!-- Ohne Titelleiste: Griff am oberen Rand zum Verschieben (die obersten Pixel ändern weiter die Größe) -->
+            <Border x:Name="MoveGrip"
+                    Background="Transparent"
+                    Cursor="SizeAll"
+                    Visibility="Collapsed"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Border Width="36" Height="4" CornerRadius="2"
+                        VerticalAlignment="Bottom" Margin="0,0,0,3"
+                        IsHitTestVisible="False"
+                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Opacity" Value="0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Opacity" Value="0.3" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=MoveGrip}" Value="True">
+                                    <Setter Property="Opacity" Value="0.75" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+            </Border>
+
             <TextBlock x:Name="EmptyHint"
                        Grid.Row="1"
                        Text="Dateien hierher ziehen"
