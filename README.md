@@ -273,5 +273,7 @@ src/Blockx/
     Glanz oben und einem Rand, an dem der Hintergrund gestaucht erscheint. Maus über einen Block bewegen → die
     Lichtkante wandert zur Maus. Block über einen bunten Bereich des Hintergrundbilds ziehen → Farben und Rand
     folgen. *Abbrechen* → das alte Design ist zurück.
+26. Einen Block neben normale Desktopsymbole legen → die Beschriftungen haben dieselbe Schrift, Größe, Schärfe
+    und denselben Schatten.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

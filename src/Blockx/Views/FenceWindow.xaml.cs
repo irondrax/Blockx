@@ -101,6 +101,10 @@ namespace Blockx.Views
             Config = config;
             InitializeComponent();
 
+            // Dieselbe Schrift wie die Beschriftungen der Desktopsymbole (normalerweise Segoe UI)
+            if (SystemFonts.IconFontFamily is FontFamily iconFont && !string.IsNullOrWhiteSpace(iconFont.Source))
+                FontFamily = iconFont;
+
             _colorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             _colorTimer.Tick += (_, _) =>
             {
@@ -924,9 +928,7 @@ namespace Blockx.Views
             {
                 _darkText = darkText;
                 Foreground = darkText ? new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)) : Brushes.White;
-                Resources["ItemTextEffect"] = darkText
-                    ? null
-                    : new DropShadowEffect { ShadowDepth = 1, BlurRadius = 3, Opacity = 0.9, Color = Colors.Black };
+                Resources["ItemTextEffect"] = darkText ? null : CreateTextShadow();
             }
 
             // Rahmen
@@ -935,6 +937,10 @@ namespace Blockx.Views
                 ? Color.FromArgb(borderAlpha, 0, 0, 0)
                 : Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
         }
+
+        /// <summary>Enger, kräftiger Schatten wie bei den Beschriftungen der Desktopsymbole.</summary>
+        private static DropShadowEffect CreateTextShadow() =>
+            new() { Direction = 315, ShadowDepth = 1, BlurRadius = 2, Opacity = 1, Color = Colors.Black };
 
         /// <summary>Farbe nach Verschieben/Größe/Bildwechsel nachführen – höchstens alle 150 ms.</summary>
         private void ScheduleColorUpdate()

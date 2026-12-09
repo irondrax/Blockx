@@ -12,8 +12,10 @@
         MinHeight="120"
         AllowDrop="True"
         Foreground="White"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontFamily="Segoe UI"
         FontSize="12"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextHintingMode="Fixed"
         UseLayoutRounding="True">
 
     <WindowChrome.WindowChrome>
@@ -26,7 +28,7 @@
 
     <Window.Resources>
         <!-- Schatten unter hellem Text; wird bei hellem Hintergrund aus dem Code entfernt -->
-        <DropShadowEffect x:Key="ItemTextEffect" ShadowDepth="1" BlurRadius="3" Opacity="0.9" Color="Black" />
+        <DropShadowEffect x:Key="ItemTextEffect" Direction="315" ShadowDepth="1" BlurRadius="2" Opacity="1" Color="Black" />
 
         <!-- schmale, moderne Scrollleiste -->
         <Style x:Key="SlimThumb" TargetType="Thumb">
