@@ -1217,7 +1217,7 @@ namespace Blockx.Views
                 {
                     Text = active ? activeTitle : tab.Name,
                     FontSize = TitleText.FontSize,
-                    FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+                    FontWeight = FontWeights.Normal,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center

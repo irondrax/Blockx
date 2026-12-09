@@ -444,7 +444,7 @@
                                Grid.Column="1"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Center"
-                               FontWeight="SemiBold"
+                               FontWeight="Normal"
                                FontSize="13"
                                TextTrimming="CharacterEllipsis"
                                Effect="{DynamicResource ItemTextEffect}" />
@@ -453,7 +453,7 @@
                              Visibility="Collapsed"
                              VerticalAlignment="Center"
                              HorizontalContentAlignment="Center"
-                             FontWeight="SemiBold"
+                             FontWeight="Normal"
                              FontSize="13"
                              Padding="2,1"
                              KeyDown="TitleEditor_KeyDown"

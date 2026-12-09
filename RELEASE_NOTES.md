@@ -14,3 +14,6 @@
 **Neuer Stil: Liquid Glass**
 - Einstellungen → *Design* → *Stil* → *Liquid Glass*: Die Blöcke werden zu klarem Glas wie bei iOS 26 – mit kräftigeren Farben dahinter, einer hellen Lichtkante und Glanz, einem Rand, an dem der Hintergrund um die Kante fließt, und einem Licht, das der Maus folgt.
 - Beim Einschalten werden passende Werte für Deckkraft, Glaseffekt, Ecken, Rahmen und Titelleiste gesetzt; danach ist alles frei einstellbar.
+
+**Feinschliff**
+- Die Schrift in Titelleiste und Reitern ist etwas schlanker. Der aktive Reiter bleibt durch seinen hellen Hintergrund erkennbar.
