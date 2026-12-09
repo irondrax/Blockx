@@ -10,11 +10,17 @@
     <AssemblyName>Blockx</AssemblyName>
     <RootNamespace>Blockx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
     <Version>1.6.0</Version>
     <Product>Blockx</Product>
     <Description>Ordnet den Windows-Desktop in Blöcken – ähnlich wie Fences.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Programmsymbol: für Fenster (Taskleiste, Titelleiste) und Tray -->
+    <Resource Include="Assets\Blockx.ico" />
+  </ItemGroup>
 
 </Project>

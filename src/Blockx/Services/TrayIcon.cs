@@ -22,7 +22,7 @@ namespace Blockx.Services
         public TrayIcon(App app)
         {
             _app = app;
-            _icon = CreateIcon();
+            _icon = LoadIcon();
 
             var menu = new ContextMenuStrip();
             var settingsItem = new ToolStripMenuItem("Einstellungen…", null, (_, _) => _app.OpenSettings());
@@ -67,7 +67,26 @@ namespace Blockx.Services
             };
         }
 
-        /// <summary>Zeichnet das Programmsymbol (vier abgerundete Blöcke) zur Laufzeit.</summary>
+        /// <summary>Programmsymbol aus Assets\Blockx.ico – in passender Größe, damit es auch bei hoher Skalierung scharf ist.</summary>
+        private static Icon LoadIcon()
+        {
+            try
+            {
+                var resource = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Blockx.ico"));
+                if (resource != null)
+                {
+                    using var stream = resource.Stream;
+                    return new Icon(stream, SystemInformation.SmallIconSize);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Programmsymbol konnte nicht geladen werden", ex);
+            }
+            return CreateIcon();
+        }
+
+        /// <summary>Rückfallebene: zeichnet das Programmsymbol (vier abgerundete Blöcke) zur Laufzeit.</summary>
         private static Icon CreateIcon()
         {
             using var bmp = new Bitmap(32, 32);

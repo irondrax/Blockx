@@ -18,3 +18,6 @@
 **Privatmodus**
 - Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*: Die Blöcke zeigen nur neutrale Platzhalter statt Dateinamen und Symbolen.
 - Fährst du mit der Maus über einen Block, erscheinen seine Dateien; danach werden sie wieder verdeckt.
+
+**Blockx-Logo überall**
+- Einstellungsfenster, Dialoge und die Programmdatei zeigen jetzt das Blockx-Logo – in der Taskleiste, in der Titelleiste und im Explorer. Das Tray-Symbol ist bei hoher Bildschirmskalierung schärfer.

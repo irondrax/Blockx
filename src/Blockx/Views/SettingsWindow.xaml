@@ -1,6 +1,7 @@
 <Window x:Class="Blockx.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/Assets/Blockx.ico"
         Title="Blockx – Einstellungen"
         Width="640"
         Height="600"
