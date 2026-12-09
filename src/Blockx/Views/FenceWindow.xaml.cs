@@ -20,8 +20,8 @@ using Blockx.Services;
 namespace Blockx.Views
 {
     /// <summary>
-    /// Ein Block auf dem Desktop. Zeigt den Inhalt eines echten Ordners an;
-    /// Dateien, die hineingezogen werden, werden in diesen Ordner verschoben.
+    /// Ein Block auf dem Desktop. Zeigt eine Auswahl von Desktop-Dateien sortiert und scrollbar an.
+    /// Die Dateien bleiben im Desktop-Ordner; ihre echten Desktop-Symbole liegen verdeckt hinter dem Block.
     /// </summary>
     public partial class FenceWindow : Window
     {
@@ -29,7 +29,6 @@ namespace Blockx.Views
         private readonly ObservableCollection<FenceItem> _items = new();
         private readonly DispatcherTimer _refreshTimer;
 
-        private FileSystemWatcher? _watcher;
         private IntPtr _hwnd;
         private int _iconGeneration;
 
@@ -58,12 +57,7 @@ namespace Blockx.Views
             };
 
             SourceInitialized += OnSourceInitialized;
-            Loaded += (_, _) =>
-            {
-                Refresh();
-                StartWatcher();
-            };
-            Closed += (_, _) => StopWatcher();
+            Loaded += (_, _) => Refresh();
             LocationChanged += (_, _) => SavePlacement();
             SizeChanged += (_, _) => SavePlacement();
             StateChanged += (_, _) =>
@@ -165,6 +159,7 @@ namespace Blockx.Views
             Config.Width = ActualWidth;
             Config.Height = ActualHeight;
             _app.SaveSettingsDelayed();
+            _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
         }
 
         /// <summary>Setzt Hintergrundfarbe und -deckkraft und wählt eine gut lesbare Schriftfarbe.</summary>
@@ -204,22 +199,19 @@ namespace Blockx.Views
             double offset = scrollViewer?.VerticalOffset ?? 0;
 
             var list = new List<FenceItem>();
-            try
+            foreach (var path in Config.Items)
             {
-                var dir = new DirectoryInfo(Config.FolderPath);
-                if (!dir.Exists)
-                    dir.Create();
-                foreach (var info in dir.EnumerateFileSystemInfos())
+                try
                 {
-                    // wie der Explorer: versteckte und Systemdateien (desktop.ini …) nicht anzeigen
-                    if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
-                        continue;
-                    list.Add(FenceItem.From(info));
+                    if (Directory.Exists(path))
+                        list.Add(FenceItem.From(new DirectoryInfo(path)));
+                    else if (File.Exists(path))
+                        list.Add(FenceItem.From(new FileInfo(path)));
                 }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Ordner konnte nicht gelesen werden: {Config.FolderPath}", ex);
+                catch (Exception ex)
+                {
+                    Log.Error($"Datei konnte nicht gelesen werden: {path}", ex);
+                }
             }
 
             var sorted = FenceItem.Sort(list, Config.SortBy, Config.SortDescending);
@@ -250,46 +242,6 @@ namespace Blockx.Views
                     if (generation == _iconGeneration)
                         item.Icon = ShellIcons.Get(item.Path, item.Modified);
                 });
-            }
-        }
-
-        public void StartWatcher()
-        {
-            StopWatcher();
-            try
-            {
-                Directory.CreateDirectory(Config.FolderPath);
-                _watcher = new FileSystemWatcher(Config.FolderPath)
-                {
-                    IncludeSubdirectories = false,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite
-                                   | NotifyFilters.Size | NotifyFilters.Attributes
-                };
-                FileSystemEventHandler changed = (_, _) => Dispatcher.BeginInvoke(ScheduleRefresh);
-                _watcher.Created += changed;
-                _watcher.Deleted += changed;
-                _watcher.Changed += changed;
-                _watcher.Renamed += (_, _) => Dispatcher.BeginInvoke(ScheduleRefresh);
-                _watcher.Error += (_, _) => Dispatcher.BeginInvoke(() =>
-                {
-                    StartWatcher();
-                    ScheduleRefresh();
-                });
-                _watcher.EnableRaisingEvents = true;
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Ordnerüberwachung fehlgeschlagen: {Config.FolderPath}", ex);
-            }
-        }
-
-        public void StopWatcher()
-        {
-            if (_watcher != null)
-            {
-                _watcher.EnableRaisingEvents = false;
-                _watcher.Dispose();
-                _watcher = null;
             }
         }
 
@@ -366,8 +318,12 @@ namespace Blockx.Views
                 return DragDropEffects.None;
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
                 return DragDropEffects.None;
-            if (files.All(f => FileOps.IsSamePath(Path.GetDirectoryName(f), Config.FolderPath)))
+            if (files.All(f => Config.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
                 return DragDropEffects.None;
+
+            // Dateien vom Desktop werden nur zugeordnet, nicht verschoben
+            if (files.All(DesktopFiles.IsOnDesktop))
+                return e.AllowedEffects.HasFlag(DragDropEffects.Move) ? DragDropEffects.Move : DragDropEffects.Copy;
 
             bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
             if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
@@ -395,14 +351,34 @@ namespace Blockx.Views
             if (effect == DragDropEffects.None || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
                 return;
 
-            // Erst nach dem Ende des Drag-Vorgangs verschieben, damit die Quelle (z. B. der Desktop)
-            // nicht blockiert wird, während Windows eventuell einen „Ersetzen?“-Dialog zeigt.
-            bool copy = effect == DragDropEffects.Copy;
-            Dispatcher.BeginInvoke(() =>
+            // Wir melden der Quelle „nichts passiert“ (Effects = None), damit z. B. der Desktop
+            // die Datei nicht selbst verschiebt. Die eigentliche Arbeit folgt nach dem Drag-Vorgang.
+            bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+            Dispatcher.BeginInvoke(() => AcceptFiles(files, copy));
+        }
+
+        /// <summary>
+        /// Wie bei Fences: Dateien, die schon auf dem Desktop liegen, werden nur dem Block zugeordnet.
+        /// Dateien aus anderen Ordnern werden zuerst auf den Desktop verschoben (Strg = kopiert).
+        /// </summary>
+        private void AcceptFiles(string[] files, bool copy)
+        {
+            var onDesktop = files.Where(DesktopFiles.IsOnDesktop).ToList();
+            var external = files.Where(f => !DesktopFiles.IsOnDesktop(f)).ToList();
+            var toAssign = new List<string>(onDesktop);
+
+            if (external.Count > 0)
             {
-                FileOps.TransferInto(files, Config.FolderPath, copy);
-                ScheduleRefresh();
-            });
+                var desktop = DesktopFiles.UserDesktop;
+                FileOps.TransferInto(external, desktop, copy);
+                foreach (var source in external)
+                {
+                    var target = Path.Combine(desktop, Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar)));
+                    if (DesktopFiles.Exists(target))
+                        toAssign.Add(target);
+                }
+            }
+            _app.Assign(toAssign, this);
         }
 
         // =====================================================================
@@ -460,6 +436,16 @@ namespace Blockx.Views
             try
             {
                 DragDrop.DoDragDrop(ItemsList, data, DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
+
+                // Auf den freien Desktop gezogen? -> aus dem Block nehmen und dort ablegen
+                if (NativeMethods.GetCursorPos(out var cursor)
+                    && DesktopHook.IsDesktopWindow(NativeMethods.WindowFromPoint(cursor)))
+                {
+                    var spacing = DesktopFolderView.GetSpacing();
+                    cursor.X -= spacing.X / 2;
+                    cursor.Y -= spacing.Y / 4;
+                    _app.Unassign(paths.Where(DesktopFiles.Exists).ToList(), cursor);
+                }
             }
             catch (Exception ex)
             {
@@ -531,7 +517,7 @@ namespace Blockx.Views
                 Process.Start(new ProcessStartInfo(item.Path)
                 {
                     UseShellExecute = true,
-                    WorkingDirectory = Config.FolderPath
+                    WorkingDirectory = Path.GetDirectoryName(item.Path) ?? ""
                 });
             }
             catch (Exception ex)
@@ -569,6 +555,15 @@ namespace Blockx.Views
                 MessageBox.Show($"Umbenennen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             ScheduleRefresh();
+        }
+
+        /// <summary>Nimmt Dateien aus dem Block; ihre Symbole erscheinen rechts neben dem Block auf dem Desktop.</summary>
+        private void RemoveFromFence(IReadOnlyCollection<FenceItem> items)
+        {
+            NativeMethods.POINT? place = null;
+            if (NativeMethods.GetWindowRect(_hwnd, out var rect))
+                place = new NativeMethods.POINT { X = rect.Right + 16, Y = rect.Top };
+            _app.Unassign(items.Select(i => i.Path).ToList(), place);
         }
 
         private void RecycleItems(IReadOnlyCollection<FenceItem> items)
@@ -624,6 +619,7 @@ namespace Blockx.Views
             menu.Items.Add(open);
             menu.Items.Add(MenuEntry("Im Explorer anzeigen", () => ShowInExplorer(first)));
             menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
             menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1, "F2"));
             menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
             menu.Items.Add(new Separator());
@@ -650,7 +646,7 @@ namespace Blockx.Views
             menu.Items.Add(MenuEntry("Farbe und Transparenz…", ShowAppearanceDialog));
             menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry("Ordner im Explorer öffnen", OpenFolder));
+            menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
             menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Block entfernen…", () => _app.DeleteFence(this)));
@@ -706,7 +702,7 @@ namespace Blockx.Views
         {
             try
             {
-                Process.Start("explorer.exe", $"\"{Config.FolderPath}\"");
+                Process.Start("explorer.exe", $"\"{DesktopFiles.UserDesktop}\"");
             }
             catch (Exception ex)
             {

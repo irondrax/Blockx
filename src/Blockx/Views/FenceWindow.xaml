@@ -9,7 +9,7 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         MinWidth="150"
-        MinHeight="90"
+        MinHeight="120"
         AllowDrop="True"
         Foreground="White"
         FontFamily="Segoe UI Variable Text, Segoe UI"

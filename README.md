@@ -7,10 +7,14 @@ angezeigt und lässt sich scrollen.
 ## Funktionen
 
 - **Blöcke anlegen** über das Tray‑Symbol oder per Rechtsklick in einen Block → *Neuer Block…*
-- **Dateien hineinziehen** – vom Desktop, aus dem Explorer oder aus einem anderen Block.
-  Die Datei wird **wirklich in den Ordner des Blocks verschoben** (mit <kbd>Strg</kbd> kopiert).
-  Jeder Block ist ein echter Ordner unter `%USERPROFILE%\Blockx\<Blockname>`.
-- **Herausziehen** zurück auf den Desktop, in den Explorer oder in einen anderen Block.
+- **Dateien bleiben auf dem Desktop – wie bei Fences.** Ein Block merkt sich nur, welche
+  Desktop-Dateien er anzeigt. Es gibt keine Unterordner und nichts wird versteckt; im Explorer
+  siehst du unter „Desktop“ weiterhin alle Dateien ganz normal.
+- **Dateien hineinziehen**: Desktop-Dateien werden nur dem Block zugeordnet. Dateien aus anderen
+  Ordnern werden – wie bei Fences – auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
+  und dem Block zugeordnet.
+- **Herausziehen** auf den Desktop (das Symbol erscheint dort, wo du loslässt), in einen
+  anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
   (Ordner stehen immer oben, Namen werden „natürlich“ sortiert: *Datei2* vor *Datei10*).
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
@@ -39,7 +43,26 @@ angezeigt und lässt sich scrollen.
 | Alles auswählen | <kbd>Strg</kbd> + <kbd>A</kbd> |
 | Aktualisieren | <kbd>F5</kbd> |
 | Block‑Menü | Rechtsklick auf Titelleiste oder freie Fläche im Block |
-| Block entfernen | Block‑Menü → *Block entfernen…* – der Inhalt wandert zurück auf den Desktop |
+| Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
+
+## So funktioniert es
+
+Damit eine Datei nicht doppelt zu sehen ist (im Block *und* als normales Desktop‑Symbol),
+legt Blockx das echte Desktop‑Symbol **verdeckt hinter den Block**. Dazu schaltet Blockx beim
+Desktop *Symbole automatisch anordnen* und *Am Raster ausrichten* aus – genau wie Fences.
+Wird ein Block verschoben, wandern die verdeckten Symbole mit.
+
+Gut zu wissen:
+
+- Schaltest du *Symbole automatisch anordnen* von Hand wieder ein, schiebt Blockx die Symbole
+  nach ein paar Sekunden wieder hinter die Blöcke.
+- Beim Beenden über das Tray‑Menü fragt Blockx, ob die Symbole wieder ordentlich auf dem Desktop
+  angeordnet werden sollen. Sonst liegen sie gestapelt an den Stellen der Blöcke, solange Blockx
+  nicht läuft.
+- Tray → *Desktop‑Symbole ordentlich anordnen* räumt die freien Desktop‑Symbole auf.
+- Wer Blockx 1.0 genutzt hat: Dateien aus den alten Block‑Ordnern (`%USERPROFILE%\Blockx\…`)
+  werden beim ersten Start automatisch zurück auf den Desktop verschoben und bleiben ihrem Block
+  zugeordnet.
 
 ## Herunterladen
 
@@ -70,6 +93,8 @@ src/Blockx/
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/InputDialog        Namenseingabe
   Views/AppearanceDialog   Farbe & Transparenz
+  Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
+  Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2)
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
@@ -83,11 +108,13 @@ src/Blockx/
 ## Test-Checkliste (Windows 11)
 
 1. Blockx starten → ein Block „Blockx“ erscheint, Tray‑Symbol ist da.
-2. Datei vom Desktop in den Block ziehen → sie verschwindet vom Desktop und erscheint im Block
-   (und in `%USERPROFILE%\Blockx\Blockx`).
+2. Datei vom Desktop in den Block ziehen → sie erscheint im Block, das normale Desktop‑Symbol ist
+   nicht mehr zu sehen. Im Explorer unter „Desktop“ ist die Datei weiterhin ganz normal vorhanden.
 3. Viele Dateien hineinziehen → Scrollleiste erscheint, Mausrad scrollt.
 4. Sortierung umstellen (Rechtsklick → *Sortieren nach*).
-5. Datei aus dem Block zurück auf den Desktop ziehen.
+5. Datei aus dem Block auf den Desktop ziehen → das Symbol erscheint an dieser Stelle.
+   Block verschieben → es kommen keine verdeckten Symbole zum Vorschein.
+   Datei im Explorer umbenennen oder löschen → der Block zeigt das sofort an.
 6. Farbe/Transparenz ändern, Block verschieben und Größe ändern, Blockx neu starten → alles bleibt erhalten.
 7. <kbd>Win</kbd> + <kbd>D</kbd> → Blöcke bleiben sichtbar.
 8. Doppelklick auf freien Desktop → Blöcke und Symbole verschwinden; erneuter Doppelklick → alles wieder da.

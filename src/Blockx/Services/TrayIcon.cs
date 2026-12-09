@@ -14,7 +14,6 @@ namespace Blockx.Services
         private readonly Icon _icon;
         private readonly ToolStripMenuItem _toggleItem;
         private readonly ToolStripMenuItem _doubleClickItem;
-        private readonly ToolStripMenuItem _hideIconsItem;
         private readonly ToolStripMenuItem _autostartItem;
 
         [DllImport("user32.dll")]
@@ -29,7 +28,7 @@ namespace Blockx.Services
             menu.Items.Add(new ToolStripMenuItem("Neuer Block…", null, (_, _) => _app.CreateFenceInteractive()));
             _toggleItem = new ToolStripMenuItem("Alle Blöcke ausblenden", null, (_, _) => _app.ToggleAll());
             menu.Items.Add(_toggleItem);
-            menu.Items.Add(new ToolStripMenuItem("Blockx-Ordner öffnen", null, (_, _) => _app.OpenFencesRoot()));
+            menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));
             menu.Items.Add(new ToolStripSeparator());
 
             _doubleClickItem = new ToolStripMenuItem("Doppelklick auf Desktop blendet aus/ein", null, (_, _) =>
@@ -37,14 +36,8 @@ namespace Blockx.Services
                 _app.Settings.HideOnDesktopDoubleClick = !_app.Settings.HideOnDesktopDoubleClick;
                 _app.SaveSettings();
             });
-            _hideIconsItem = new ToolStripMenuItem("Desktop-Symbole mit ausblenden", null, (_, _) =>
-            {
-                _app.Settings.HideDesktopIconsToo = !_app.Settings.HideDesktopIconsToo;
-                _app.SaveSettings();
-            });
             _autostartItem = new ToolStripMenuItem("Mit Windows starten", null, (_, _) => Autostart.SetEnabled(!Autostart.IsEnabled));
             menu.Items.Add(_doubleClickItem);
-            menu.Items.Add(_hideIconsItem);
             menu.Items.Add(_autostartItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Beenden", null, (_, _) => _app.ExitApp()));
@@ -53,7 +46,6 @@ namespace Blockx.Services
             {
                 _toggleItem.Text = _app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden";
                 _doubleClickItem.Checked = _app.Settings.HideOnDesktopDoubleClick;
-                _hideIconsItem.Checked = _app.Settings.HideDesktopIconsToo;
                 _autostartItem.Checked = Autostart.IsEnabled;
             };
 

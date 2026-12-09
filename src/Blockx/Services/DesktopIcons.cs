@@ -31,7 +31,7 @@ namespace Blockx.Services
             return defView;
         }
 
-        private static IntPtr FindListView(IntPtr defView) =>
+        public static IntPtr FindListView(IntPtr defView) =>
             defView == IntPtr.Zero ? IntPtr.Zero : NativeMethods.FindWindowEx(defView, IntPtr.Zero, "SysListView32", null);
 
         /// <summary>Sind die Desktop-Symbole gerade sichtbar?</summary>

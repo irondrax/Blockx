@@ -14,16 +14,26 @@ using Blockx.Views;
 
 namespace Blockx
 {
+    /// <summary>
+    /// Blockx funktioniert wie Stardock Fences: Die Dateien bleiben ganz normal im Desktop-Ordner.
+    /// Ein Block merkt sich nur, welche Desktop-Dateien er anzeigt, und schiebt deren echte
+    /// Desktop-Symbole hinter sich, damit sie nicht doppelt zu sehen sind.
+    /// </summary>
     public partial class App : Application
     {
         private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(160));
+        private const int MaxLayoutRetries = 4;
 
         private readonly List<FenceWindow> _windows = new();
         private Mutex? _singleInstance;
         private TrayIcon? _tray;
         private DesktopHook? _hook;
+        private DesktopFiles? _desktop;
         private DispatcherTimer? _watchdog;
+        private DispatcherTimer? _layoutTimer;
+        private DispatcherTimer? _pruneTimer;
         private IntPtr _progman;
+        private int _layoutRetries;
         private bool _errorShown;
 
         public AppSettings Settings { get; private set; } = new();
@@ -59,24 +69,47 @@ namespace Blockx
             {
                 DesktopIcons.SetVisible(true);
                 Settings.DesktopIconsHiddenByBlockx = false;
-                SaveSettings();
             }
 
-            try
-            {
-                Directory.CreateDirectory(Settings.FencesRoot);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Blockx-Ordner konnte nicht angelegt werden", ex);
-            }
+            MigrateFromFolders();
+            CleanUpAssignments();
 
-            // Erster Start: einen Beispiel-Block anlegen
+            // Erster Start: einen leeren Block anlegen
             if (Settings.Fences.Count == 0)
                 CreateFence("Blockx");
+            SaveSettings();
 
             foreach (var config in Settings.Fences.ToList())
                 OpenWindow(config);
+
+            _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _layoutTimer.Tick += (_, _) =>
+            {
+                _layoutTimer.Stop();
+                ApplyLayout();
+            };
+
+            _pruneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _pruneTimer.Tick += (_, _) =>
+            {
+                _pruneTimer.Stop();
+                PruneMissingItems();
+            };
+
+            _desktop = new DesktopFiles(Dispatcher);
+            _desktop.Renamed += OnDesktopItemRenamed;
+            _desktop.Deleted += _ => RestartTimer(_pruneTimer);
+            _desktop.Created += _ =>
+            {
+                // Eine eben hinzugefügte Datei taucht ggf. erst jetzt in der Desktop-Ansicht auf
+                RefreshAll();
+                ScheduleLayout();
+            };
+            _desktop.Changed += path =>
+            {
+                var owner = FindOwner(path);
+                owner?.ScheduleRefresh();
+            };
 
             _tray = new TrayIcon(this);
 
@@ -87,7 +120,10 @@ namespace Blockx
                     ToggleAll();
             });
 
-            // Überwacht Neustarts des Explorers und hängt die Blöcke wieder an den Desktop
+            // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
+
+            // Überwacht Neustarts des Explorers und die Desktop-Einstellungen
             _progman = NativeMethods.FindWindow("Progman", null);
             _watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _watchdog.Tick += (_, _) => Watchdog();
@@ -98,6 +134,7 @@ namespace Blockx
         {
             _watchdog?.Stop();
             _hook?.Dispose();
+            _desktop?.Dispose();
             _tray?.Dispose();
 
             if (Settings.DesktopIconsHiddenByBlockx)
@@ -115,7 +152,28 @@ namespace Blockx
             base.OnExit(e);
         }
 
-        public void ExitApp() => Shutdown();
+        /// <summary>Beenden über das Tray-Menü.</summary>
+        public void ExitApp()
+        {
+            bool anyItems = Settings.Fences.Any(f => f.Items.Count > 0);
+            if (anyItems)
+            {
+                var answer = MessageBox.Show(
+                    "Blockx beenden?\n\n" +
+                    "Ja: Die Desktop-Symbole, die in Blöcken liegen, werden wieder ordentlich auf dem Desktop angeordnet.\n\n" +
+                    "Nein: Die Symbole bleiben gestapelt hinter den Blöcken liegen – beim nächsten Start von Blockx ist alles wieder wie vorher.",
+                    "Blockx", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
+                if (answer == MessageBoxResult.Cancel)
+                    return;
+                if (answer == MessageBoxResult.Yes)
+                {
+                    if (Settings.DesktopIconsHiddenByBlockx)
+                        DesktopIcons.SetVisible(true);
+                    DesktopFolderView.ArrangeAllIcons();
+                }
+            }
+            Shutdown();
+        }
 
         private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
@@ -133,39 +191,222 @@ namespace Blockx
 
         public void SaveSettingsDelayed() => SettingsStore.SaveDelayed(Settings);
 
+        private static void RestartTimer(DispatcherTimer? timer)
+        {
+            if (timer == null)
+                return;
+            timer.Stop();
+            timer.Start();
+        }
+
+        // =====================================================================
+        //  Daten von Blockx 1.0 übernehmen (Dateien lagen in eigenen Ordnern)
+        // =====================================================================
+
+        private void MigrateFromFolders()
+        {
+            var desktop = DesktopFiles.UserDesktop;
+            foreach (var config in Settings.Fences)
+            {
+                if (string.IsNullOrEmpty(config.FolderPath))
+                    continue;
+
+                var folder = config.FolderPath;
+                try
+                {
+                    if (Directory.Exists(folder))
+                    {
+                        var entries = Directory.EnumerateFileSystemEntries(folder)
+                            .Where(p => (File.GetAttributes(p) & (FileAttributes.Hidden | FileAttributes.System)) == 0)
+                            .ToList();
+                        FileOps.TransferInto(entries, desktop, copy: false);
+
+                        foreach (var entry in entries)
+                        {
+                            var moved = Path.Combine(desktop, Path.GetFileName(entry));
+                            if (!DesktopFiles.Exists(entry) && DesktopFiles.Exists(moved) && !config.Items.Contains(moved, StringComparer.OrdinalIgnoreCase))
+                                config.Items.Add(moved);
+                        }
+
+                        if (Directory.EnumerateFileSystemEntries(folder)
+                            .Any(p => (File.GetAttributes(p) & (FileAttributes.Hidden | FileAttributes.System)) == 0))
+                            continue; // nicht alles verschoben -> beim nächsten Start erneut versuchen
+
+                        Directory.Delete(folder, recursive: true);
+                        var parent = Path.GetDirectoryName(folder);
+                        if (parent != null && Path.GetFileName(parent) == "Blockx" && !Directory.EnumerateFileSystemEntries(parent).Any())
+                            Directory.Delete(parent);
+                    }
+                    config.FolderPath = null;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Alter Block-Ordner konnte nicht übernommen werden: {folder}", ex);
+                }
+            }
+        }
+
+        /// <summary>Entfernt Einträge, die es nicht mehr gibt, und Doppelungen zwischen Blöcken.</summary>
+        private void CleanUpAssignments()
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var config in Settings.Fences)
+                config.Items = config.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
+        }
+
+        // =====================================================================
+        //  Zuordnung Desktop-Datei <-> Block
+        // =====================================================================
+
+        private FenceWindow? FindOwner(string path) =>
+            _windows.FirstOrDefault(w => w.Config.Items.Contains(path, StringComparer.OrdinalIgnoreCase));
+
+        /// <summary>Ordnet Desktop-Dateien einem Block zu (und entfernt sie aus anderen Blöcken).</summary>
+        public void Assign(IEnumerable<string> paths, FenceWindow target)
+        {
+            var list = paths.Where(DesktopFiles.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (list.Count == 0)
+                return;
+
+            foreach (var window in _windows)
+            {
+                if (window != target && window.Config.Items.RemoveAll(p => list.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0)
+                    window.ScheduleRefresh();
+            }
+            foreach (var path in list)
+            {
+                if (!target.Config.Items.Contains(path, StringComparer.OrdinalIgnoreCase))
+                    target.Config.Items.Add(path);
+            }
+            target.ScheduleRefresh();
+            SaveSettings();
+            ScheduleLayout();
+        }
+
+        /// <summary>
+        /// Nimmt Dateien aus ihrem Block heraus. Die Desktop-Symbole werden ab der angegebenen
+        /// Bildschirmposition (physische Pixel) in einem Raster abgelegt.
+        /// </summary>
+        internal void Unassign(IReadOnlyList<string> paths, NativeMethods.POINT? placeAt, int gridWidthPx = 0)
+        {
+            foreach (var window in _windows)
+            {
+                if (window.Config.Items.RemoveAll(p => paths.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0)
+                    window.ScheduleRefresh();
+            }
+            SaveSettings();
+
+            if (placeAt is NativeMethods.POINT point)
+            {
+                if (gridWidthPx <= 0)
+                    gridWidthPx = DesktopFolderView.GetSpacing().X * 4;
+                DesktopFolderView.PlaceItemsInGrid(paths, point, gridWidthPx);
+            }
+        }
+
+        private void OnDesktopItemRenamed(string oldPath, string newPath)
+        {
+            var owner = FindOwner(oldPath);
+            if (owner == null)
+                return;
+            int index = owner.Config.Items.FindIndex(p => string.Equals(p, oldPath, StringComparison.OrdinalIgnoreCase));
+            owner.Config.Items[index] = newPath;
+            SaveSettings();
+            owner.ScheduleRefresh();
+            ScheduleLayout();
+        }
+
+        /// <summary>
+        /// Entfernt Dateien, die nicht mehr existieren. Läuft verzögert, weil manche Programme beim
+        /// Speichern die Datei kurz löschen und neu anlegen.
+        /// </summary>
+        private void PruneMissingItems()
+        {
+            bool changed = false;
+            foreach (var window in _windows)
+            {
+                if (window.Config.Items.RemoveAll(p => !DesktopFiles.Exists(p)) > 0)
+                {
+                    changed = true;
+                    window.ScheduleRefresh();
+                }
+            }
+            if (changed)
+                SaveSettings();
+        }
+
+        private void RefreshAll()
+        {
+            foreach (var window in _windows)
+                window.ScheduleRefresh();
+        }
+
+        // =====================================================================
+        //  Desktop-Symbole hinter die Blöcke legen
+        // =====================================================================
+
+        /// <summary>Legt die Symbole aller Blöcke kurz verzögert neu hinter die Blöcke.</summary>
+        public void ScheduleLayout()
+        {
+            _layoutRetries = 0;
+            RestartTimer(_layoutTimer);
+        }
+
+        private void ApplyLayout()
+        {
+            try
+            {
+                DesktopFolderView.EnsureFreePositioning();
+
+                var placements = new List<(string, NativeMethods.POINT)>();
+                foreach (var window in _windows)
+                {
+                    if (window.Handle == IntPtr.Zero || !NativeMethods.IsWindow(window.Handle)
+                        || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                        continue;
+                    var center = new NativeMethods.POINT
+                    {
+                        X = (rect.Left + rect.Right) / 2,
+                        Y = (rect.Top + rect.Bottom) / 2
+                    };
+                    foreach (var path in window.Config.Items.Where(DesktopFiles.Exists))
+                        placements.Add((path, center));
+                }
+
+                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: true);
+
+                // Neue Dateien erscheinen manchmal erst mit Verzögerung in der Desktop-Ansicht
+                if (placed < placements.Count && _layoutRetries < MaxLayoutRetries)
+                {
+                    _layoutRetries++;
+                    _layoutTimer?.Start();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Anordnen der Desktop-Symbole fehlgeschlagen", ex);
+            }
+        }
+
+        /// <summary>Tray: Alle freien Desktop-Symbole ordentlich anordnen, Block-Symbole bleiben verdeckt.</summary>
+        public void ArrangeLooseIcons()
+        {
+            DesktopFolderView.ArrangeAllIcons();
+            ScheduleLayout();
+        }
+
         // =====================================================================
         //  Blöcke verwalten
         // =====================================================================
 
         private FenceWindow OpenWindow(FenceConfig config)
         {
-            if (string.IsNullOrWhiteSpace(config.FolderPath))
-                config.FolderPath = UniqueFolderFor(config.Name);
-            try
-            {
-                Directory.CreateDirectory(config.FolderPath);
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Ordner konnte nicht angelegt werden: {config.FolderPath}", ex);
-            }
-
             var window = new FenceWindow(this, config);
             _windows.Add(window);
             window.Show();
             if (IsHidden)
                 window.Hide();
             return window;
-        }
-
-        private string UniqueFolderFor(string name)
-        {
-            var baseName = FileOps.SanitizeFileName(name);
-            var path = Path.Combine(Settings.FencesRoot, baseName);
-            int n = 2;
-            while (Settings.Fences.Any(f => FileOps.IsSamePath(f.FolderPath, path)))
-                path = Path.Combine(Settings.FencesRoot, $"{baseName} ({n++})");
-            return path;
         }
 
         private FenceConfig CreateFence(string name)
@@ -175,7 +416,6 @@ namespace Blockx
             var config = new FenceConfig
             {
                 Name = name,
-                FolderPath = UniqueFolderFor(name),
                 Left = work.Left + 80 + offset,
                 Top = work.Top + 80 + offset
             };
@@ -194,111 +434,39 @@ namespace Blockx
             OpenWindow(CreateFence(name));
         }
 
-        /// <summary>Benennt einen Block um – der zugehörige Ordner wird mit umbenannt.</summary>
-        public bool RenameFence(FenceWindow window, string newName)
+        public void RenameFence(FenceWindow window, string newName)
         {
-            var config = window.Config;
-            var oldFolder = config.FolderPath;
-            var parent = Path.GetDirectoryName(oldFolder) ?? Settings.FencesRoot;
-            var newFolder = Path.Combine(parent, FileOps.SanitizeFileName(newName));
-
-            bool folderChanges = !string.Equals(oldFolder, newFolder, StringComparison.Ordinal);
-            bool onlyCase = string.Equals(oldFolder, newFolder, StringComparison.OrdinalIgnoreCase);
-
-            if (folderChanges && !onlyCase && (Directory.Exists(newFolder) || File.Exists(newFolder)))
-            {
-                MessageBox.Show($"Es gibt bereits einen Ordner „{Path.GetFileName(newFolder)}“.\nBitte wähle einen anderen Namen.",
-                    "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
-                return false;
-            }
-
-            if (folderChanges && Directory.Exists(oldFolder))
-            {
-                window.StopWatcher();
-                try
-                {
-                    if (onlyCase)
-                    {
-                        // nur Groß-/Kleinschreibung geändert -> über einen Zwischennamen umbenennen
-                        var temp = oldFolder + ".blockx-tmp";
-                        Directory.Move(oldFolder, temp);
-                        Directory.Move(temp, newFolder);
-                    }
-                    else
-                    {
-                        Directory.Move(oldFolder, newFolder);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    window.StartWatcher();
-                    MessageBox.Show($"Der Ordner konnte nicht umbenannt werden (ist eine Datei darin geöffnet?).\n\n{ex.Message}",
-                        "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return false;
-                }
-                config.FolderPath = newFolder;
-                window.StartWatcher();
-                window.Refresh();
-            }
-
-            config.Name = newName;
+            window.Config.Name = newName;
             window.UpdateTitle();
             SaveSettings();
-            return true;
         }
 
-        /// <summary>Entfernt einen Block. Sein Inhalt wird zurück auf den Desktop verschoben.</summary>
+        /// <summary>Entfernt einen Block. Die Dateien bleiben auf dem Desktop und werden dort sichtbar abgelegt.</summary>
         public void DeleteFence(FenceWindow window)
         {
             var config = window.Config;
             var answer = MessageBox.Show(
-                $"Block „{config.Name}“ entfernen?\n\nAlle Dateien und Ordner darin werden zurück auf den Desktop verschoben.",
+                $"Block „{config.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.",
                 "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             if (answer != MessageBoxResult.Yes)
                 return;
 
-            window.StopWatcher();
-            try
+            var items = config.Items.ToList();
+            NativeMethods.POINT? topLeft = null;
+            int width = 0;
+            if (window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
             {
-                if (Directory.Exists(config.FolderPath))
-                {
-                    var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                    var entries = Directory.EnumerateFileSystemEntries(config.FolderPath).ToList();
-                    FileOps.TransferInto(entries, desktop, copy: false);
-
-                    if (Directory.EnumerateFileSystemEntries(config.FolderPath).Any())
-                    {
-                        window.StartWatcher();
-                        window.Refresh();
-                        MessageBox.Show("Nicht alle Dateien konnten auf den Desktop verschoben werden.\nDer Block bleibt deshalb bestehen.",
-                            "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                    Directory.Delete(config.FolderPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Block konnte nicht entfernt werden: {config.FolderPath}", ex);
+                topLeft = new NativeMethods.POINT { X = rect.Left, Y = rect.Top };
+                width = rect.Right - rect.Left;
             }
 
             Settings.Fences.Remove(config);
             _windows.Remove(window);
             window.Close();
             SaveSettings();
-        }
 
-        public void OpenFencesRoot()
-        {
-            try
-            {
-                Directory.CreateDirectory(Settings.FencesRoot);
-                Process.Start("explorer.exe", $"\"{Settings.FencesRoot}\"");
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Explorer konnte nicht geöffnet werden", ex);
-            }
+            if (items.Count > 0 && topLeft != null)
+                DesktopFolderView.PlaceItemsInGrid(items, topLeft.Value, width);
         }
 
         // =====================================================================
@@ -317,9 +485,11 @@ namespace Blockx
                     FadeIn(window);
             }
 
+            // Die Desktop-Symbole werden immer mit ausgeblendet – sonst wären die Symbole
+            // zu sehen, die hinter den Blöcken liegen.
             if (IsHidden)
             {
-                if (Settings.HideDesktopIconsToo && DesktopIcons.AreVisible())
+                if (DesktopIcons.AreVisible())
                 {
                     DesktopIcons.SetVisible(false);
                     Settings.DesktopIconsHiddenByBlockx = true;
@@ -331,6 +501,7 @@ namespace Blockx
                 DesktopIcons.SetVisible(true);
                 Settings.DesktopIconsHiddenByBlockx = false;
                 SaveSettings();
+                ScheduleLayout();
             }
         }
 
@@ -355,7 +526,7 @@ namespace Blockx
         }
 
         // =====================================================================
-        //  Explorer-Neustart abfangen
+        //  Explorer-Neustart und Desktop-Einstellungen überwachen
         // =====================================================================
 
         private void Watchdog()
@@ -376,14 +547,18 @@ namespace Blockx
                 {
                     // Fenster wurde mit dem alten Explorer zerstört -> neu erstellen
                     _windows.Remove(window);
-                    window.StopWatcher();
                     OpenWindow(window.Config);
+                    desktopChanged = true;
                 }
                 else if (desktopChanged)
                 {
                     window.AttachToDesktop();
                 }
             }
+
+            // Hat jemand „Symbole automatisch anordnen“ wieder eingeschaltet? -> Symbole zurücklegen
+            if (DesktopFolderView.EnsureFreePositioning() || desktopChanged)
+                ScheduleLayout();
         }
     }
 }

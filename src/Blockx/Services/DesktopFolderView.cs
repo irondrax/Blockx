@@ -1,0 +1,305 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Blockx.Native;
+
+namespace Blockx.Services
+{
+    /// <summary>
+    /// Zugriff auf die Ansicht des Windows-Desktops (die echten Desktop-Symbole) über die
+    /// dokumentierte Shell-Schnittstelle IFolderView2. Damit werden die Symbole der Dateien,
+    /// die in einem Block liegen, hinter den Block geschoben – die Dateien selbst bleiben
+    /// unverändert im Desktop-Ordner.
+    /// </summary>
+    public static class DesktopFolderView
+    {
+        private const uint FWF_AUTOARRANGE = 0x00000001;
+        private const uint FWF_SNAPTOGRID = 0x00000004;
+        private const uint SVGIO_ALLVIEW = 0x00000002;
+        private const uint SVSI_POSITIONITEM = 0x00000080;
+        private const int SWC_DESKTOP = 8;
+        private const int SWFO_NEEDDISPATCH = 1;
+        private const int CSIDL_DESKTOP = 0;
+
+        private static readonly Guid CLSID_ShellWindows = new("9BA05972-F6A8-11CF-A442-00A0C90A8F39");
+        private static readonly Guid SID_STopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
+        private static readonly Guid IID_IShellBrowser = new("000214E2-0000-0000-C000-000000000046");
+
+        private static IFolderView2? _view;
+
+        // ------------------------------------------------------------------
+        //  COM-Schnittstellen (nur die benötigten Methoden, Reihenfolge = vtable)
+        // ------------------------------------------------------------------
+
+        [ComImport]
+        [Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85")]
+        [InterfaceType(ComInterfaceType.InterfaceIsDual)]
+        private interface IShellWindows
+        {
+            [PreserveSig] int get_Count(out int count);
+            [PreserveSig] int Item(object index, out IntPtr folder);
+            [PreserveSig] int _NewEnum(out IntPtr ppunk);
+            [PreserveSig] int Register(IntPtr pid, int hwnd, int swClass, out int cookie);
+            [PreserveSig] int RegisterPending(int threadId, IntPtr loc, IntPtr locRoot, int swClass, out int cookie);
+            [PreserveSig] int Revoke(int cookie);
+            [PreserveSig] int OnNavigate(int cookie, IntPtr loc);
+            [PreserveSig] int OnActivated(int cookie, short active);
+
+            [PreserveSig]
+            int FindWindowSW(ref object pvarLoc, ref object pvarLocRoot, int swClass, out int phwnd,
+                int swfwOptions, [MarshalAs(UnmanagedType.IDispatch)] out object ppdispOut);
+        }
+
+        [ComImport]
+        [Guid("6D5140C1-7436-11CE-8034-00AA006009FA")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IComServiceProvider
+        {
+            [PreserveSig]
+            int QueryService(ref Guid guidService, ref Guid riid, out IntPtr ppvObject);
+        }
+
+        [ComImport]
+        [Guid("000214E2-0000-0000-C000-000000000046")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IShellBrowser
+        {
+            // IOleWindow
+            [PreserveSig] int GetWindow(out IntPtr phwnd);
+            [PreserveSig] int ContextSensitiveHelp(int fEnterMode);
+            // IShellBrowser
+            [PreserveSig] int InsertMenusSB(IntPtr hmenuShared, IntPtr lpMenuWidths);
+            [PreserveSig] int SetMenuSB(IntPtr hmenuShared, IntPtr holemenuRes, IntPtr hwndActiveObject);
+            [PreserveSig] int RemoveMenusSB(IntPtr hmenuShared);
+            [PreserveSig] int SetStatusTextSB(IntPtr pszStatusText);
+            [PreserveSig] int EnableModelessSB(int fEnable);
+            [PreserveSig] int TranslateAcceleratorSB(IntPtr pmsg, ushort wID);
+            [PreserveSig] int BrowseObject(IntPtr pidl, uint wFlags);
+            [PreserveSig] int GetViewStateStream(uint grfMode, out IntPtr ppStrm);
+            [PreserveSig] int GetControlWindow(uint id, out IntPtr phwnd);
+            [PreserveSig] int SendControlMsg(uint id, uint uMsg, IntPtr wParam, IntPtr lParam, out IntPtr pret);
+            [PreserveSig] int QueryActiveShellView(out IntPtr ppshv);
+        }
+
+        [ComImport]
+        [Guid("1af3a467-214f-4298-908e-06b03e0b39f9")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IFolderView2
+        {
+            // IFolderView
+            [PreserveSig] int GetCurrentViewMode(out uint pViewMode);
+            [PreserveSig] int SetCurrentViewMode(uint viewMode);
+            [PreserveSig] int GetFolder(ref Guid riid, out IntPtr ppv);
+            [PreserveSig] int Item(int iItemIndex, out IntPtr ppidl);
+            [PreserveSig] int ItemCount(uint uFlags, out int pcItems);
+            [PreserveSig] int Items(uint uFlags, ref Guid riid, out IntPtr ppv);
+            [PreserveSig] int GetSelectionMarkedItem(out int piItem);
+            [PreserveSig] int GetFocusedItem(out int piItem);
+            [PreserveSig] int GetItemPosition(IntPtr pidl, out NativeMethods.POINT ppt);
+            [PreserveSig] int GetSpacing(out NativeMethods.POINT ppt);
+            [PreserveSig] int GetDefaultSpacing(out NativeMethods.POINT ppt);
+            [PreserveSig] int GetAutoArrange();
+            [PreserveSig] int SelectItem(int iItem, uint dwFlags);
+
+            [PreserveSig]
+            int SelectAndPositionItems(uint cidl,
+                [MarshalAs(UnmanagedType.LPArray)] IntPtr[] apidl,
+                [MarshalAs(UnmanagedType.LPArray)] NativeMethods.POINT[] apt,
+                uint dwFlags);
+
+            // IFolderView2
+            [PreserveSig] int SetGroupBy(IntPtr key, int fAscending);
+            [PreserveSig] int GetGroupBy(IntPtr pkey, IntPtr pfAscending);
+            [PreserveSig] int SetViewProperty(IntPtr pidl, IntPtr propkey, IntPtr propvar);
+            [PreserveSig] int GetViewProperty(IntPtr pidl, IntPtr propkey, IntPtr ppropvar);
+            [PreserveSig] int SetTileViewProperties(IntPtr pidl, IntPtr pszPropList);
+            [PreserveSig] int SetExtendedTileViewProperties(IntPtr pidl, IntPtr pszPropList);
+            [PreserveSig] int SetText(int iType, IntPtr pwszText);
+            [PreserveSig] int SetCurrentFolderFlags(uint dwMask, uint dwFlags);
+            [PreserveSig] int GetCurrentFolderFlags(out uint pdwFlags);
+        }
+
+        // ------------------------------------------------------------------
+        //  Öffentliche Funktionen
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Schaltet „Symbole automatisch anordnen“ und „Am Raster ausrichten“ für den Desktop aus,
+        /// sonst würde Windows die Symbole hinter den Blöcken wieder wegschieben.
+        /// </summary>
+        /// <returns>true, wenn etwas geändert werden musste.</returns>
+        public static bool EnsureFreePositioning()
+        {
+            var view = GetView();
+            if (view == null || view.GetCurrentFolderFlags(out uint flags) < 0)
+                return false;
+            if ((flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID)) == 0)
+                return false;
+            view.SetCurrentFolderFlags(FWF_AUTOARRANGE | FWF_SNAPTOGRID, 0);
+            return true;
+        }
+
+        /// <summary>Ordnet alle Desktop-Symbole ordentlich an (wie „Symbole automatisch anordnen“).</summary>
+        public static void ArrangeAllIcons()
+        {
+            var view = GetView();
+            if (view == null)
+                return;
+            view.SetCurrentFolderFlags(FWF_AUTOARRANGE | FWF_SNAPTOGRID, FWF_AUTOARRANGE | FWF_SNAPTOGRID);
+            // automatisch anordnen gleich wieder aus, die ordentliche Anordnung bleibt erhalten
+            view.SetCurrentFolderFlags(FWF_AUTOARRANGE, 0);
+        }
+
+        /// <summary>Abstand zwischen zwei Desktop-Symbolen in Pixeln.</summary>
+        internal static NativeMethods.POINT GetSpacing()
+        {
+            var view = GetView();
+            if (view != null && view.GetSpacing(out var spacing) >= 0 && spacing.X > 0 && spacing.Y > 0)
+                return spacing;
+            return new NativeMethods.POINT { X = 76, Y = 100 };
+        }
+
+        /// <summary>
+        /// Setzt Desktop-Symbole an Bildschirmpositionen (physische Pixel).
+        /// </summary>
+        /// <param name="centerOnPoint">true: das Symbol wird auf den Punkt zentriert, sonst ist der Punkt die linke obere Ecke.</param>
+        /// <returns>Anzahl der Symbole, die gefunden und gesetzt wurden.</returns>
+        internal static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint)
+        {
+            if (placements.Count == 0)
+                return 0;
+
+            var view = GetView();
+            if (view == null)
+                return 0;
+
+            var listView = DesktopIcons.FindListView(DesktopIcons.FindDefView());
+            if (listView == IntPtr.Zero)
+                return 0;
+
+            var spacing = GetSpacing();
+            var allPidls = new List<IntPtr>();
+            try
+            {
+                // alle Elemente der Desktop-Ansicht einlesen: Pfad -> PIDL
+                var byPath = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+                if (view.ItemCount(SVGIO_ALLVIEW, out int count) < 0)
+                    return 0;
+                for (int i = 0; i < count; i++)
+                {
+                    if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
+                        continue;
+                    allPidls.Add(pidl);
+                    if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
+                        && !string.IsNullOrEmpty(path))
+                        byPath[path] = pidl;
+                }
+
+                var pidls = new List<IntPtr>();
+                var points = new List<NativeMethods.POINT>();
+                foreach (var (path, screenPoint) in placements)
+                {
+                    if (!byPath.TryGetValue(path, out var pidl))
+                        continue;
+                    var pt = screenPoint;
+                    if (centerOnPoint)
+                    {
+                        pt.X -= spacing.X / 2;
+                        pt.Y -= spacing.Y / 2;
+                    }
+                    NativeMethods.ScreenToClient(listView, ref pt);
+                    pidls.Add(pidl);
+                    points.Add(pt);
+                }
+
+                if (pidls.Count > 0)
+                    view.SelectAndPositionItems((uint)pidls.Count, pidls.ToArray(), points.ToArray(), SVSI_POSITIONITEM);
+                return pidls.Count;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Desktop-Symbole konnten nicht positioniert werden", ex);
+                _view = null;
+                return 0;
+            }
+            finally
+            {
+                foreach (var pidl in allPidls)
+                    Marshal.FreeCoTaskMem(pidl);
+            }
+        }
+
+        /// <summary>Legt Desktop-Symbole in einem Raster ab, beginnend an der angegebenen Ecke.</summary>
+        internal static void PlaceItemsInGrid(IReadOnlyList<string> paths, NativeMethods.POINT topLeft, int widthPx)
+        {
+            var spacing = GetSpacing();
+            int columns = Math.Max(1, widthPx / Math.Max(1, spacing.X));
+            var placements = new List<(string, NativeMethods.POINT)>();
+            for (int i = 0; i < paths.Count; i++)
+            {
+                placements.Add((paths[i], new NativeMethods.POINT
+                {
+                    X = topLeft.X + (i % columns) * spacing.X,
+                    Y = topLeft.Y + (i / columns) * spacing.Y
+                }));
+            }
+            PositionItems(placements, centerOnPoint: false);
+        }
+
+        // ------------------------------------------------------------------
+        //  Desktop-Ansicht holen
+        // ------------------------------------------------------------------
+
+        private static IFolderView2? GetView()
+        {
+            if (_view != null)
+            {
+                // nach einem Explorer-Neustart ist die alte Verbindung tot
+                if (_view.GetCurrentFolderFlags(out _) >= 0)
+                    return _view;
+                try
+                {
+                    Marshal.ReleaseComObject(_view);
+                }
+                catch
+                {
+                    // egal
+                }
+                _view = null;
+            }
+
+            try
+            {
+                var type = Type.GetTypeFromCLSID(CLSID_ShellWindows);
+                if (type == null || Activator.CreateInstance(type) is not IShellWindows shellWindows)
+                    return null;
+
+                object loc = CSIDL_DESKTOP;
+                object root = null!; // VT_EMPTY
+                if (shellWindows.FindWindowSW(ref loc, ref root, SWC_DESKTOP, out _, SWFO_NEEDDISPATCH, out object dispatch) < 0
+                    || dispatch is not IComServiceProvider serviceProvider)
+                    return null;
+
+                Guid sid = SID_STopLevelBrowser;
+                Guid iid = IID_IShellBrowser;
+                if (serviceProvider.QueryService(ref sid, ref iid, out IntPtr browserPtr) < 0 || browserPtr == IntPtr.Zero)
+                    return null;
+                var browser = (IShellBrowser)Marshal.GetObjectForIUnknown(browserPtr);
+                Marshal.Release(browserPtr);
+
+                if (browser.QueryActiveShellView(out IntPtr viewPtr) < 0 || viewPtr == IntPtr.Zero)
+                    return null;
+                var viewObject = Marshal.GetObjectForIUnknown(viewPtr);
+                Marshal.Release(viewPtr);
+
+                _view = viewObject as IFolderView2;
+                return _view;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Desktop-Ansicht konnte nicht geöffnet werden", ex);
+                return null;
+            }
+        }
+    }
+}

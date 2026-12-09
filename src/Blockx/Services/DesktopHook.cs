@@ -93,7 +93,7 @@ namespace Blockx.Services
         }
 
         /// <summary>Gehört das Fenster unter der Maus zum Desktop (und nicht z. B. zu einem Explorer-Fenster)?</summary>
-        private static bool IsDesktopWindow(IntPtr hwnd)
+        internal static bool IsDesktopWindow(IntPtr hwnd)
         {
             static bool IsDesktopRoot(string cls) => cls is "Progman" or "WorkerW";
 
