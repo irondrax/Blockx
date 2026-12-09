@@ -84,7 +84,14 @@ namespace Blockx.Services
                 _dispatcher.BeginInvoke(ScheduleReload);
         }
 
-        private void OnDisplaySettingsChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(ScheduleReload);
+        private void OnDisplaySettingsChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(() =>
+        {
+            _forceReload = true; // Bildschirme geändert: immer neu zeichnen
+            ScheduleReload();
+        });
+
+        private bool _forceReload;
+        private string? _signature;
 
         public void ScheduleReload()
         {
@@ -98,9 +105,14 @@ namespace Blockx.Services
 
         private void Reload()
         {
+            bool force = _forceReload;
+            _forceReload = false;
             try
             {
-                Render();
+                // Windows meldet „Allgemein“ bei vielen Einstellungen (Farben, Design …):
+                // nur neu laden, wenn sich am Hintergrund selbst etwas geändert hat
+                if (!Render(force))
+                    return;
             }
             catch (Exception ex)
             {
@@ -109,7 +121,8 @@ namespace Blockx.Services
             Changed?.Invoke();
         }
 
-        private void Render()
+        /// <returns>false, wenn das Bild unverändert geblieben ist.</returns>
+        private bool Render(bool force)
         {
             var monitors = new List<(NativeMethods.RECT Rect, string? Path)>();
             var position = WallpaperPosition.Fill;
@@ -159,6 +172,11 @@ namespace Blockx.Services
                 };
                 monitors.Add((rect, null));
             }
+
+            string signature = Signature(position, background, monitors);
+            if (!force && Image != null && signature == _signature)
+                return false;
+            _signature = null; // erst nach erfolgreichem Zeichnen setzen
 
             // Gesamtfläche aller Bildschirme
             int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
@@ -214,6 +232,35 @@ namespace Blockx.Services
 
             _vibrant = null;
             Image = bitmap;
+            _signature = signature;
+            return true;
+        }
+
+        /// <summary>Alles, wovon das Bild abhängt: Lage, Farbe, Bildschirme, Bilddateien samt Änderungszeit.</summary>
+        private static string Signature(WallpaperPosition position, Color background,
+            List<(NativeMethods.RECT Rect, string? Path)> monitors)
+        {
+            var text = new System.Text.StringBuilder();
+            text.Append((int)position).Append('|').Append(background.ToString());
+            foreach (var (r, path) in monitors)
+            {
+                text.Append('|').Append(r.Left).Append(',').Append(r.Top).Append(',').Append(r.Right).Append(',').Append(r.Bottom);
+                var resolved = ResolvePath(path);
+                text.Append('|').Append(resolved);
+                if (resolved != null)
+                {
+                    try
+                    {
+                        var info = new FileInfo(resolved);
+                        text.Append('|').Append(info.LastWriteTimeUtc.Ticks).Append(',').Append(info.Length);
+                    }
+                    catch
+                    {
+                        text.Append("|?");
+                    }
+                }
+            }
+            return text.ToString();
         }
 
         /// <summary>

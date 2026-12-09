@@ -21,6 +21,8 @@ namespace Blockx.Services
         private NativeMethods.LowLevelMouseProc? _proc; // Referenz halten, sonst sammelt der GC den Delegate ein
         private IntPtr _hook;
         private uint _threadId;
+        private readonly ManualResetEventSlim _ready = new(false);
+        private volatile bool _disposed;
 
         private uint _lastClickTime;
         private NativeMethods.POINT _lastClickPoint;
@@ -36,6 +38,12 @@ namespace Blockx.Services
         private void Run()
         {
             _threadId = NativeMethods.GetCurrentThreadId();
+            // Nachrichtenwarteschlange anlegen, damit Dispose das Beenden sicher zustellen kann
+            NativeMethods.PeekMessage(out _, IntPtr.Zero, 0, 0, NativeMethods.PM_NOREMOVE);
+            _ready.Set();
+            if (_disposed)
+                return;
+
             _proc = HookCallback;
             _hook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_MOUSE_LL, _proc, NativeMethods.GetModuleHandle(null), 0);
             if (_hook == IntPtr.Zero)
@@ -147,7 +155,12 @@ namespace Blockx.Services
 
         public void Dispose()
         {
-            if (_threadId != 0)
+            if (_disposed)
+                return;
+            _disposed = true;
+            DesktopDoubleClick = null;
+            // Der Thread legt seine Warteschlange sofort beim Start an
+            if (_ready.Wait(TimeSpan.FromSeconds(2)))
                 NativeMethods.PostThreadMessage(_threadId, NativeMethods.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
         }
     }

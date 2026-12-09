@@ -71,6 +71,24 @@ namespace Blockx.Views
             return new FenceItem(info.FullName, info.Name, isDir, size, info.LastWriteTime);
         }
 
+        /// <summary>Zeigen beide Listen dieselben Einträge in derselben Reihenfolge und mit denselben Angaben?</summary>
+        public static bool SameContent(IReadOnlyList<FenceItem> current, IReadOnlyList<FenceItem> next)
+        {
+            if (current.Count != next.Count)
+                return false;
+            for (int i = 0; i < current.Count; i++)
+            {
+                FenceItem a = current[i], b = next[i];
+                if (!string.Equals(a.Path, b.Path, StringComparison.Ordinal)
+                    || !string.Equals(a.DisplayName, b.DisplayName, StringComparison.Ordinal)
+                    || a.IsDirectory != b.IsDirectory
+                    || a.Size != b.Size
+                    || a.Modified != b.Modified)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>Sortiert wie der Explorer: Ordner zuerst, dann nach gewähltem Kriterium.</summary>
         public static List<FenceItem> Sort(IEnumerable<FenceItem> items, SortMode mode, bool descending)
         {

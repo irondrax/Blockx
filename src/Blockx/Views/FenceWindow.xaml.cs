@@ -130,12 +130,12 @@ namespace Blockx.Views
             _refreshTimer.Tick += (_, _) =>
             {
                 _refreshTimer.Stop();
-                Refresh();
+                Refresh(onlyIfChanged: true);
             };
 
             // Ordner-Block, dessen Ordner fehlt (z. B. USB-Stick abgezogen): regelmäßig neu nachsehen
             _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-            _retryTimer.Tick += (_, _) => Refresh();
+            _retryTimer.Tick += (_, _) => Refresh(onlyIfChanged: true);
 
             SourceInitialized += OnSourceInitialized;
             Loaded += (_, _) =>
@@ -1089,6 +1089,27 @@ namespace Blockx.Views
             Refresh();
         }
 
+        // Zuletzt gebaute Ausschnitte – beim reinen Verschieben ändern sie sich nicht
+        private (double W, double H, double R) _glassClipKey = (-1, -1, -1);
+        private (double W, double H, double R, double Ring) _lensClipKey = (-1, -1, -1, -1);
+        private double _lightAngle = double.NaN;
+
+        /// <summary>
+        /// Hält die unscharfe Ebene als fertiges Bild vor: die teure Unschärfe wird nur neu berechnet,
+        /// wenn sich der Bildausschnitt ändert – nicht bei jedem Hover über einem Symbol.
+        /// </summary>
+        private static void SetBlurCache(UIElement element, bool blurred, double dpi)
+        {
+            if (!blurred)
+            {
+                element.CacheMode = null;
+                return;
+            }
+            if (element.CacheMode is BitmapCache cache && Math.Abs(cache.RenderAtScale - dpi) < 0.001)
+                return;
+            element.CacheMode = new BitmapCache(dpi) { SnapsToDevicePixels = true };
+        }
+
         /// <summary>Zeichnet den passenden Ausschnitt des Hintergrundbilds (unscharf) hinter den Block.</summary>
         public void UpdateGlass()
         {
@@ -1108,9 +1129,11 @@ namespace Blockx.Views
             bool liquid = _appearance.LiquidGlass;
             var image = liquid ? wallpaper.VibrantImage ?? wallpaper.Image : wallpaper.Image;
 
+            bool blurred = radius > 0.5;
             GlassRect.Margin = new Thickness(-pad);
             GlassBlur.Radius = radius;
-            GlassRect.Effect = radius > 0.5 ? GlassBlur : null;
+            GlassRect.Effect = blurred ? GlassBlur : null;
+            SetBlurCache(GlassRect, blurred, dpi);
             GlassBrush.ImageSource = image;
             GlassBrush.Viewbox = wallpaper.ToImageRect(
                 rect.Left - padPx, rect.Top - padPx,
@@ -1118,7 +1141,13 @@ namespace Blockx.Views
 
             double r = _appearance.CornerRadius;
             double w = Math.Max(0, ActualWidth), h = Math.Max(0, ActualHeight);
-            GlassHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            if (_glassClipKey != (w, h, r))
+            {
+                var clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+                clip.Freeze();
+                GlassHost.Clip = clip;
+                _glassClipKey = (w, h, r);
+            }
             UpdateLens(liquid, wallpaper, image, rect, radius, dpi, w, h, r);
             GlassHost.Visibility = Visibility.Visible;
         }
@@ -1134,6 +1163,7 @@ namespace Blockx.Views
             if (!liquid || w < 4 * ring || h < 4 * ring)
             {
                 LensHost.Visibility = Visibility.Collapsed;
+                SetBlurCache(LensRect, false, dpi);
                 return;
             }
 
@@ -1143,17 +1173,22 @@ namespace Blockx.Views
 
             LensRect.Margin = new Thickness(-lensRadius);
             LensBlur.Radius = lensRadius;
+            SetBlurCache(LensRect, true, dpi);
             LensBrush.ImageSource = image;
             LensBrush.Viewbox = wallpaper.ToImageRect(
                 rect.Left - outerPx, rect.Top - outerPx,
                 rect.Right - rect.Left + 2 * outerPx, rect.Bottom - rect.Top + 2 * outerPx);
 
-            var outer = new RectangleGeometry(new Rect(0, 0, w, h), cornerRadius, cornerRadius);
-            double innerRadius = Math.Max(0, cornerRadius - ring);
-            var inner = new RectangleGeometry(new Rect(ring, ring, w - 2 * ring, h - 2 * ring), innerRadius, innerRadius);
-            var clip = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);
-            clip.Freeze();
-            LensHost.Clip = clip;
+            if (_lensClipKey != (w, h, cornerRadius, ring))
+            {
+                var outer = new RectangleGeometry(new Rect(0, 0, w, h), cornerRadius, cornerRadius);
+                double innerRadius = Math.Max(0, cornerRadius - ring);
+                var inner = new RectangleGeometry(new Rect(ring, ring, w - 2 * ring, h - 2 * ring), innerRadius, innerRadius);
+                var clip = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);
+                clip.Freeze();
+                LensHost.Clip = clip;
+                _lensClipKey = (w, h, cornerRadius, ring);
+            }
             LensHost.Visibility = Visibility.Visible;
         }
 
@@ -1167,12 +1202,25 @@ namespace Blockx.Views
             double length = Math.Sqrt(dx * dx + dy * dy);
             if (length < 0.15)
                 return; // in der Mitte keine Richtung – Licht bleibt, wo es ist
+            // Nur bei spürbar anderer Richtung (> 4°) neu zeichnen, nicht bei jedem Mauspixel
+            double angle = Math.Atan2(dy, dx);
+            if (!double.IsNaN(_lightAngle))
+            {
+                double diff = Math.Abs(angle - _lightAngle);
+                if (Math.Min(diff, 2 * Math.PI - diff) < 4 * Math.PI / 180)
+                    return;
+            }
+            _lightAngle = angle;
             dx /= length;
             dy /= length;
             SetLight(new Point(0.5 + dx * 0.5, 0.5 + dy * 0.5), new Point(0.5 - dx * 0.5, 0.5 - dy * 0.5));
         }
 
-        private void ResetLiquidLight() => SetLight(new Point(0, 0), new Point(1, 1));
+        private void ResetLiquidLight()
+        {
+            _lightAngle = double.NaN;
+            SetLight(new Point(0, 0), new Point(1, 1));
+        }
 
         private void SetLight(Point start, Point end)
         {
@@ -1330,17 +1378,14 @@ namespace Blockx.Views
             _refreshTimer.Start();
         }
 
-        public void Refresh()
-        {
-            var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
-            var scrollViewer = FindChild<ScrollViewer>(ItemsList);
-            double offset = _scrollToTop ? 0 : scrollViewer?.VerticalOffset ?? 0;
-            if (_scrollToTop)
-            {
-                _scrollToTop = false;
-                scrollViewer?.ScrollToHome();
-            }
+        public void Refresh() => Refresh(onlyIfChanged: false);
 
+        /// <param name="onlyIfChanged">
+        /// Bei Änderungsmeldungen: Liste und Symbole nur neu aufbauen, wenn sich der Inhalt wirklich
+        /// geändert hat (Ordner melden z. B. jede Schreibzugriff auf eine Datei).
+        /// </param>
+        private void Refresh(bool onlyIfChanged)
+        {
             List<FenceItem> list;
             string emptyText;
             if (Tab.IsPortal)
@@ -1363,6 +1408,17 @@ namespace Blockx.Views
             }
 
             var sorted = FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
+            if (onlyIfChanged && !_scrollToTop && EmptyHint.Text == emptyText && FenceItem.SameContent(_items, sorted))
+                return;
+
+            var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
+            var scrollViewer = FindChild<ScrollViewer>(ItemsList);
+            double offset = _scrollToTop ? 0 : scrollViewer?.VerticalOffset ?? 0;
+            if (_scrollToTop)
+            {
+                _scrollToTop = false;
+                scrollViewer?.ScrollToHome();
+            }
 
             _items.Clear();
             foreach (var item in sorted)

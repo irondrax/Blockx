@@ -220,6 +220,7 @@ namespace Blockx.Views
             var settings = _app.Settings;
             settings.Appearance = _current.Normalized();
             settings.HideOnDesktopDoubleClick = DoubleClickBox.IsChecked == true;
+            _app.UpdateDesktopHook();
             settings.SnapBlocks = SnapBox.IsChecked == true;
             settings.SnapSizeToItems = SnapSizeBox.IsChecked == true;
             settings.SnapGap = GapSlider.Value;

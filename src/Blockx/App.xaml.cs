@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -50,6 +51,7 @@ namespace Blockx
         private DispatcherTimer? _updateTimer;
         private DispatcherTimer? _monitorTimer;
         private DispatcherTimer? _snapshotTimer;
+        private DispatcherTimer? _trimTimer;
         private string _monitorSignature = "";
         private int _monitorPasses;
         private IntPtr _progman;
@@ -194,12 +196,7 @@ namespace Blockx
             };
             _snapshotTimer.Start();
 
-            _hook = new DesktopHook();
-            _hook.DesktopDoubleClick += () => Dispatcher.BeginInvoke(() =>
-            {
-                if (Settings.HideOnDesktopDoubleClick)
-                    ToggleAll();
-            });
+            UpdateDesktopHook();
 
             // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
@@ -224,6 +221,66 @@ namespace Blockx
             _watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _watchdog.Tick += (_, _) => Watchdog();
             _watchdog.Start();
+
+            // Speicher, den nur der Start gebraucht hat, an Windows zurückgeben
+            ScheduleMemoryTrim(TimeSpan.FromSeconds(30));
+        }
+
+        /// <summary>Einmalig (nicht periodisch) aufräumen, sobald Blockx ruhig ist.</summary>
+        private void ScheduleMemoryTrim(TimeSpan delay)
+        {
+            if (_trimTimer == null)
+            {
+                _trimTimer = new DispatcherTimer(DispatcherPriority.ApplicationIdle);
+                _trimTimer.Tick += (_, _) =>
+                {
+                    _trimTimer.Stop();
+                    TrimMemory();
+                };
+            }
+            _trimTimer.Stop();
+            _trimTimer.Interval = delay;
+            _trimTimer.Start();
+        }
+
+        private static void TrimMemory()
+        {
+            try
+            {
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                NativeMethods.SetProcessWorkingSetSize(NativeMethods.GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Speicher konnte nicht freigegeben werden", ex);
+            }
+        }
+
+        /// <summary>
+        /// Der systemweite Maus-Hook läuft nur, solange „Doppelklick auf freien Desktop“
+        /// eingeschaltet ist – sonst sieht Blockx keinen einzigen Mausklick.
+        /// </summary>
+        public void UpdateDesktopHook()
+        {
+            if (Settings.HideOnDesktopDoubleClick)
+            {
+                if (_hook != null)
+                    return;
+                _hook = new DesktopHook();
+                _hook.DesktopDoubleClick += () => Dispatcher.BeginInvoke(() =>
+                {
+                    if (Settings.HideOnDesktopDoubleClick)
+                        ToggleAll();
+                });
+            }
+            else if (_hook != null)
+            {
+                _hook.Dispose();
+                _hook = null;
+            }
         }
 
         protected override void OnExit(ExitEventArgs e)
@@ -232,6 +289,7 @@ namespace Blockx
             _monitorTimer?.Stop();
             _snapshotTimer?.Stop();
             _updateTimer?.Stop();
+            _trimTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
@@ -301,7 +359,12 @@ namespace Blockx
             if (_settingsWindow == null)
             {
                 _settingsWindow = new SettingsWindow(this);
-                _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+                _settingsWindow.Closed += (_, _) =>
+                {
+                    _settingsWindow = null;
+                    if (!IsShuttingDown)
+                        ScheduleMemoryTrim(TimeSpan.FromSeconds(5));
+                };
                 _settingsWindow.Show();
             }
             else if (_settingsWindow.WindowState == WindowState.Minimized)
