@@ -234,7 +234,11 @@
                                         BorderBrush="#B0B0B0" BorderThickness="1" CornerRadius="4" />
                                 <TextBox x:Name="HexBox" Padding="4,3" VerticalContentAlignment="Center" TextChanged="HexBox_TextChanged" />
                             </DockPanel>
-                            <Grid Margin="0,10,0,2">
+                            <CheckBox x:Name="TitleBarBox" Content="Titelleiste anzeigen" Margin="0,12,0,0"
+                                      Click="TitleBarBox_Click" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
+                                       Text="Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block. Blöcke mit mehreren Tabs zeigen sie immer, weil dort die Reiter sitzen. Einzelne Blöcke lassen sich abweichend einstellen: Rechtsklick → Ansicht → Titelleiste." />
+                            <Grid Margin="0,8,0,2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120" />
                                     <ColumnDefinition Width="*" />
@@ -320,6 +324,27 @@
                             <CheckBox x:Name="DoubleClickBox" Content="Doppelklick auf freien Desktop blendet alle Blöcke aus und ein" />
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
                                        Text="Dabei werden auch die Desktop-Symbole ausgeblendet – nur das Hintergrundbild bleibt sichtbar." />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Anordnen" Style="{StaticResource CardTitle}" />
+                            <CheckBox x:Name="SnapBox" Content="Blöcke magnetisch andocken (an anderen Blöcken und am Bildschirmrand)"
+                                      Click="SnapBox_Click" />
+                            <Grid Margin="22,8,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="98" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="56" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Abstand" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="GapSlider" Grid.Column="1" Minimum="0" Maximum="40" SmallChange="1" LargeChange="4"
+                                        IsSnapToTickEnabled="True" TickFrequency="2" ValueChanged="GapSlider_ValueChanged" />
+                                <TextBlock x:Name="GapValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
+                                       Text="Beim Verschieben und beim Ändern der Größe rasten Blöcke ein und halten diesen Abstand zueinander. Jeder Block bleibt einzeln verschiebbar – mit gedrückter Strg-Taste ganz ohne Magnet." />
                         </StackPanel>
                     </Border>
 

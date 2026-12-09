@@ -15,6 +15,9 @@ namespace Blockx.Models
         /// <summary>Stärke des Glaseffekts (0 = aus, 1 = maximal).</summary>
         public double Blur { get; set; } = 0.5;
 
+        /// <summary>Titelleiste anzeigen (Blöcke mit mehreren Tabs zeigen sie immer – dort sitzen die Reiter).</summary>
+        public bool ShowTitleBar { get; set; } = true;
+
         /// <summary>Abdunklung der Titelleiste (0 – 1).</summary>
         public double TitleBarOpacity { get; set; } = 0.2;
 

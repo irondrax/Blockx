@@ -59,6 +59,12 @@ namespace Blockx.Views
         // Position: nur was der Nutzer selbst verschiebt, wird gespeichert
         private bool _userMoving;
         private NativeMethods.RECT _moveStartRect;
+
+        // Magnetisches Einrasten (in physischen Pixeln, beim Start des Verschiebens ermittelt)
+        private readonly List<NativeMethods.RECT> _snapBlocks = new();
+        private readonly List<NativeMethods.RECT> _snapAreas = new();
+        private int _snapGap;
+        private int _snapRange;
         private bool _displaced;
 
         // Tabs: zuletzt gezeigter Unterordner je Ordner-Tab, Tab beim Herausziehen
@@ -129,6 +135,22 @@ namespace Blockx.Views
         /// <summary>Der gerade gezeigte Tab.</summary>
         private FenceTab Tab => Config.Tab;
 
+        /// <summary>Titelleiste sichtbar? Bei mehreren Tabs immer – dort sitzen die Reiter.</summary>
+        private bool IsTitleBarShown =>
+            Config.Tabs.Count > 1 || Config.TitleBar switch
+            {
+                TitleBarMode.Show => true,
+                TitleBarMode.Hide => false,
+                _ => _appearance.ShowTitleBar
+            };
+
+        private void SetTitleBarMode(TitleBarMode mode)
+        {
+            Config.TitleBar = mode;
+            UpdateTitle();
+            _app.SaveSettings();
+        }
+
         /// <summary>Ordner, den ein Ordner-Block gerade zeigt (kann ein Unterordner sein).</summary>
         public string? CurrentFolder => _currentFolder;
 
@@ -193,6 +215,15 @@ namespace Blockx.Views
                 case NativeMethods.WM_ENTERSIZEMOVE:
                     _userMoving = true;
                     NativeMethods.GetWindowRect(hwnd, out _moveStartRect);
+                    PrepareSnapping();
+                    break;
+                case NativeMethods.WM_MOVING:
+                case NativeMethods.WM_SIZING:
+                    if (SnapRect(msg == NativeMethods.WM_MOVING, wParam.ToInt32(), lParam))
+                    {
+                        handled = true;
+                        return new IntPtr(1);
+                    }
                     break;
                 case NativeMethods.WM_EXITSIZEMOVE:
                     // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position.
@@ -331,6 +362,141 @@ namespace Blockx.Views
             const uint flags = NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
             NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, flags);
             NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, flags);
+        }
+
+        // =====================================================================
+        //  Magnetisch: an anderen Blöcken und am Bildschirmrand einrasten
+        // =====================================================================
+
+        private void PrepareSnapping()
+        {
+            _snapBlocks.Clear();
+            _snapAreas.Clear();
+            if (!_app.Settings.SnapBlocks)
+                return;
+
+            foreach (var other in _app.Blocks)
+            {
+                if (other != this && other.IsVisible && other.Handle != IntPtr.Zero
+                    && NativeMethods.GetWindowRect(other.Handle, out var rect))
+                    _snapBlocks.Add(rect);
+            }
+            foreach (var monitor in Monitors.GetAll())
+                _snapAreas.Add(monitor.WorkArea);
+
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            _snapGap = (int)Math.Round(Math.Clamp(_app.Settings.SnapGap, 0, 40) * scale);
+            // Reichweite des Magneten – mindestens so groß wie der Abstand, damit sich Blöcke nie berühren
+            _snapRange = (int)Math.Round(Math.Max(14 * scale, _snapGap + 6 * scale));
+        }
+
+        /// <summary>
+        /// Verändert das Rechteck, das Windows beim Verschieben (WM_MOVING) bzw. Ziehen am Rand (WM_SIZING)
+        /// vorschlägt, so dass der Block mit Abstand an Nachbarn und Bildschirmrändern einrastet.
+        /// Mit gedrückter Strg-Taste lässt er sich frei bewegen.
+        /// </summary>
+        private bool SnapRect(bool moving, int sizingEdge, IntPtr lParam)
+        {
+            if (!_userMoving || (_snapBlocks.Count == 0 && _snapAreas.Count == 0) || lParam == IntPtr.Zero)
+                return false;
+            if (NativeMethods.GetKeyState(NativeMethods.VK_CONTROL) < 0)
+                return false;
+
+            var r = Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
+            bool left = moving || sizingEdge is 1 or 4 or 7;
+            bool right = moving || sizingEdge is 2 or 5 or 8;
+            bool top = moving || sizingEdge is 3 or 4 or 5;
+            bool bottom = moving || sizingEdge is 6 or 7 or 8;
+
+            int g = _snapGap;
+            int range = _snapRange;
+            var lefts = new List<int>();
+            var rights = new List<int>();
+            var tops = new List<int>();
+            var bottoms = new List<int>();
+
+            foreach (var o in _snapBlocks)
+            {
+                bool sideBySide = r.Top < o.Bottom + range && r.Bottom > o.Top - range;
+                bool stacked = r.Left < o.Right + range && r.Right > o.Left - range;
+                if (sideBySide)
+                {
+                    lefts.Add(o.Right + g);   // rechts neben dem anderen Block
+                    rights.Add(o.Left - g);   // links neben dem anderen Block
+                    tops.Add(o.Top);          // obere Kanten bündig
+                    bottoms.Add(o.Bottom);    // untere Kanten bündig
+                }
+                if (stacked)
+                {
+                    tops.Add(o.Bottom + g);   // unter dem anderen Block
+                    bottoms.Add(o.Top - g);   // über dem anderen Block
+                    lefts.Add(o.Left);        // linke Kanten bündig
+                    rights.Add(o.Right);      // rechte Kanten bündig
+                }
+            }
+            foreach (var w in _snapAreas)
+            {
+                if (r.Left >= w.Right || r.Right <= w.Left || r.Top >= w.Bottom || r.Bottom <= w.Top)
+                    continue; // anderer Bildschirm
+                lefts.Add(w.Left + g);
+                rights.Add(w.Right - g);
+                tops.Add(w.Top + g);
+                bottoms.Add(w.Bottom - g);
+            }
+
+            int dLeft = left ? Nearest(r.Left, lefts, range) : int.MaxValue;
+            int dRight = right ? Nearest(r.Right, rights, range) : int.MaxValue;
+            int dTop = top ? Nearest(r.Top, tops, range) : int.MaxValue;
+            int dBottom = bottom ? Nearest(r.Bottom, bottoms, range) : int.MaxValue;
+
+            var original = r;
+            if (moving)
+            {
+                int dx = Math.Abs(dLeft) <= Math.Abs(dRight) ? dLeft : dRight;
+                int dy = Math.Abs(dTop) <= Math.Abs(dBottom) ? dTop : dBottom;
+                if (dx != int.MaxValue)
+                {
+                    r.Left += dx;
+                    r.Right += dx;
+                }
+                if (dy != int.MaxValue)
+                {
+                    r.Top += dy;
+                    r.Bottom += dy;
+                }
+            }
+            else
+            {
+                double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+                int minWidth = (int)Math.Ceiling(MinWidth * scale);
+                int minHeight = (int)Math.Ceiling(MinHeight * scale);
+                if (dLeft != int.MaxValue && r.Right - (r.Left + dLeft) >= minWidth)
+                    r.Left += dLeft;
+                if (dRight != int.MaxValue && (r.Right + dRight) - r.Left >= minWidth)
+                    r.Right += dRight;
+                if (dTop != int.MaxValue && r.Bottom - (r.Top + dTop) >= minHeight)
+                    r.Top += dTop;
+                if (dBottom != int.MaxValue && (r.Bottom + dBottom) - r.Top >= minHeight)
+                    r.Bottom += dBottom;
+            }
+
+            if (r.Left == original.Left && r.Top == original.Top && r.Right == original.Right && r.Bottom == original.Bottom)
+                return false;
+            Marshal.StructureToPtr(r, lParam, false);
+            return true;
+        }
+
+        /// <summary>Verschiebung zum nächsten Einrastpunkt innerhalb der Reichweite (int.MaxValue = keiner).</summary>
+        private static int Nearest(int value, List<int> candidates, int range)
+        {
+            int best = int.MaxValue;
+            foreach (var c in candidates)
+            {
+                int d = c - value;
+                if (Math.Abs(d) <= range && Math.Abs(d) < Math.Abs(best))
+                    best = d;
+            }
+            return best;
         }
 
         /// <summary>Relative Lage (0–1) eines Blocks innerhalb des Arbeitsbereichs, in dem er gespeichert wurde.</summary>
@@ -562,6 +728,9 @@ namespace Blockx.Views
             TitleText.Text = title;
             TitleText.ToolTip = Tab.IsPortal ? _currentFolder : null;
             TitleText.Visibility = !hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
+            bool showBar = editing || IsTitleBarShown;
+            TitleRow.Height = new GridLength(showBar ? 30 : 0);
+            TitleBar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
             TabStrip.Visibility = hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             if (hasTabs)
                 RebuildTabStrip(title);
@@ -941,9 +1110,8 @@ namespace Blockx.Views
         public void BeginRename()
         {
             TitleEditor.Text = Tab.Name;
-            TitleText.Visibility = Visibility.Collapsed;
-            TabStrip.Visibility = Visibility.Collapsed;
             TitleEditor.Visibility = Visibility.Visible;
+            UpdateTitle(); // blendet die Titelleiste zum Umbenennen ein, Titel und Reiter aus
             Activate();
             TitleEditor.Focus();
             TitleEditor.SelectAll();
@@ -1107,8 +1275,25 @@ namespace Blockx.Views
             if (_pressedItem == null)
             {
                 // Klick auf freie Fläche (nicht auf die Scrollleiste) hebt die Auswahl auf
-                if (FindParent<ScrollBar>(e.OriginalSource as DependencyObject) == null)
+                var source = e.OriginalSource as DependencyObject;
+                if (FindParent<ScrollBar>(source) == null && FindParent<GridViewColumnHeader>(source) == null)
+                {
                     ItemsList.UnselectAll();
+
+                    // Ohne Titelleiste: Block an der freien Fläche verschieben
+                    if (!IsTitleBarShown && e.ClickCount == 1)
+                    {
+                        e.Handled = true;
+                        try
+                        {
+                            DragMove();
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // Maustaste bereits losgelassen
+                        }
+                    }
+                }
                 return;
             }
 
@@ -1392,6 +1577,18 @@ namespace Blockx.Views
             view.Items.Add(header);
             menu.Items.Add(view);
 
+            var titleBar = new MenuItem { Header = "Titelleiste" };
+            titleBar.Items.Add(TitleBarEntry(_appearance.ShowTitleBar ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", TitleBarMode.Default));
+            titleBar.Items.Add(TitleBarEntry("Anzeigen", TitleBarMode.Show));
+            titleBar.Items.Add(TitleBarEntry("Ausblenden", TitleBarMode.Hide));
+            if (Config.Tabs.Count > 1)
+            {
+                titleBar.Items.Add(new Separator());
+                titleBar.Items.Add(new MenuItem { Header = "Blöcke mit Tabs zeigen die Titelleiste immer", IsEnabled = false });
+            }
+            view.Items.Add(new Separator());
+            view.Items.Add(titleBar);
+
             var size = new MenuItem { Header = "Symbolgröße" };
             size.Items.Add(SizeEntry("Wie im Design", IconSizeChoice.Default));
             size.Items.Add(new Separator());
@@ -1481,6 +1678,14 @@ namespace Blockx.Views
             var entry = MenuEntry(header, () => SetView(mode));
             entry.IsCheckable = true;
             entry.IsChecked = Tab.View == mode;
+            return entry;
+        }
+
+        private MenuItem TitleBarEntry(string header, TitleBarMode mode)
+        {
+            var entry = MenuEntry(header, () => SetTitleBarMode(mode));
+            entry.IsCheckable = true;
+            entry.IsChecked = Config.TitleBar == mode;
             return entry;
         }
 

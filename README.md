@@ -31,6 +31,13 @@ angezeigt und lässt sich scrollen.
   und man lässt sie einfach im Block los. Block-Menü → *Tabs*: neuer Tab, neuer Ordner-Tab,
   Reihenfolge ändern, Tab als eigenen Block lösen, Tab entfernen oder einen ganzen Block als Tab(s)
   in einen anderen Block einfügen. Die Desktop-Symbole aller Tabs bleiben verdeckt hinter dem Block.
+- **Magnetisch andocken**: Beim Verschieben und beim Ändern der Größe rasten Blöcke an anderen Blöcken
+  (daneben, darüber, darunter, Kanten bündig) und an den Bildschirmrändern ein – mit einem einstellbaren
+  Abstand, damit sie sich nie berühren. Jeder Block bleibt einzeln verschiebbar; mit gedrückter
+  <kbd>Strg</kbd>-Taste ganz ohne Magnet. Einstellungen → *Allgemein* → *Anordnen*.
+- **Titelleiste optional**: Einstellungen → *Design* → *Titelleiste anzeigen* (für alle Blöcke) oder je
+  Block per Rechtsklick → *Ansicht* → *Titelleiste*. Blöcke mit mehreren Tabs zeigen sie immer, weil dort
+  die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block.
 - **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
   Bildschirm-Pixeln, auch bei Monitoren mit unterschiedlicher Skalierung). Ist ein Monitor nicht
   verfügbar (abgesteckt, ausgeschaltet, beim Anmelden noch nicht bereit), rücken seine Blöcke
@@ -61,7 +68,7 @@ angezeigt und lässt sich scrollen.
 
 | Aktion | So geht's |
 |---|---|
-| Block verschieben | Titelleiste ziehen |
+| Block verschieben | Titelleiste ziehen – ohne Titelleiste: freie Stelle im Block ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block‑Größe ändern | Am Rand ziehen |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
@@ -208,5 +215,11 @@ src/Blockx/
     Zweiten Monitor abstecken → seine Blöcke erscheinen auf dem verbleibenden Monitor. Wieder
     anstecken → nach ein paar Sekunden sind sie zurück an ihrem Platz. Blockx dabei auch einmal neu
     starten, während der Monitor fehlt → nach dem Anstecken stimmt die Position trotzdem.
+16. Block an einen anderen heranziehen → er rastet mit Abstand daneben ein, auch oben/unten und bündig;
+    am Bildschirmrand ebenso. Mit <kbd>Strg</kbd> lässt er sich frei bewegen. Größe am Rand ändern →
+    der Rand rastet am Nachbarn ein. Einstellungen → *Allgemein* → *Abstand* ändern → wirkt beim nächsten Verschieben.
+17. Einstellungen → *Design* → *Titelleiste anzeigen* aus → alle Blöcke ohne Titelleiste, außer Blöcken mit
+    mehreren Tabs. An freier Fläche ziehen verschiebt den Block. Rechtsklick → *Ansicht* → *Titelleiste* →
+    *Anzeigen* → nur dieser Block zeigt sie wieder.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

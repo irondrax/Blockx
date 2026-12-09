@@ -32,6 +32,12 @@ namespace Blockx.Models
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;
 
+        /// <summary>Blöcke rasten beim Verschieben magnetisch an anderen Blöcken und am Bildschirmrand ein.</summary>
+        public bool SnapBlocks { get; set; } = true;
+
+        /// <summary>Abstand, der beim Einrasten zwischen den Blöcken bleibt (in WPF-Einheiten, 0 – 40).</summary>
+        public double SnapGap { get; set; } = 12;
+
         /// <summary>
         /// Merkt sich, dass Blockx die Desktop-Symbole versteckt hat – damit sie nach einem
         /// Absturz beim nächsten Start wieder eingeblendet werden.

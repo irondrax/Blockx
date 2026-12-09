@@ -87,6 +87,7 @@ namespace Blockx.Views
             OpacitySlider.Value = Math.Round(a.Opacity * 100);
             BlurSlider.Value = Math.Round(a.Blur * 100);
             TitleSlider.Value = Math.Round(a.TitleBarOpacity * 100);
+            TitleBarBox.IsChecked = a.ShowTitleBar;
             CornerSlider.Value = a.CornerRadius;
             BorderSlider.Value = Math.Round(a.BorderOpacity * 100);
             IconSlider.Value = a.IconSize;
@@ -100,6 +101,9 @@ namespace Blockx.Views
         {
             AutostartBox.IsChecked = Autostart.IsEnabled;
             DoubleClickBox.IsChecked = _app.Settings.HideOnDesktopDoubleClick;
+            SnapBox.IsChecked = _app.Settings.SnapBlocks;
+            GapSlider.Value = Math.Clamp(_app.Settings.SnapGap, 0, 40);
+            UpdateSnapControls();
             ArrangeCombo.SelectedIndex = (int)_app.Settings.ArrangeIconsOnExit;
             AutoUpdateBox.IsChecked = _app.Settings.CheckForUpdates;
         }
@@ -124,6 +128,7 @@ namespace Blockx.Views
             _current.Opacity = OpacitySlider.Value / 100.0;
             _current.Blur = BlurSlider.Value / 100.0;
             _current.TitleBarOpacity = TitleSlider.Value / 100.0;
+            _current.ShowTitleBar = TitleBarBox.IsChecked == true;
             _current.CornerRadius = CornerSlider.Value;
             _current.BorderOpacity = BorderSlider.Value / 100.0;
             _current.IconSize = IconSlider.Value;
@@ -138,6 +143,20 @@ namespace Blockx.Views
             FontValue.Text = $"{FontSlider.Value:0} pt";
 
             _app.PreviewAppearance(_current);
+        }
+
+        private void TitleBarBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
+
+        private void SnapBox_Click(object sender, RoutedEventArgs e) => UpdateSnapControls();
+
+        private void GapSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateSnapControls();
+
+        private void UpdateSnapControls()
+        {
+            if (GapValue == null || SnapBox == null)
+                return; // noch beim Aufbau des Fensters
+            GapValue.Text = $"{GapSlider.Value:0} px";
+            GapSlider.IsEnabled = SnapBox.IsChecked == true;
         }
 
         private void ResetDesign_Click(object sender, RoutedEventArgs e)
@@ -155,6 +174,8 @@ namespace Blockx.Views
             var settings = _app.Settings;
             settings.Appearance = _current.Normalized();
             settings.HideOnDesktopDoubleClick = DoubleClickBox.IsChecked == true;
+            settings.SnapBlocks = SnapBox.IsChecked == true;
+            settings.SnapGap = GapSlider.Value;
             settings.ArrangeIconsOnExit = ArrangeCombo.SelectedIndex switch
             {
                 1 => ArrangeOnExit.Always,

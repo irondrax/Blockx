@@ -15,6 +15,9 @@ namespace Blockx.Native
         public const int WM_ENTERSIZEMOVE = 0x0231;
         public const int WM_EXITSIZEMOVE = 0x0232;
         public const int WM_DISPLAYCHANGE = 0x007E;
+        public const int WM_SIZING = 0x0214;
+        public const int WM_MOVING = 0x0216;
+        public const int VK_CONTROL = 0x11;
 
         public const int GWL_EXSTYLE = -20;
         public const int GWLP_HWNDPARENT = -8;
@@ -261,6 +264,9 @@ namespace Blockx.Native
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SHObjectProperties(IntPtr hwnd, uint shopObjectType, string pszObjectName, string? pszPropertyPage);
+
+        [DllImport("user32.dll")]
+        public static extern short GetKeyState(int nVirtKey);
 
         // ---------- Bildschirme ----------
         public const uint MONITOR_DEFAULTTONULL = 0;
