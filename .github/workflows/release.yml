@@ -1,0 +1,68 @@
+name: Release
+
+# Veröffentlicht die Version, die in src/Blockx/Blockx.csproj (<Version>) steht,
+# als GitHub-Release mit der Blockx.exe und den Notizen aus RELEASE_NOTES.md.
+# Wird nur von Hand gestartet: Actions → Release → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen und prüfen
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Blockx/Blockx.csproj | head -n 1 | tr -d '[:space:]')
+          if [ -z "$version" ]; then
+            echo "::error::Keine <Version> in src/Blockx/Blockx.csproj gefunden."
+            exit 1
+          fi
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Version $version ist bereits veröffentlicht. Bitte zuerst die Versionsnummer erhöhen."
+            exit 1
+          fi
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "::error::RELEASE_NOTES.md fehlt oder ist leer."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Veröffentliche Blockx $version"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Blockx.exe erstellen
+        run: >
+          dotnet publish src/Blockx/Blockx.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: GitHub-Release veröffentlichen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: >
+          gh release create "v$VERSION" publish/Blockx.exe
+          --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA"
+          --title "Blockx $VERSION"
+          --notes-file RELEASE_NOTES.md

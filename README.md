@@ -81,25 +81,16 @@ Repository → **Actions** → neuester Lauf von *Build* → Artefakt **Blockx-w
 ## Neue Version veröffentlichen
 
 Der Updater lädt die `Blockx.exe` aus dem neuesten **GitHub-Release** dieses Repositorys.
-Ein Release lässt sich auf zwei Wegen anlegen:
+Vorbereitet wird ein Release im Code:
 
-**Im Browser:** Repository → *Releases* → *Draft a new release* → bei *Choose a tag* einen neuen
-Tag wie `v1.4.0` eintippen und *Create new tag* wählen → Titel eingeben → *Publish release*.
+- `<Version>` in `src/Blockx/Blockx.csproj` erhöhen (z. B. `1.4.0`)
+- `RELEASE_NOTES.md` mit den Neuerungen füllen – der Text erscheint im Release und im Updater
+  unter „Neuerungen“
 
-**Per Git:**
-
-```bash
-git tag v1.4.0
-```
-
-```bash
-git push origin v1.4.0
-```
-
-In beiden Fällen baut GitHub Actions die `Blockx.exe` mit dieser Versionsnummer und hängt sie an
-das Release an (beim Git-Weg wird das Release samt Änderungsnotizen automatisch erstellt). Das dauert
-etwa 3–4 Minuten; erst dann bietet der Updater die neue Version an. Die Version muss höher sein als die installierte
-(aktuell im Projekt: siehe `<Version>` in `src/Blockx/Blockx.csproj`).
+Veröffentlicht wird mit einem Klick: Repository → **Actions** → **Release** → **Run workflow**.
+GitHub Actions baut dann die `Blockx.exe`, legt den Tag `v<Version>` und das Release an. Nach etwa
+3–4 Minuten bietet der Updater die neue Version an. Ist die Version schon veröffentlicht, bricht der
+Workflow mit einem Hinweis ab.
 
 Sicherheit: Die heruntergeladene Datei wird vor dem Austausch geprüft (Größe, Windows-Programm,
 SHA-256-Prüfsumme aus dem Release). Bei einem Fehler bleibt die bisherige Version unverändert.
