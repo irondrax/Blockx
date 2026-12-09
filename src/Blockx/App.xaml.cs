@@ -32,11 +32,18 @@ namespace Blockx
         private DispatcherTimer? _watchdog;
         private DispatcherTimer? _layoutTimer;
         private DispatcherTimer? _pruneTimer;
+        private SettingsWindow? _settingsWindow;
         private IntPtr _progman;
         private int _layoutRetries;
         private bool _errorShown;
 
         public AppSettings Settings { get; private set; } = new();
+
+        /// <summary>Gemeinsames Aussehen aller Blöcke.</summary>
+        public FenceAppearance Appearance => Settings.Appearance ??= new FenceAppearance();
+
+        /// <summary>Hintergrundbild für den Glaseffekt.</summary>
+        public WallpaperImage? Wallpaper { get; private set; }
 
         /// <summary>Sind die Blöcke gerade ausgeblendet?</summary>
         public bool IsHidden { get; private set; }
@@ -72,7 +79,10 @@ namespace Blockx
             }
 
             MigrateFromFolders();
+            MigrateAppearance();
             CleanUpAssignments();
+
+            Wallpaper = new WallpaperImage(Dispatcher);
 
             // Erster Start: einen leeren Block anlegen
             if (Settings.Fences.Count == 0)
@@ -111,6 +121,12 @@ namespace Blockx
                 owner?.ScheduleRefresh();
             };
 
+            Wallpaper.Changed += () =>
+            {
+                foreach (var window in _windows)
+                    window.UpdateGlass();
+            };
+
             _tray = new TrayIcon(this);
 
             _hook = new DesktopHook();
@@ -135,6 +151,7 @@ namespace Blockx
             _watchdog?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
+            Wallpaper?.Dispose();
             _tray?.Dispose();
 
             if (Settings.DesktopIconsHiddenByBlockx)
@@ -156,23 +173,89 @@ namespace Blockx
         public void ExitApp()
         {
             bool anyItems = Settings.Fences.Any(f => f.Items.Count > 0);
+            bool arrange = false;
             if (anyItems)
             {
-                var answer = MessageBox.Show(
-                    "Blockx beenden?\n\n" +
-                    "Ja: Die Desktop-Symbole, die in Blöcken liegen, werden wieder ordentlich auf dem Desktop angeordnet.\n\n" +
-                    "Nein: Die Symbole bleiben gestapelt hinter den Blöcken liegen – beim nächsten Start von Blockx ist alles wieder wie vorher.",
-                    "Blockx", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
-                if (answer == MessageBoxResult.Cancel)
-                    return;
-                if (answer == MessageBoxResult.Yes)
+                switch (Settings.ArrangeIconsOnExit)
                 {
-                    if (Settings.DesktopIconsHiddenByBlockx)
-                        DesktopIcons.SetVisible(true);
-                    DesktopFolderView.ArrangeAllIcons();
+                    case ArrangeOnExit.Always:
+                        arrange = true;
+                        break;
+                    case ArrangeOnExit.Ask:
+                        var answer = MessageBox.Show(
+                            "Blockx beenden?\n\n" +
+                            "Ja: Die Desktop-Symbole, die in Blöcken liegen, werden wieder ordentlich auf dem Desktop angeordnet.\n\n" +
+                            "Nein: Die Symbole bleiben gestapelt hinter den Blöcken liegen – beim nächsten Start von Blockx ist alles wieder wie vorher.\n\n" +
+                            "(Diese Frage lässt sich in den Einstellungen abschalten.)",
+                            "Blockx", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
+                        if (answer == MessageBoxResult.Cancel)
+                            return;
+                        arrange = answer == MessageBoxResult.Yes;
+                        break;
                 }
             }
+
+            if (arrange)
+            {
+                if (Settings.DesktopIconsHiddenByBlockx)
+                    DesktopIcons.SetVisible(true);
+                DesktopFolderView.ArrangeAllIcons();
+            }
             Shutdown();
+        }
+
+        // =====================================================================
+        //  Einstellungen und Design
+        // =====================================================================
+
+        public void OpenSettings()
+        {
+            if (_settingsWindow != null)
+            {
+                if (_settingsWindow.WindowState == WindowState.Minimized)
+                    _settingsWindow.WindowState = WindowState.Normal;
+                _settingsWindow.Activate();
+                return;
+            }
+            _settingsWindow = new SettingsWindow(this);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+        }
+
+        /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>
+        public void PreviewAppearance(FenceAppearance appearance)
+        {
+            foreach (var window in _windows)
+                window.ApplyAppearance(appearance);
+        }
+
+        /// <summary>Wendet das gespeicherte Design auf alle Blöcke an.</summary>
+        public void ApplyAppearanceToAll() => PreviewAppearance(Appearance);
+
+        /// <summary>Früher hatte jeder Block eigene Farbe/Transparenz – die des ersten Blocks wird übernommen.</summary>
+        private void MigrateAppearance()
+        {
+            if (Settings.Appearance == null)
+            {
+                var appearance = new FenceAppearance();
+                var first = Settings.Fences.FirstOrDefault(f => f.Color != null || f.Opacity != null);
+                if (first != null)
+                {
+                    if (FenceAppearance.TryParseColor(first.Color) != null)
+                        appearance.Color = first.Color!;
+                    if (first.Opacity is double opacity)
+                        appearance.Opacity = opacity;
+                }
+                Settings.Appearance = appearance;
+            }
+            Settings.Appearance = Settings.Appearance.Normalized();
+
+            foreach (var fence in Settings.Fences)
+            {
+                fence.Color = null;
+                fence.Opacity = null;
+            }
         }
 
         private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

@@ -100,21 +100,36 @@
         </Style>
 
         <DataTemplate x:Key="FenceItemTemplate">
-            <StackPanel Width="78">
-                <Image Source="{Binding Icon}" Width="40" Height="40" Margin="0,1,0,3"
+            <StackPanel Width="{DynamicResource TileWidth}">
+                <Image Source="{Binding Icon}" Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="{Binding DisplayName}"
                            TextAlignment="Center"
                            TextWrapping="Wrap"
                            TextTrimming="CharacterEllipsis"
-                           MaxHeight="31"
-                           LineHeight="15"
+                           FontSize="{DynamicResource ItemFontSize}"
+                           MaxHeight="{DynamicResource ItemTextMaxHeight}"
+                           LineHeight="{DynamicResource ItemLineHeight}"
                            LineStackingStrategy="BlockLineHeight"
                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                            Effect="{DynamicResource ItemTextEffect}" />
             </StackPanel>
         </DataTemplate>
     </Window.Resources>
+
+    <Grid>
+    <!-- Glaseffekt: das Hintergrundbild hinter dem Block, unscharf gezeichnet.
+         Verdeckt außerdem die echten Desktop-Symbole, die hinter dem Block liegen. -->
+    <Grid x:Name="GlassHost" IsHitTestVisible="False" ClipToBounds="True">
+        <Rectangle x:Name="GlassRect">
+            <Rectangle.Fill>
+                <ImageBrush x:Name="GlassBrush" ViewboxUnits="Absolute" Stretch="Fill" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect x:Name="GlassBlur" Radius="20" KernelType="Gaussian" RenderingBias="Performance" />
+            </Rectangle.Effect>
+        </Rectangle>
+    </Grid>
 
     <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" BorderBrush="#40FFFFFF">
         <Border.Background>
@@ -194,4 +209,5 @@
                     IsHitTestVisible="False" />
         </Grid>
     </Border>
+    </Grid>
 </Window>

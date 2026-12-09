@@ -2,9 +2,22 @@ using System.Collections.Generic;
 
 namespace Blockx.Models
 {
+    /// <summary>Was beim Beenden mit den Desktop-Symbolen passiert, die hinter Blöcken liegen.</summary>
+    public enum ArrangeOnExit
+    {
+        Ask,
+        Always,
+        Never
+    }
+
     public sealed class AppSettings
     {
         public List<FenceConfig> Fences { get; set; } = new();
+
+        /// <summary>Aussehen aller Blöcke. null = noch nicht gesetzt (ältere Version).</summary>
+        public FenceAppearance? Appearance { get; set; }
+
+        public ArrangeOnExit ArrangeIconsOnExit { get; set; } = ArrangeOnExit.Ask;
 
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;

@@ -18,15 +18,17 @@ angezeigt und lässt sich scrollen.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
   (Ordner stehen immer oben, Namen werden „natürlich“ sortiert: *Datei2* vor *Datei10*).
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
-- **Farbe und Transparenz** je Block, mit Live‑Vorschau. Bei hellen Farben wird die Schrift
-  automatisch dunkel.
+- **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
+  Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
+  Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
+  Ecken, Rahmen, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
 - **Doppelklick auf eine freie Stelle des Desktops** blendet alle Blöcke *und* die
   Desktop‑Symbole aus – nur das Hintergrundbild bleibt. Ein weiterer Doppelklick holt alles zurück.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
 - Blöcke bleiben bei **Win + D** („Desktop anzeigen“) sichtbar und liegen immer unter
   allen anderen Fenstern.
 - **Tray‑Symbol** mit Menü; Linksklick blendet ebenfalls aus/ein.
-- **Autostart** mit Windows (abschaltbar im Tray‑Menü).
+- **Autostart** mit Windows (in den Einstellungen unter *Allgemein*).
 - Position, Größe, Sortierung und Aussehen werden gespeichert
   (`%APPDATA%\Blockx\settings.json`).
 
@@ -57,8 +59,11 @@ Gut zu wissen:
 - Schaltest du *Symbole automatisch anordnen* von Hand wieder ein, schiebt Blockx die Symbole
   nach ein paar Sekunden wieder hinter die Blöcke.
 - Beim Beenden über das Tray‑Menü fragt Blockx, ob die Symbole wieder ordentlich auf dem Desktop
-  angeordnet werden sollen. Sonst liegen sie gestapelt an den Stellen der Blöcke, solange Blockx
-  nicht läuft.
+  angeordnet werden sollen (einstellbar: *Nachfragen / Immer / Nie*). Sonst liegen sie gestapelt an
+  den Stellen der Blöcke, solange Blockx nicht läuft.
+- Der Glaseffekt entsteht, indem Blockx das Hintergrundbild selbst unscharf hinter den Block zeichnet.
+  Dadurch bleiben auch die verdeckten Desktop‑Symbole hinter einem Block unsichtbar. Wechselt das
+  Hintergrundbild (auch per Diashow), passt sich der Effekt automatisch an.
 - Tray → *Desktop‑Symbole ordentlich anordnen* räumt die freien Desktop‑Symbole auf.
 - Wer Blockx 1.0 genutzt hat: Dateien aus den alten Block‑Ordnern (`%USERPROFILE%\Blockx\…`)
   werden beim ersten Start automatisch zurück auf den Desktop verschoben und bleiben ihrem Block
@@ -92,12 +97,14 @@ src/Blockx/
   Views/FenceWindow        Das Block-Fenster (Anzeige, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/InputDialog        Namenseingabe
-  Views/AppearanceDialog   Farbe & Transparenz
+  Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Info)
+  Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2)
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
+  Services/WallpaperImage  Hintergrundbild für den Glaseffekt
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/TrayIcon        Symbol im Infobereich
   Services/Autostart       Start mit Windows
@@ -115,7 +122,10 @@ src/Blockx/
 5. Datei aus dem Block auf den Desktop ziehen → das Symbol erscheint an dieser Stelle.
    Block verschieben → es kommen keine verdeckten Symbole zum Vorschein.
    Datei im Explorer umbenennen oder löschen → der Block zeigt das sofort an.
-6. Farbe/Transparenz ändern, Block verschieben und Größe ändern, Blockx neu starten → alles bleibt erhalten.
+6. Tray → *Einstellungen…*: jeden Schieberegler bewegen → alle Blöcke ändern sich sofort.
+   Glaseffekt hochziehen → Hintergrundbild hinter den Blöcken wird unscharf, auch nach dem Verschieben.
+   *Abbrechen* → altes Aussehen ist zurück; *OK* → bleibt auch nach einem Neustart von Blockx.
+   Block verschieben und Größe ändern, Blockx neu starten → alles bleibt erhalten.
 7. <kbd>Win</kbd> + <kbd>D</kbd> → Blöcke bleiben sichtbar.
 8. Doppelklick auf freien Desktop → Blöcke und Symbole verschwinden; erneuter Doppelklick → alles wieder da.
 9. Doppelklick auf ein Desktop‑Symbol → es öffnet sich, Blöcke bleiben.

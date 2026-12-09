@@ -13,8 +13,6 @@ namespace Blockx.Services
         private readonly NotifyIcon _notifyIcon;
         private readonly Icon _icon;
         private readonly ToolStripMenuItem _toggleItem;
-        private readonly ToolStripMenuItem _doubleClickItem;
-        private readonly ToolStripMenuItem _autostartItem;
 
         [DllImport("user32.dll")]
         private static extern bool DestroyIcon(IntPtr handle);
@@ -25,29 +23,19 @@ namespace Blockx.Services
             _icon = CreateIcon();
 
             var menu = new ContextMenuStrip();
+            var settingsItem = new ToolStripMenuItem("Einstellungen…", null, (_, _) => _app.OpenSettings());
+            settingsItem.Font = new Font(settingsItem.Font, FontStyle.Bold);
+            menu.Items.Add(settingsItem);
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Neuer Block…", null, (_, _) => _app.CreateFenceInteractive()));
             _toggleItem = new ToolStripMenuItem("Alle Blöcke ausblenden", null, (_, _) => _app.ToggleAll());
             menu.Items.Add(_toggleItem);
             menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));
             menu.Items.Add(new ToolStripSeparator());
-
-            _doubleClickItem = new ToolStripMenuItem("Doppelklick auf Desktop blendet aus/ein", null, (_, _) =>
-            {
-                _app.Settings.HideOnDesktopDoubleClick = !_app.Settings.HideOnDesktopDoubleClick;
-                _app.SaveSettings();
-            });
-            _autostartItem = new ToolStripMenuItem("Mit Windows starten", null, (_, _) => Autostart.SetEnabled(!Autostart.IsEnabled));
-            menu.Items.Add(_doubleClickItem);
-            menu.Items.Add(_autostartItem);
-            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Beenden", null, (_, _) => _app.ExitApp()));
 
             menu.Opening += (_, _) =>
-            {
                 _toggleItem.Text = _app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden";
-                _doubleClickItem.Checked = _app.Settings.HideOnDesktopDoubleClick;
-                _autostartItem.Checked = Autostart.IsEnabled;
-            };
 
             _notifyIcon = new NotifyIcon
             {

@@ -30,6 +30,7 @@ namespace Blockx.Views
         private readonly DispatcherTimer _refreshTimer;
 
         private IntPtr _hwnd;
+        private FenceAppearance _appearance = new();
         private int _iconGeneration;
 
         // Drag & Drop aus dem Block heraus
@@ -46,7 +47,7 @@ namespace Blockx.Views
 
             ItemsList.ItemsSource = _items;
             TitleText.Text = config.Name;
-            ApplyAppearance(config.Color, config.Opacity);
+            ApplyAppearance(app.Appearance);
             RestorePlacement();
 
             _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -57,9 +58,22 @@ namespace Blockx.Views
             };
 
             SourceInitialized += OnSourceInitialized;
-            Loaded += (_, _) => Refresh();
-            LocationChanged += (_, _) => SavePlacement();
-            SizeChanged += (_, _) => SavePlacement();
+            Loaded += (_, _) =>
+            {
+                Refresh();
+                UpdateGlass();
+            };
+            DpiChanged += (_, _) => UpdateGlass();
+            LocationChanged += (_, _) =>
+            {
+                UpdateGlass();
+                SavePlacement();
+            };
+            SizeChanged += (_, _) =>
+            {
+                UpdateGlass();
+                SavePlacement();
+            };
             StateChanged += (_, _) =>
             {
                 // Blöcke sollen nie maximiert/minimiert werden (z. B. durch Aero Snap)
@@ -94,6 +108,7 @@ namespace Blockx.Views
 
             AttachToDesktop();
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+            UpdateGlass();
         }
 
         /// <summary>
@@ -162,22 +177,82 @@ namespace Blockx.Views
             _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
         }
 
-        /// <summary>Setzt Hintergrundfarbe und -deckkraft und wählt eine gut lesbare Schriftfarbe.</summary>
-        public void ApplyAppearance(string hex, double opacity)
+        /// <summary>Wendet das gemeinsame Design aller Blöcke an.</summary>
+        public void ApplyAppearance(FenceAppearance appearance)
         {
-            var color = AppearanceDialog.TryParseColor(hex) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
-            opacity = Math.Clamp(opacity, 0.05, 1.0);
+            _appearance = appearance.Normalized();
+            var a = _appearance;
+
+            // Farbschicht – minimal sichtbar, damit der Block auch bei 0 % noch Mausklicks annimmt
+            var color = FenceAppearance.TryParseColor(a.Color) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
             BackgroundBrush.Color = color;
-            BackgroundBrush.Opacity = opacity;
+            BackgroundBrush.Opacity = Math.Max(a.Opacity, 0.02);
 
+            // Ecken
+            double r = a.CornerRadius;
+            double inner = Math.Max(0, r - 1);
+            Frame.CornerRadius = new CornerRadius(r);
+            TitleBar.CornerRadius = new CornerRadius(inner, inner, 0, 0);
+            DropHighlight.CornerRadius = new CornerRadius(inner);
+
+            // Titelleiste
+            TitleBar.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(a.TitleBarOpacity * 200), 0, 0, 0));
+
+            // Lesbare Schriftfarbe je nach Hintergrund
             double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0;
-            bool darkText = luminance > 0.6 && opacity >= 0.45;
-
+            bool darkText = luminance > 0.6 && a.Opacity >= 0.45;
             Foreground = darkText ? new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)) : Brushes.White;
-            Frame.BorderBrush = new SolidColorBrush(darkText ? Color.FromArgb(0x40, 0, 0, 0) : Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
             Resources["ItemTextEffect"] = darkText
                 ? null
                 : new DropShadowEffect { ShadowDepth = 1, BlurRadius = 3, Opacity = 0.9, Color = Colors.Black };
+
+            // Rahmen
+            byte borderAlpha = (byte)Math.Round(a.BorderOpacity * 255);
+            Frame.BorderBrush = new SolidColorBrush(darkText
+                ? Color.FromArgb(borderAlpha, 0, 0, 0)
+                : Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
+            Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
+
+            // Symbol- und Schriftgröße
+            double lineHeight = Math.Round(a.FontSize * 1.3);
+            Resources["IconSize"] = a.IconSize;
+            Resources["TileWidth"] = Math.Max(a.IconSize + 38, a.FontSize * 6.5);
+            Resources["ItemFontSize"] = a.FontSize;
+            Resources["ItemLineHeight"] = lineHeight;
+            Resources["ItemTextMaxHeight"] = lineHeight * 2 + 1;
+            TitleText.FontSize = a.FontSize + 1;
+            TitleEditor.FontSize = a.FontSize + 1;
+            EmptyHint.FontSize = a.FontSize;
+
+            UpdateGlass();
+        }
+
+        /// <summary>Zeichnet den passenden Ausschnitt des Hintergrundbilds (unscharf) hinter den Block.</summary>
+        public void UpdateGlass()
+        {
+            var wallpaper = _app.Wallpaper;
+            if (wallpaper?.Image == null || _hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(_hwnd, out var rect))
+            {
+                GlassHost.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            double radius = _appearance.Blur * FenceAppearance.MaxBlurRadius;
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double pad = radius;              // in DIP – damit die Ränder nicht ausfransen
+            double padPx = pad * dpi;         // in physischen Pixeln
+
+            GlassRect.Margin = new Thickness(-pad);
+            GlassBlur.Radius = radius;
+            GlassRect.Effect = radius > 0.5 ? GlassBlur : null;
+            GlassBrush.ImageSource = wallpaper.Image;
+            GlassBrush.Viewbox = wallpaper.ToImageRect(
+                rect.Left - padPx, rect.Top - padPx,
+                rect.Right - rect.Left + 2 * padPx, rect.Bottom - rect.Top + 2 * padPx);
+
+            double r = _appearance.CornerRadius;
+            GlassHost.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), r, r);
+            GlassHost.Visibility = Visibility.Visible;
         }
 
         public void UpdateTitle() => TitleText.Text = Config.Name;
@@ -643,7 +718,7 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
 
-            menu.Items.Add(MenuEntry("Farbe und Transparenz…", ShowAppearanceDialog));
+            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
@@ -684,18 +759,6 @@ namespace Blockx.Views
             var entry = new MenuItem { Header = header, IsEnabled = enabled, InputGestureText = gesture ?? "" };
             entry.Click += (_, _) => action();
             return entry;
-        }
-
-        private void ShowAppearanceDialog()
-        {
-            var dialog = new AppearanceDialog(Config.Color, Config.Opacity, ApplyAppearance);
-            if (dialog.ShowDialog() == true)
-            {
-                Config.Color = dialog.SelectedColor;
-                Config.Opacity = dialog.SelectedOpacity;
-                _app.SaveSettings();
-            }
-            ApplyAppearance(Config.Color, Config.Opacity);
         }
 
         private void OpenFolder()

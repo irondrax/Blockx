@@ -39,10 +39,12 @@ namespace Blockx.Models
         public SortMode SortBy { get; set; } = SortMode.Name;
         public bool SortDescending { get; set; }
 
-        /// <summary>Hintergrundfarbe als Hex (#RRGGBB).</summary>
-        public string Color { get; set; } = "#1E1E1E";
+        /// <summary>Nur noch zum Übernehmen alter Daten (früher hatte jeder Block eine eigene Farbe).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Color { get; set; }
 
-        /// <summary>Deckkraft des Hintergrunds (0.05 – 1.0). Symbole und Text bleiben voll sichtbar.</summary>
-        public double Opacity { get; set; } = 0.55;
+        /// <summary>Nur noch zum Übernehmen alter Daten.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Opacity { get; set; }
     }
 }
