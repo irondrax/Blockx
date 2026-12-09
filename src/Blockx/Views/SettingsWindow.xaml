@@ -274,7 +274,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="56" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Rahmenlinie" Style="{StaticResource RowLabel}" />
+                                <TextBlock Text="Rahmen" Style="{StaticResource RowLabel}" />
                                 <Slider x:Name="BorderSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
                                 <TextBlock x:Name="BorderValue" Grid.Column="2" Style="{StaticResource RowValue}" />
                             </Grid>

@@ -27,8 +27,8 @@ namespace Blockx.Models
         /// <summary>Abrundung der Ecken in Pixeln (0 – 20).</summary>
         public double CornerRadius { get; set; } = 8;
 
-        /// <summary>Sichtbarkeit der Rahmenlinie (0 – 1). Standard: randlos.</summary>
-        public double BorderOpacity { get; set; }
+        /// <summary>Sichtbarkeit des Rahmens (0 – 1).</summary>
+        public double BorderOpacity { get; set; } = 0.25;
 
         /// <summary>Größe der Datei-Symbole in Pixeln (24 – 72).</summary>
         public double IconSize { get; set; } = 40;

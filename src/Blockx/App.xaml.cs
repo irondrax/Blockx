@@ -395,13 +395,6 @@ namespace Blockx
             }
             Settings.Appearance = Settings.Appearance.Normalized();
 
-            // Seit 1.5 sind Blöcke randlos – die frühere Rahmenlinie einmalig entfernen.
-            if (!Settings.BorderlessApplied)
-            {
-                Settings.Appearance.BorderOpacity = 0;
-                Settings.BorderlessApplied = true;
-            }
-
             foreach (var fence in Settings.Fences)
             {
                 fence.Color = null;

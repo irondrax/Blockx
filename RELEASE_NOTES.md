@@ -10,9 +10,6 @@
 - Blöcke mit mehreren Tabs zeigen die Titelleiste immer, weil dort die Reiter sitzen.
 - Ohne Titelleiste verschiebst du einen Block, indem du an einer freien Stelle im Block ziehst. Zum Umbenennen erscheint sie kurz.
 
-**Randlos**
-- Blöcke haben keine Rahmenlinie mehr. Wer sie zurückhaben möchte: Einstellungen → *Design* → *Rahmenlinie*.
-
 **Kein Kacheln durch Windows 11**
 - Blöcke lassen sich nicht mehr versehentlich von Windows andocken: kein Snap-Layout am oberen Bildschirmrand, keine halbe Bildschirmbreite am Rand, kein Kacheln mit Win + Pfeiltaste.
 - Esc während des Verschiebens setzt den Block an seinen Platz zurück.

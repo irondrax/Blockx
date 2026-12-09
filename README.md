@@ -40,7 +40,6 @@ angezeigt und lässt sich scrollen.
   die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block.
 - **Kein Windows-Kacheln**: Blöcke lassen sich nicht von Windows 11 andocken oder kacheln – kein
   Snap-Layout am oberen Rand, keine halbe Bildschirmbreite am Rand, kein <kbd>Win</kbd> + Pfeiltaste.
-- **Randlos**: Blöcke haben keine Rahmenlinie (wer sie möchte: Einstellungen → *Design* → *Rahmenlinie*).
 - **Layout-Snapshots**: Blockx sichert einmal am Tag das komplette Layout – Positionen, Tabs,
   Dateizuordnung, Ordner-Tabs, Ansicht und Sortierung. Unter Einstellungen → *Layouts* stehen die
   Snapshots mit einer kleinen Vorschau; ein Klick stellt das Layout wieder her. *Jetzt Snapshot erstellen*
@@ -63,7 +62,7 @@ angezeigt und lässt sich scrollen.
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
   Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
   Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
-  Ecken, Rahmenlinie, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
+  Ecken, Rahmen, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
 - **Doppelklick auf eine freie Stelle des Desktops** blendet alle Blöcke *und* die
   Desktop‑Symbole aus – nur das Hintergrundbild bleibt. Ein weiterer Doppelklick holt alles zurück.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
@@ -250,6 +249,5 @@ src/Blockx/
 21. Tray → *Privatmodus* → Blöcke zeigen nur Platzhalter, Tooltips verraten nichts. Maus über einen Block →
     seine Dateien erscheinen; Maus weg → nach kurzer Zeit wieder Platzhalter. Datei auf einen Block ziehen →
     Inhalt wird sichtbar.
-22. Nach dem Update auf 1.5 haben alle Blöcke keine Rahmenlinie mehr.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

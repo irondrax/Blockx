@@ -353,7 +353,7 @@
         </Rectangle>
     </Grid>
 
-    <Border x:Name="Frame" CornerRadius="8" BorderThickness="0" BorderBrush="Transparent">
+    <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" BorderBrush="#40FFFFFF">
         <Border.Background>
             <SolidColorBrush x:Name="BackgroundBrush" Color="#1E1E1E" Opacity="0.55" />
         </Border.Background>
