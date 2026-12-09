@@ -25,7 +25,19 @@ angezeigt und lässt sich scrollen.
   Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
   der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
   werden in den Ordner verschoben (anderes Laufwerk oder <kbd>Strg</kbd>: kopiert).
-- **Darstellungsstil je Block**: *Symbole*, *Liste* oder *Details* (mit Spalten Name,
+- **Tabs** (wie in den neuen Fences-Versionen): Ein Block kann mehrere Tabs haben – jeder mit eigenem
+  Inhalt (Desktop-Dateien oder ein Ordner), eigener Sortierung und Ansicht. Die Reiter stehen in der
+  Titelleiste, ein Klick wechselt den Tab. Zieht man Dateien über einen Reiter, öffnet sich dieser Tab
+  und man lässt sie einfach im Block los. Block-Menü → *Tabs*: neuer Tab, neuer Ordner-Tab,
+  Reihenfolge ändern, Tab als eigenen Block lösen, Tab entfernen oder einen ganzen Block als Tab(s)
+  in einen anderen Block einfügen. Die Desktop-Symbole aller Tabs bleiben verdeckt hinter dem Block.
+- **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
+  Bildschirm-Pixeln, auch bei Monitoren mit unterschiedlicher Skalierung). Ist ein Monitor nicht
+  verfügbar (abgesteckt, ausgeschaltet, beim Anmelden noch nicht bereit), rücken seine Blöcke
+  **vorübergehend** an die entsprechende Stelle des nächstgelegenen Bildschirms. Kommt der Monitor
+  zurück, wandern sie von selbst wieder an ihren Platz. Verschiebst du einen umgezogenen Block selbst,
+  bleibt er dort, wo du ihn hingelegt hast.
+- **Darstellungsstil je Tab**: *Symbole*, *Liste* oder *Details* (mit Spalten Name,
   Änderungsdatum, Typ, Größe; Klick auf einen Spaltenkopf sortiert, die Kopfzeile lässt sich
   ausblenden). Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
@@ -42,7 +54,7 @@ angezeigt und lässt sich scrollen.
 - **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
   Benachrichtigung. In den Einstellungen unter *Updates* (oder Tray → *Nach Updates suchen…*) siehst du
   die Neuerungen und installierst das Update mit einem Klick – Blockx startet danach von selbst neu.
-- Position, Größe, Sortierung und Aussehen werden gespeichert
+- Position, Größe, Tabs, Sortierung, Ansicht und Aussehen werden gespeichert
   (`%APPDATA%\Blockx\settings.json`).
 
 ## Bedienung
@@ -51,7 +63,12 @@ angezeigt und lässt sich scrollen.
 |---|---|
 | Block verschieben | Titelleiste ziehen |
 | Block‑Größe ändern | Am Rand ziehen |
-| Block umbenennen | Doppelklick auf die Titelleiste |
+| Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
+| Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
+| Tab wechseln | Klick auf den Reiter in der Titelleiste |
+| Dateien in einen anderen Tab legen | Über den Reiter ziehen (der Tab öffnet sich), dann im Block loslassen |
+| Tab‑Menü | Rechtsklick auf einen Reiter: umbenennen, verschieben, als eigenen Block lösen, entfernen |
+| Blöcke zusammenlegen | Block‑Menü → *Tabs* → *Als Tab in anderen Block einfügen* |
 | Datei öffnen | Doppelklick oder <kbd>Enter</kbd> |
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
 | Datei löschen | <kbd>Entf</kbd> (in den Papierkorb) |
@@ -183,5 +200,13 @@ src/Blockx/
 13. Block‑Menü → *Ansicht* → *Details* → Spalten erscheinen; Klick auf „Größe“ sortiert nach Größe,
     erneuter Klick dreht die Reihenfolge um; *Kopfzeile anzeigen* abhaken → Spaltenköpfe verschwinden.
     <kbd>Strg</kbd> + Mausrad → Symbole werden größer/kleiner. Blockx neu starten → alles bleibt erhalten.
+14. Block‑Menü → *Tabs* → *Neuer Tab…* → Reiter erscheinen in der Titelleiste. Datei aus dem ersten Tab
+    über den zweiten Reiter ziehen und im Block loslassen → sie liegt jetzt im zweiten Tab, das
+    Desktop‑Symbol bleibt verdeckt. Rechtsklick auf einen Reiter → *Tab als eigenen Block lösen* →
+    neuer Block daneben; im Block‑Menü → *Als Tab in anderen Block einfügen* → wieder ein Block.
+15. Mehrere Monitore: Blöcke auf den zweiten Monitor legen, Blockx neu starten → gleiche Stelle.
+    Zweiten Monitor abstecken → seine Blöcke erscheinen auf dem verbleibenden Monitor. Wieder
+    anstecken → nach ein paar Sekunden sind sie zurück an ihrem Platz. Blockx dabei auch einmal neu
+    starten, während der Monitor fehlt → nach dem Anstecken stimmt die Position trotzdem.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

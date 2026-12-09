@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace Blockx.Models
@@ -31,21 +32,24 @@ namespace Blockx.Models
         ExtraLarge
     }
 
-    /// <summary>Gespeicherter Zustand eines einzelnen Blocks.</summary>
-    public sealed class FenceConfig
+    /// <summary>
+    /// Ein Tab eines Blocks. Jeder Tab hat seinen eigenen Inhalt – Desktop-Dateien oder einen Ordner –
+    /// und seine eigene Sortierung und Ansicht. Ein Block hat mindestens einen Tab.
+    /// </summary>
+    public sealed class FenceTab
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
-        public string Name { get; set; } = "Neuer Block";
+        public string Name { get; set; } = "Neuer Tab";
 
         /// <summary>
-        /// Desktop-Dateien und -Ordner (vollständige Pfade), die in diesem Block angezeigt werden.
+        /// Desktop-Dateien und -Ordner (vollständige Pfade), die in diesem Tab angezeigt werden.
         /// Die Dateien bleiben unverändert im Desktop-Ordner liegen.
         /// </summary>
         public List<string> Items { get; set; } = new();
 
         /// <summary>
-        /// Ordner-Block (wie die „Folder Portals“ von Fences): zeigt den Inhalt dieses Ordners live an.
-        /// null = normaler Block mit Desktop-Dateien.
+        /// Ordner-Tab (wie die „Folder Portals“ von Fences): zeigt den Inhalt dieses Ordners live an.
+        /// null = Desktop-Dateien.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? PortalPath { get; set; }
@@ -53,11 +57,40 @@ namespace Blockx.Models
         [JsonIgnore]
         public bool IsPortal => !string.IsNullOrWhiteSpace(PortalPath);
 
-        /// <summary>
-        /// Nur noch zum Übernehmen alter Daten: Blockx 1.0 hat Dateien in einen eigenen Ordner verschoben.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? FolderPath { get; set; }
+        public SortMode SortBy { get; set; } = SortMode.Name;
+        public bool SortDescending { get; set; }
+
+        public ViewMode View { get; set; } = ViewMode.Icons;
+        public IconSizeChoice IconSize { get; set; } = IconSizeChoice.Default;
+
+        /// <summary>Spaltenköpfe in der Detailansicht anzeigen.</summary>
+        public bool ShowDetailsHeader { get; set; } = true;
+    }
+
+    /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>
+    public sealed class FenceConfig
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+        public List<FenceTab> Tabs { get; set; } = new();
+
+        /// <summary>Index des gerade gezeigten Tabs.</summary>
+        public int ActiveTab { get; set; }
+
+        /// <summary>Der gerade gezeigte Tab.</summary>
+        [JsonIgnore]
+        public FenceTab Tab
+        {
+            get
+            {
+                EnsureTabs();
+                return Tabs[ActiveTab];
+            }
+        }
+
+        /// <summary>Name für Meldungen: die Namen aller Tabs.</summary>
+        [JsonIgnore]
+        public string DisplayName => string.Join(", ", Tabs.Select(t => $"„{t.Name}“"));
 
         /// <summary>
         /// Gespeicherte Position in echten Bildschirm-Pixeln (genau, auch bei mehreren Monitoren mit
@@ -72,20 +105,71 @@ namespace Blockx.Models
         public double Width { get; set; } = 340;
         public double Height { get; set; } = 240;
 
-        public SortMode SortBy { get; set; } = SortMode.Name;
-        public bool SortDescending { get; set; }
+        /// <summary>
+        /// Übernimmt Einstellungen älterer Versionen (ein Block = ein Inhalt) als ersten Tab
+        /// und sorgt dafür, dass es immer mindestens einen Tab gibt.
+        /// </summary>
+        public void EnsureTabs()
+        {
+            if (Tabs.Count == 0)
+            {
+                Tabs.Add(new FenceTab
+                {
+                    Name = string.IsNullOrWhiteSpace(Name) ? "Blockx" : Name!,
+                    Items = Items ?? new List<string>(),
+                    PortalPath = PortalPath,
+                    SortBy = SortBy ?? SortMode.Name,
+                    SortDescending = SortDescending ?? false,
+                    View = View ?? ViewMode.Icons,
+                    IconSize = IconSize ?? IconSizeChoice.Default,
+                    ShowDetailsHeader = ShowDetailsHeader ?? true
+                });
+            }
+            Name = null;
+            Items = null;
+            PortalPath = null;
+            SortBy = null;
+            SortDescending = null;
+            View = null;
+            IconSize = null;
+            ShowDetailsHeader = null;
+            ActiveTab = Math.Clamp(ActiveTab, 0, Tabs.Count - 1);
+        }
 
-        public ViewMode View { get; set; } = ViewMode.Icons;
-        public IconSizeChoice IconSize { get; set; } = IconSizeChoice.Default;
+        // ---------- Nur noch zum Übernehmen alter Daten (vor den Tabs) ----------
 
-        /// <summary>Spaltenköpfe in der Detailansicht anzeigen.</summary>
-        public bool ShowDetailsHeader { get; set; } = true;
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name { get; set; }
 
-        /// <summary>Nur noch zum Übernehmen alter Daten (früher hatte jeder Block eine eigene Farbe).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? Items { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PortalPath { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortMode? SortBy { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? SortDescending { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ViewMode? View { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IconSizeChoice? IconSize { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? ShowDetailsHeader { get; set; }
+
+        /// <summary>Blockx 1.0 hat Dateien in einen eigenen Ordner verschoben.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? FolderPath { get; set; }
+
+        /// <summary>Früher hatte jeder Block eine eigene Farbe.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Color { get; set; }
 
-        /// <summary>Nur noch zum Übernehmen alter Daten.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Opacity { get; set; }
     }

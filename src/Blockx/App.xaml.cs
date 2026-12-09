@@ -62,6 +62,9 @@ namespace Blockx
         /// <summary>Zuletzt gefundene neue Version (null = keine bekannt).</summary>
         public UpdateInfo? AvailableUpdate { get; private set; }
 
+        /// <summary>Alle offenen Blöcke.</summary>
+        public IReadOnlyList<FenceWindow> Blocks => _windows;
+
         /// <summary>Sind die Blöcke gerade ausgeblendet?</summary>
         public bool IsHidden { get; private set; }
 
@@ -99,6 +102,10 @@ namespace Blockx
                 DesktopIcons.SetVisible(true);
                 Settings.DesktopIconsHiddenByBlockx = false;
             }
+
+            // Ältere Einstellungen: jeder Block bekommt seinen Inhalt als ersten Tab
+            foreach (var config in Settings.Fences)
+                config.EnsureTabs();
 
             MigrateFromFolders();
             MigrateAppearance();
@@ -222,7 +229,7 @@ namespace Blockx
         /// <summary>Beenden über das Tray-Menü.</summary>
         public void ExitApp()
         {
-            bool anyItems = Settings.Fences.Any(f => f.Items.Count > 0);
+            bool anyItems = Settings.Fences.Any(f => f.Tabs.Any(t => t.Items.Count > 0));
             bool arrange = false;
             if (anyItems)
             {
@@ -414,8 +421,9 @@ namespace Blockx
                         foreach (var entry in entries)
                         {
                             var moved = Path.Combine(desktop, Path.GetFileName(entry));
-                            if (!DesktopFiles.Exists(entry) && DesktopFiles.Exists(moved) && !config.Items.Contains(moved, StringComparer.OrdinalIgnoreCase))
-                                config.Items.Add(moved);
+                            var items = config.Tabs[0].Items;
+                            if (!DesktopFiles.Exists(entry) && DesktopFiles.Exists(moved) && !items.Contains(moved, StringComparer.OrdinalIgnoreCase))
+                                items.Add(moved);
                         }
 
                         if (Directory.EnumerateFileSystemEntries(folder)
@@ -440,11 +448,11 @@ namespace Blockx
         private void CleanUpAssignments()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var config in Settings.Fences)
+            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs))
             {
-                config.Items = config.IsPortal
-                    ? new List<string>() // Ordner-Blöcke zeigen ihren Ordner, keine Desktop-Dateien
-                    : config.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
+                tab.Items = tab.IsPortal
+                    ? new List<string>() // Ordner-Tabs zeigen ihren Ordner, keine Desktop-Dateien
+                    : tab.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
             }
         }
 
@@ -453,12 +461,13 @@ namespace Blockx
         // =====================================================================
 
         private FenceWindow? FindOwner(string path) =>
-            _windows.FirstOrDefault(w => w.Config.Items.Contains(path, StringComparer.OrdinalIgnoreCase));
+            _windows.FirstOrDefault(w => w.Config.Tabs.Any(t => t.Items.Contains(path, StringComparer.OrdinalIgnoreCase)));
 
-        /// <summary>Ordnet Desktop-Dateien einem Block zu (und entfernt sie aus anderen Blöcken).</summary>
+        /// <summary>Ordnet Desktop-Dateien dem gezeigten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
         public void Assign(IEnumerable<string> paths, FenceWindow target)
         {
-            if (target.Config.IsPortal)
+            var targetTab = target.Config.Tab;
+            if (targetTab.IsPortal)
                 return;
             var list = paths.Where(DesktopFiles.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (list.Count == 0)
@@ -466,13 +475,16 @@ namespace Blockx
 
             foreach (var window in _windows)
             {
-                if (window != target && window.Config.Items.RemoveAll(p => list.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0)
+                bool changed = false;
+                foreach (var tab in window.Config.Tabs.Where(t => t != targetTab))
+                    changed |= tab.Items.RemoveAll(p => list.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0;
+                if (changed)
                     window.ScheduleRefresh();
             }
             foreach (var path in list)
             {
-                if (!target.Config.Items.Contains(path, StringComparer.OrdinalIgnoreCase))
-                    target.Config.Items.Add(path);
+                if (!targetTab.Items.Contains(path, StringComparer.OrdinalIgnoreCase))
+                    targetTab.Items.Add(path);
             }
             target.ScheduleRefresh();
             SaveSettings();
@@ -487,7 +499,10 @@ namespace Blockx
         {
             foreach (var window in _windows)
             {
-                if (window.Config.Items.RemoveAll(p => paths.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0)
+                bool changed = false;
+                foreach (var tab in window.Config.Tabs)
+                    changed |= tab.Items.RemoveAll(p => paths.Contains(p, StringComparer.OrdinalIgnoreCase)) > 0;
+                if (changed)
                     window.ScheduleRefresh();
             }
             SaveSettings();
@@ -505,8 +520,12 @@ namespace Blockx
             var owner = FindOwner(oldPath);
             if (owner == null)
                 return;
-            int index = owner.Config.Items.FindIndex(p => string.Equals(p, oldPath, StringComparison.OrdinalIgnoreCase));
-            owner.Config.Items[index] = newPath;
+            foreach (var tab in owner.Config.Tabs)
+            {
+                int index = tab.Items.FindIndex(p => string.Equals(p, oldPath, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0)
+                    tab.Items[index] = newPath;
+            }
             SaveSettings();
             owner.ScheduleRefresh();
             ScheduleLayout();
@@ -521,7 +540,10 @@ namespace Blockx
             bool changed = false;
             foreach (var window in _windows)
             {
-                if (window.Config.Items.RemoveAll(p => !DesktopFiles.Exists(p)) > 0)
+                int removed = 0;
+                foreach (var tab in window.Config.Tabs)
+                    removed += tab.Items.RemoveAll(p => !DesktopFiles.Exists(p));
+                if (removed > 0)
                 {
                     changed = true;
                     window.ScheduleRefresh();
@@ -534,7 +556,7 @@ namespace Blockx
         private void RefreshAll()
         {
             // Ordner-Blöcke überwachen ihren Ordner selbst
-            foreach (var window in _windows.Where(w => !w.Config.IsPortal))
+            foreach (var window in _windows.Where(w => !w.Config.Tab.IsPortal))
                 window.ScheduleRefresh();
         }
 
@@ -566,7 +588,8 @@ namespace Blockx
                         X = (rect.Left + rect.Right) / 2,
                         Y = (rect.Top + rect.Bottom) / 2
                     };
-                    foreach (var path in window.Config.Items.Where(DesktopFiles.Exists))
+                    // auch die Dateien der gerade nicht gezeigten Tabs liegen hinter dem Block
+                    foreach (var path in window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists))
                         placements.Add((path, center));
                 }
 
@@ -642,8 +665,7 @@ namespace Blockx
             double offset = (Settings.Fences.Count % 8) * 32;
             var config = new FenceConfig
             {
-                Name = name,
-                PortalPath = portalPath,
+                Tabs = { new FenceTab { Name = name, PortalPath = portalPath } },
                 Left = work.Left + 80 + offset,
                 Top = work.Top + 80 + offset
             };
@@ -680,9 +702,7 @@ namespace Blockx
         /// <summary>Zeigt einen Ordner als Ordner-Block an. Der Ordner selbst bleibt, wo er ist.</summary>
         public void CreatePortal(string folder)
         {
-            folder = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (folder.EndsWith(':'))
-                folder += Path.DirectorySeparatorChar; // Laufwerk, z. B. „D:\“
+            folder = NormalizeFolder(folder);
             if (!CheckPortalFolder(folder))
                 return;
 
@@ -694,17 +714,25 @@ namespace Blockx
         /// <summary>Lässt einen Ordner-Block einen anderen Ordner anzeigen.</summary>
         public void ChangePortalFolder(FenceWindow window)
         {
-            var config = window.Config;
-            var folder = AskForFolder("Anderen Ordner für diesen Ordner-Block wählen", config.PortalPath);
+            var tab = window.Config.Tab;
+            var folder = AskForFolder("Anderen Ordner für diesen Ordner-Tab wählen", tab.PortalPath);
             if (folder == null || !CheckPortalFolder(folder))
                 return;
 
-            // Hieß der Block wie sein Ordner, heißt er künftig wie der neue Ordner
-            if (config.PortalPath != null && config.Name == PortalName(config.PortalPath))
-                config.Name = PortalName(folder);
-            config.PortalPath = folder;
+            // Hieß der Tab wie sein Ordner, heißt er künftig wie der neue Ordner
+            if (tab.PortalPath != null && tab.Name == PortalName(tab.PortalPath))
+                tab.Name = PortalName(folder);
+            tab.PortalPath = folder;
             SaveSettings();
             window.ResetPortal();
+        }
+
+        private static string NormalizeFolder(string folder)
+        {
+            folder = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (folder.EndsWith(':'))
+                folder += Path.DirectorySeparatorChar; // Laufwerk, z. B. „D:\“
+            return folder;
         }
 
         private static string? AskForFolder(string title, string? initial)
@@ -742,25 +770,122 @@ namespace Blockx
             return string.IsNullOrEmpty(name) ? folder : name;
         }
 
+        /// <summary>Benennt den gezeigten Tab um (bei nur einem Tab ist das der Name des Blocks).</summary>
         public void RenameFence(FenceWindow window, string newName)
         {
-            window.Config.Name = newName;
+            window.Config.Tab.Name = newName;
             window.UpdateTitle();
             SaveSettings();
+        }
+
+        // ---------- Tabs ----------
+
+        public void AddTabInteractive(FenceWindow window)
+        {
+            var name = InputDialog.Ask("Neuer Tab", "Name des neuen Tabs:", "Neuer Tab");
+            if (name != null)
+                window.AddTab(new FenceTab { Name = name });
+        }
+
+        public void AddPortalTabInteractive(FenceWindow window)
+        {
+            var folder = AskForFolder("Ordner für den neuen Ordner-Tab wählen", null);
+            if (folder == null)
+                return;
+            folder = NormalizeFolder(folder);
+            if (CheckPortalFolder(folder))
+                window.AddTab(new FenceTab { Name = PortalName(folder), PortalPath = folder });
+        }
+
+        /// <summary>Entfernt den gezeigten Tab. Seine Desktop-Dateien kommen rechts neben dem Block auf den Desktop.</summary>
+        public void RemoveTab(FenceWindow window)
+        {
+            var config = window.Config;
+            if (config.Tabs.Count <= 1)
+            {
+                DeleteFence(window);
+                return;
+            }
+
+            var tab = config.Tab;
+            var question = tab.IsPortal
+                ? $"Tab „{tab.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{tab.PortalPath}"
+                : $"Tab „{tab.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden neben dem Block abgelegt.";
+            if (MessageBox.Show(question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            var items = tab.Items.ToList();
+            config.Tabs.Remove(tab);
+            window.OnTabsChanged();
+            SaveSettings();
+
+            if (items.Count > 0 && window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
+                DesktopFolderView.PlaceItemsInGrid(items, new NativeMethods.POINT { X = rect.Right + 16, Y = rect.Top }, DesktopFolderView.GetSpacing().X * 4);
+        }
+
+        /// <summary>Macht aus dem gezeigten Tab einen eigenen Block, etwas versetzt neben dem alten.</summary>
+        public void DetachTab(FenceWindow window)
+        {
+            var config = window.Config;
+            if (config.Tabs.Count <= 1)
+                return;
+
+            var tab = config.Tab;
+            config.Tabs.Remove(tab);
+            window.OnTabsChanged();
+
+            var detached = new FenceConfig
+            {
+                Tabs = { tab },
+                Left = window.Left + 40,
+                Top = window.Top + 40,
+                Width = window.ActualWidth,
+                Height = window.ActualHeight
+            };
+            Settings.Fences.Add(detached);
+            SaveSettings();
+            OpenWindow(detached);
+            ScheduleLayout(); // Desktop-Symbole wandern mit dem Tab in den neuen Block
+        }
+
+        /// <summary>Fügt alle Tabs eines Blocks als Tabs in einen anderen Block ein; der erste Block verschwindet.</summary>
+        public void MergeInto(FenceWindow source, FenceWindow target)
+        {
+            if (source == target || !_windows.Contains(target))
+                return;
+
+            int first = target.Config.Tabs.Count;
+            target.Config.Tabs.AddRange(source.Config.Tabs);
+            source.Config.Tabs.Clear();
+
+            Settings.Fences.Remove(source.Config);
+            _windows.Remove(source);
+            source.ReleaseResources();
+            source.Close();
+
+            target.Config.ActiveTab = first;
+            target.OnTabsChanged();
+            SaveSettings();
+            ScheduleLayout(); // Desktop-Symbole wandern mit in den anderen Block
         }
 
         /// <summary>Entfernt einen Block. Die Dateien bleiben auf dem Desktop und werden dort sichtbar abgelegt.</summary>
         public void DeleteFence(FenceWindow window)
         {
             var config = window.Config;
-            var question = config.IsPortal
-                ? $"Ordner-Block „{config.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{config.PortalPath}"
-                : $"Block „{config.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.";
+            string question;
+            if (config.Tabs.Count > 1)
+                question = $"Block mit den Tabs {config.DisplayName} entfernen?\n\n" +
+                           "Dateien auf dem Desktop bleiben dort und werden an der Stelle des Blocks abgelegt. Ordner von Ordner-Tabs bleiben unverändert.";
+            else if (config.Tab.IsPortal)
+                question = $"Ordner-Block „{config.Tab.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{config.Tab.PortalPath}";
+            else
+                question = $"Block „{config.Tab.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.";
             var answer = MessageBox.Show(question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             if (answer != MessageBoxResult.Yes)
                 return;
 
-            var items = config.Items.ToList();
+            var items = config.Tabs.SelectMany(t => t.Items).ToList();
             NativeMethods.POINT? topLeft = null;
             int width = 0;
             if (window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
@@ -771,6 +896,7 @@ namespace Blockx
 
             Settings.Fences.Remove(config);
             _windows.Remove(window);
+            window.ReleaseResources();
             window.Close();
             SaveSettings();
 

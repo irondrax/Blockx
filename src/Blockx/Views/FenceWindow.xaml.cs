@@ -58,7 +58,12 @@ namespace Blockx.Views
 
         // Position: nur was der Nutzer selbst verschiebt, wird gespeichert
         private bool _userMoving;
+        private NativeMethods.RECT _moveStartRect;
         private bool _displaced;
+
+        // Tabs: zuletzt gezeigter Unterordner je Ordner-Tab, Tab beim Herausziehen
+        private readonly Dictionary<string, string> _tabFolders = new();
+        private int _dragSourceTab = -1;
 
         public FenceWindow(App app, FenceConfig config)
         {
@@ -66,7 +71,8 @@ namespace Blockx.Views
             Config = config;
             InitializeComponent();
 
-            _currentFolder = config.PortalPath;
+            config.EnsureTabs();
+            _currentFolder = config.Tab.PortalPath;
             ItemsList.ItemsSource = _items;
             UpdateTitle();
             ApplyAppearance(app.Appearance);
@@ -120,11 +126,14 @@ namespace Blockx.Views
 
         public FenceConfig Config { get; }
 
+        /// <summary>Der gerade gezeigte Tab.</summary>
+        private FenceTab Tab => Config.Tab;
+
         /// <summary>Ordner, den ein Ordner-Block gerade zeigt (kann ein Unterordner sein).</summary>
         public string? CurrentFolder => _currentFolder;
 
         private bool IsInSubfolder =>
-            Config.IsPortal && _currentFolder != null && !FileOps.IsSamePath(_currentFolder, Config.PortalPath);
+            Tab.IsPortal && _currentFolder != null && !FileOps.IsSamePath(_currentFolder, Tab.PortalPath);
 
         private GridView DetailsView => (GridView)ItemsList.Resources["DetailsView"];
 
@@ -183,12 +192,19 @@ namespace Blockx.Views
             {
                 case NativeMethods.WM_ENTERSIZEMOVE:
                     _userMoving = true;
+                    NativeMethods.GetWindowRect(hwnd, out _moveStartRect);
                     break;
                 case NativeMethods.WM_EXITSIZEMOVE:
-                    // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position
+                    // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position.
+                    // (Ein bloßer Klick auf die Titelleiste ändert nichts.)
                     _userMoving = false;
-                    StoreHomePlacement();
-                    _app.SaveSettings();
+                    if (NativeMethods.GetWindowRect(hwnd, out var endRect)
+                        && (endRect.Left != _moveStartRect.Left || endRect.Top != _moveStartRect.Top
+                            || endRect.Right != _moveStartRect.Right || endRect.Bottom != _moveStartRect.Bottom))
+                    {
+                        StoreHomePlacement();
+                        _app.SaveSettings();
+                    }
                     break;
                 case NativeMethods.WM_DISPLAYCHANGE:
                     _app.ScheduleMonitorCheck();
@@ -370,7 +386,7 @@ namespace Blockx.Views
         private void ApplySizes()
         {
             var a = _appearance;
-            double iconSize = Config.IconSize switch
+            double iconSize = Tab.IconSize switch
             {
                 IconSizeChoice.Small => 32,
                 IconSizeChoice.Medium => 48,
@@ -379,7 +395,7 @@ namespace Blockx.Views
                 _ => a.IconSize
             };
             // kleinere Symbole für die Ansichten „Liste“ und „Details“
-            double rowIconSize = Config.IconSize switch
+            double rowIconSize = Tab.IconSize switch
             {
                 IconSizeChoice.Small => 16,
                 IconSizeChoice.Medium => 24,
@@ -398,15 +414,16 @@ namespace Blockx.Views
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;
+            UpdateTitle(); // Tab-Reiter mit neuer Schriftgröße
         }
 
         /// <summary>Darstellungsstil des Blocks: Symbole, Liste oder Details.</summary>
         private void ApplyView()
         {
-            switch (Config.View)
+            switch (Tab.View)
             {
                 case ViewMode.Details:
-                    DetailsView.ColumnHeaderContainerStyle = Config.ShowDetailsHeader
+                    DetailsView.ColumnHeaderContainerStyle = Tab.ShowDetailsHeader
                         ? null
                         : (Style)FindResource("HiddenColumnHeader");
                     ItemsList.ItemTemplate = null;
@@ -437,21 +454,21 @@ namespace Blockx.Views
 
         private void SetView(ViewMode mode)
         {
-            Config.View = mode;
+            Tab.View = mode;
             ApplyView();
             _app.SaveSettings();
         }
 
         private void SetDetailsHeader(bool show)
         {
-            Config.ShowDetailsHeader = show;
+            Tab.ShowDetailsHeader = show;
             ApplyView();
             _app.SaveSettings();
         }
 
         private void SetIconSize(IconSizeChoice size)
         {
-            Config.IconSize = size;
+            Tab.IconSize = size;
             ApplySizes();
             _app.SaveSettingsDelayed();
         }
@@ -462,9 +479,9 @@ namespace Blockx.Views
             if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0)
                 return;
             e.Handled = true;
-            int current = Config.IconSize == IconSizeChoice.Default ? (int)IconSizeChoice.Medium : (int)Config.IconSize;
+            int current = Tab.IconSize == IconSizeChoice.Default ? (int)IconSizeChoice.Medium : (int)Tab.IconSize;
             int next = Math.Clamp(current + (e.Delta > 0 ? 1 : -1), (int)IconSizeChoice.Small, (int)IconSizeChoice.ExtraLarge);
-            if (next != (int)Config.IconSize)
+            if (next != (int)Tab.IconSize)
                 SetIconSize((IconSizeChoice)next);
         }
 
@@ -475,8 +492,8 @@ namespace Blockx.Views
             for (int i = 0; i < columns.Count && i < DetailColumns.Length; i++)
             {
                 var (title, mode) = DetailColumns[i];
-                columns[i].Header = Config.SortBy == mode
-                    ? $"{title} {(Config.SortDescending ? "\u25BE" : "\u25B4")}"
+                columns[i].Header = Tab.SortBy == mode
+                    ? $"{title} {(Tab.SortDescending ? "\u25BE" : "\u25B4")}"
                     : title;
             }
         }
@@ -491,14 +508,14 @@ namespace Blockx.Views
                 return;
 
             var mode = DetailColumns[index].Mode;
-            if (Config.SortBy == mode)
+            if (Tab.SortBy == mode)
             {
-                Config.SortDescending = !Config.SortDescending;
+                Tab.SortDescending = !Tab.SortDescending;
             }
             else
             {
-                Config.SortBy = mode;
-                Config.SortDescending = false;
+                Tab.SortBy = mode;
+                Tab.SortDescending = false;
             }
             _app.SaveSettings();
             Refresh();
@@ -534,16 +551,136 @@ namespace Blockx.Views
 
         public void UpdateTitle()
         {
-            string title = Config.Name;
+            string title = Tab.Name;
             if (IsInSubfolder)
             {
-                var relative = Path.GetRelativePath(Config.PortalPath!, _currentFolder!);
+                var relative = Path.GetRelativePath(Tab.PortalPath!, _currentFolder!);
                 title += " \u203A " + relative.Replace(Path.DirectorySeparatorChar.ToString(), " \u203A ");
             }
+            bool editing = TitleEditor.Visibility == Visibility.Visible;
+            bool hasTabs = Config.Tabs.Count > 1;
             TitleText.Text = title;
-            TitleText.ToolTip = Config.IsPortal ? _currentFolder : null;
+            TitleText.ToolTip = Tab.IsPortal ? _currentFolder : null;
+            TitleText.Visibility = !hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
+            TabStrip.Visibility = hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
+            if (hasTabs)
+                RebuildTabStrip(title);
+            else
+                TabStrip.Children.Clear();
             BackButton.Visibility = IsInSubfolder ? Visibility.Visible : Visibility.Collapsed;
-            OpenFolderButton.Visibility = Config.IsPortal ? Visibility.Visible : Visibility.Collapsed;
+            OpenFolderButton.Visibility = Tab.IsPortal ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // =====================================================================
+        //  Tabs
+        // =====================================================================
+
+        /// <summary>Baut die Reiter in der Titelleiste neu auf (nur bei mehr als einem Tab).</summary>
+        private void RebuildTabStrip(string activeTitle)
+        {
+            TabStrip.Children.Clear();
+            for (int i = 0; i < Config.Tabs.Count; i++)
+            {
+                var tab = Config.Tabs[i];
+                bool active = i == Config.ActiveTab;
+                var text = new TextBlock
+                {
+                    Text = active ? activeTitle : tab.Name,
+                    FontSize = TitleText.FontSize,
+                    FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                text.SetResourceReference(EffectProperty, "ItemTextEffect");
+
+                var header = new Border
+                {
+                    Style = (Style)FindResource("TabHeader"),
+                    Tag = active ? "active" : null,
+                    DataContext = tab,
+                    Child = text,
+                    ToolTip = tab.IsPortal ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
+                };
+                int index = i;
+                // Klick wechselt den Tab; die Titelleiste darunter verschiebt den Block wie gewohnt
+                header.MouseLeftButtonDown += (_, _) => ActivateTab(index);
+                // Dateien über einen Reiter ziehen öffnet diesen Tab – dann einfach im Block loslassen
+                header.DragEnter += (_, _) => ActivateTab(index);
+                TabStrip.Children.Add(header);
+            }
+        }
+
+        /// <summary>Zeigt einen anderen Tab an.</summary>
+        public void ActivateTab(int index)
+        {
+            if (index < 0 || index >= Config.Tabs.Count || index == Config.ActiveTab)
+                return;
+            RememberFolder();
+            Config.ActiveTab = index;
+            ShowActiveTab();
+            _app.SaveSettingsDelayed();
+        }
+
+        /// <summary>Fügt einen Tab hinzu und zeigt ihn an.</summary>
+        public void AddTab(FenceTab tab)
+        {
+            RememberFolder();
+            Config.Tabs.Add(tab);
+            Config.ActiveTab = Config.Tabs.Count - 1;
+            ShowActiveTab();
+            _app.SaveSettings();
+        }
+
+        /// <summary>Verschiebt den aktiven Tab um eine Stelle nach links (-1) oder rechts (+1).</summary>
+        private void MoveTab(int delta)
+        {
+            int from = Config.ActiveTab;
+            int to = from + delta;
+            if (to < 0 || to >= Config.Tabs.Count)
+                return;
+            (Config.Tabs[from], Config.Tabs[to]) = (Config.Tabs[to], Config.Tabs[from]);
+            Config.ActiveTab = to;
+            UpdateTitle();
+            _app.SaveSettings();
+        }
+
+        /// <summary>Tabs wurden von außen geändert (entfernt, gelöst, zusammengeführt).</summary>
+        public void OnTabsChanged()
+        {
+            Config.EnsureTabs();
+            ShowActiveTab();
+        }
+
+        private void RememberFolder()
+        {
+            if (Tab.IsPortal && _currentFolder != null)
+                _tabFolders[Tab.Id] = _currentFolder;
+        }
+
+        private void ShowActiveTab()
+        {
+            var tab = Tab;
+            _currentFolder = null;
+            if (tab.IsPortal)
+            {
+                _currentFolder = _tabFolders.TryGetValue(tab.Id, out var folder)
+                                 && Directory.Exists(folder) && FileOps.IsSubPathOf(folder, tab.PortalPath!)
+                    ? folder
+                    : tab.PortalPath;
+            }
+            else
+            {
+                StopWatching();
+                _retryTimer.Stop();
+            }
+
+            ItemsList.UnselectAll();
+            _scrollToTop = true;
+            ApplySizes();
+            ApplyView();
+            UpdateTitle();
+            Refresh();
         }
 
         // =====================================================================
@@ -569,12 +706,12 @@ namespace Blockx.Views
 
             List<FenceItem> list;
             string emptyText;
-            if (Config.IsPortal)
+            if (Tab.IsPortal)
             {
                 // Unterordner verschwunden? -> zurück zum Ordner des Blocks
                 if (IsInSubfolder && !Directory.Exists(_currentFolder))
                 {
-                    _currentFolder = Config.PortalPath;
+                    _currentFolder = Tab.PortalPath;
                     UpdateTitle();
                 }
 
@@ -588,7 +725,7 @@ namespace Blockx.Views
                 emptyText = "Dateien hierher ziehen";
             }
 
-            var sorted = FenceItem.Sort(list, Config.SortBy, Config.SortDescending);
+            var sorted = FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
 
             _items.Clear();
             foreach (var item in sorted)
@@ -610,7 +747,7 @@ namespace Blockx.Views
         private List<FenceItem> ReadDesktopItems()
         {
             var list = new List<FenceItem>();
-            foreach (var path in Config.Items)
+            foreach (var path in Tab.Items)
             {
                 try
                 {
@@ -717,7 +854,7 @@ namespace Blockx.Views
 
         private void NavigateTo(string folder)
         {
-            if (!Config.IsPortal || !Directory.Exists(folder))
+            if (!Tab.IsPortal || !Directory.Exists(folder))
                 return;
             ItemsList.UnselectAll();
             _currentFolder = folder;
@@ -732,8 +869,8 @@ namespace Blockx.Views
                 return;
             var previous = _currentFolder!;
             var parent = Path.GetDirectoryName(previous.TrimEnd(Path.DirectorySeparatorChar));
-            if (parent == null || !FileOps.IsSubPathOf(parent, Config.PortalPath!))
-                parent = Config.PortalPath!;
+            if (parent == null || !FileOps.IsSubPathOf(parent, Tab.PortalPath!))
+                parent = Tab.PortalPath!;
             NavigateTo(parent);
 
             // den Ordner markieren, aus dem man kommt
@@ -748,7 +885,8 @@ namespace Blockx.Views
         /// <summary>Der Ordner des Blocks wurde geändert: von vorn anfangen.</summary>
         public void ResetPortal()
         {
-            _currentFolder = Config.PortalPath;
+            _tabFolders.Remove(Tab.Id);
+            _currentFolder = Tab.PortalPath;
             _watcherErrorLogged = false;
             StopWatching();
             ItemsList.UnselectAll();
@@ -802,8 +940,9 @@ namespace Blockx.Views
 
         public void BeginRename()
         {
-            TitleEditor.Text = Config.Name;
+            TitleEditor.Text = Tab.Name;
             TitleText.Visibility = Visibility.Collapsed;
+            TabStrip.Visibility = Visibility.Collapsed;
             TitleEditor.Visibility = Visibility.Visible;
             Activate();
             TitleEditor.Focus();
@@ -815,11 +954,12 @@ namespace Blockx.Views
             if (TitleEditor.Visibility != Visibility.Visible)
                 return;
             TitleEditor.Visibility = Visibility.Collapsed;
-            TitleText.Visibility = Visibility.Visible;
 
             var newName = TitleEditor.Text.Trim();
-            if (commit && newName.Length > 0 && newName != Config.Name)
+            if (commit && newName.Length > 0 && newName != Tab.Name)
                 _app.RenameFence(this, newName);
+            else
+                UpdateTitle();
         }
 
         private void TitleEditor_KeyDown(object sender, KeyEventArgs e)
@@ -844,13 +984,14 @@ namespace Blockx.Views
 
         private DragDropEffects GetDropEffect(DragEventArgs e)
         {
-            if (_isDraggingOut || !e.Data.GetDataPresent(DataFormats.FileDrop))
+            // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht)
+            if ((_isDraggingOut && Config.ActiveTab == _dragSourceTab) || !e.Data.GetDataPresent(DataFormats.FileDrop))
                 return DragDropEffects.None;
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
                 return DragDropEffects.None;
-            if (Config.IsPortal)
+            if (Tab.IsPortal)
                 return GetPortalDropEffect(e, files);
-            if (files.All(f => Config.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
+            if (files.All(f => Tab.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
                 return DragDropEffects.None;
 
             // Dateien vom Desktop werden nur zugeordnet, nicht verschoben
@@ -926,7 +1067,7 @@ namespace Blockx.Views
         /// </summary>
         private void AcceptFiles(string[] files, bool copy)
         {
-            if (Config.IsPortal)
+            if (Tab.IsPortal)
             {
                 // Ordner-Block: Dateien landen im angezeigten Ordner
                 if (_currentFolder != null)
@@ -1005,13 +1146,14 @@ namespace Blockx.Views
             var data = new DataObject(DataFormats.FileDrop, paths);
 
             _isDraggingOut = true;
+            _dragSourceTab = Config.ActiveTab;
             try
             {
                 DragDrop.DoDragDrop(ItemsList, data, DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
 
                 // Auf den freien Desktop gezogen? -> aus dem Block nehmen und dort ablegen
                 // (bei Ordner-Blöcken verschiebt/kopiert der Desktop die Dateien selbst)
-                if (!Config.IsPortal
+                if (!Tab.IsPortal
                     && NativeMethods.GetCursorPos(out var cursor)
                     && DesktopHook.IsDesktopWindow(NativeMethods.WindowFromPoint(cursor)))
                 {
@@ -1028,6 +1170,7 @@ namespace Blockx.Views
             finally
             {
                 _isDraggingOut = false;
+                _dragSourceTab = -1;
             }
             ScheduleRefresh();
         }
@@ -1092,7 +1235,7 @@ namespace Blockx.Views
         /// <summary>Im Ordner-Block öffnet ein einzelner Ordner sich im Block selbst, sonst wie gewohnt.</summary>
         private void OpenItems(List<FenceItem> items)
         {
-            if (Config.IsPortal && items.Count == 1 && items[0].IsDirectory)
+            if (Tab.IsPortal && items.Count == 1 && items[0].IsDirectory)
                 NavigateTo(items[0].Path);
             else
                 items.ForEach(Open);
@@ -1172,6 +1315,15 @@ namespace Blockx.Views
             if (FindParent<TextBox>(e.OriginalSource as DependencyObject) != null)
                 return; // Umbenennen-Feld hat sein eigenes Menü
 
+            var tabHeader = TabFromSource(e.OriginalSource);
+            if (tabHeader != null)
+            {
+                ActivateTab(Config.Tabs.IndexOf(tabHeader));
+                ShowMenu(BuildTabMenu());
+                e.Handled = true;
+                return;
+            }
+
             var item = ItemFromSource(e.OriginalSource);
             if (item != null)
             {
@@ -1206,13 +1358,13 @@ namespace Blockx.Views
             open.FontWeight = FontWeights.Bold;
             menu.Items.Add(open);
             bool singleFolder = selected.Count == 1 && first.IsDirectory;
-            if (Config.IsPortal && singleFolder)
+            if (Tab.IsPortal && singleFolder)
                 menu.Items.Add(MenuEntry("In neuem Fenster öffnen", () => Open(first)));
             menu.Items.Add(MenuEntry("Im Explorer anzeigen", () => ShowInExplorer(first)));
             if (singleFolder)
                 menu.Items.Add(MenuEntry("Als Ordner-Block anzeigen", () => _app.CreatePortal(first.Path)));
             menu.Items.Add(new Separator());
-            if (!Config.IsPortal)
+            if (!Tab.IsPortal)
                 menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
             menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1, "F2"));
             menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
@@ -1233,10 +1385,10 @@ namespace Blockx.Views
             view.Items.Add(ViewEntry("Liste", ViewMode.List));
             view.Items.Add(ViewEntry("Details", ViewMode.Details));
             view.Items.Add(new Separator());
-            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Config.ShowDetailsHeader),
-                Config.View == ViewMode.Details);
+            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader),
+                Tab.View == ViewMode.Details);
             header.IsCheckable = true;
-            header.IsChecked = Config.ShowDetailsHeader;
+            header.IsChecked = Tab.ShowDetailsHeader;
             view.Items.Add(header);
             menu.Items.Add(view);
 
@@ -1251,6 +1403,10 @@ namespace Blockx.Views
             size.Items.Add(new MenuItem { Header = "Tipp: Strg + Mausrad", IsEnabled = false });
             menu.Items.Add(size);
 
+            var tabs = new MenuItem { Header = "Tabs" };
+            AddTabEntries(tabs.Items);
+            menu.Items.Add(tabs);
+
             var sort = new MenuItem { Header = "Sortieren nach" };
             sort.Items.Add(SortEntry("Name", SortMode.Name));
             sort.Items.Add(SortEntry("Typ", SortMode.Type));
@@ -1263,9 +1419,9 @@ namespace Blockx.Views
             menu.Items.Add(new Separator());
 
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
-            menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
+            menu.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
             menu.Items.Add(new Separator());
-            if (Config.IsPortal)
+            if (Tab.IsPortal)
             {
                 if (IsInSubfolder)
                     menu.Items.Add(MenuEntry("Zurück", NavigateUp, true, "Rücktaste"));
@@ -1278,15 +1434,53 @@ namespace Blockx.Views
             }
             menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Config.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
+            menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
             return menu;
+        }
+
+        /// <summary>Menü beim Rechtsklick auf einen Tab-Reiter.</summary>
+        private ContextMenu BuildTabMenu()
+        {
+            var menu = new ContextMenu();
+            menu.Items.Add(MenuEntry("Tab umbenennen", BeginRename));
+            menu.Items.Add(new Separator());
+            AddTabEntries(menu.Items);
+            return menu;
+        }
+
+        private void AddTabEntries(ItemCollection items)
+        {
+            items.Add(MenuEntry("Neuer Tab…", () => _app.AddTabInteractive(this)));
+            items.Add(MenuEntry("Neuer Ordner-Tab…", () => _app.AddPortalTabInteractive(this)));
+
+            if (Config.Tabs.Count > 1)
+            {
+                items.Add(new Separator());
+                items.Add(MenuEntry("Tab nach links", () => MoveTab(-1), Config.ActiveTab > 0));
+                items.Add(MenuEntry("Tab nach rechts", () => MoveTab(1), Config.ActiveTab < Config.Tabs.Count - 1));
+                items.Add(MenuEntry("Tab als eigenen Block lösen", () => _app.DetachTab(this)));
+                items.Add(MenuEntry("Tab entfernen…", () => _app.RemoveTab(this)));
+            }
+
+            var others = _app.Blocks.Where(w => w != this).ToList();
+            if (others.Count > 0)
+            {
+                items.Add(new Separator());
+                var merge = new MenuItem { Header = "Als Tab in anderen Block einfügen" };
+                foreach (var other in others)
+                {
+                    var target = other;
+                    merge.Items.Add(MenuEntry(other.Config.DisplayName, () => _app.MergeInto(this, target)));
+                }
+                items.Add(merge);
+            }
         }
 
         private MenuItem ViewEntry(string header, ViewMode mode)
         {
             var entry = MenuEntry(header, () => SetView(mode));
             entry.IsCheckable = true;
-            entry.IsChecked = Config.View == mode;
+            entry.IsChecked = Tab.View == mode;
             return entry;
         }
 
@@ -1294,7 +1488,7 @@ namespace Blockx.Views
         {
             var entry = MenuEntry(header, () => SetIconSize(size));
             entry.IsCheckable = true;
-            entry.IsChecked = Config.IconSize == size;
+            entry.IsChecked = Tab.IconSize == size;
             return entry;
         }
 
@@ -1302,12 +1496,12 @@ namespace Blockx.Views
         {
             var entry = MenuEntry(header, () =>
             {
-                Config.SortBy = mode;
+                Tab.SortBy = mode;
                 _app.SaveSettings();
                 Refresh();
             });
             entry.IsCheckable = true;
-            entry.IsChecked = Config.SortBy == mode;
+            entry.IsChecked = Tab.SortBy == mode;
             return entry;
         }
 
@@ -1315,12 +1509,12 @@ namespace Blockx.Views
         {
             var entry = MenuEntry(header, () =>
             {
-                Config.SortDescending = descending;
+                Tab.SortDescending = descending;
                 _app.SaveSettings();
                 Refresh();
             });
             entry.IsCheckable = true;
-            entry.IsChecked = Config.SortDescending == descending;
+            entry.IsChecked = Tab.SortDescending == descending;
             return entry;
         }
 
@@ -1334,8 +1528,8 @@ namespace Blockx.Views
         /// <summary>Öffnet den angezeigten Ordner (bzw. den Desktop-Ordner) im Explorer.</summary>
         private void OpenFolder()
         {
-            var folder = Config.IsPortal ? _currentFolder ?? Config.PortalPath! : DesktopFiles.UserDesktop;
-            if (Config.IsPortal && !Directory.Exists(folder))
+            var folder = Tab.IsPortal ? _currentFolder ?? Tab.PortalPath! : DesktopFiles.UserDesktop;
+            if (Tab.IsPortal && !Directory.Exists(folder))
             {
                 MessageBox.Show($"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -1353,6 +1547,19 @@ namespace Blockx.Views
         // =====================================================================
         //  Hilfsfunktionen für den visuellen Baum
         // =====================================================================
+
+        /// <summary>Der Tab, dessen Reiter angeklickt wurde (null = kein Reiter).</summary>
+        private FenceTab? TabFromSource(object source)
+        {
+            var node = source as DependencyObject;
+            while (node != null && node != TitleBar)
+            {
+                if (node is Border { DataContext: FenceTab tab } header && header.Parent == TabStrip)
+                    return tab;
+                node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+            }
+            return null;
+        }
 
         private static FenceItem? ItemFromSource(object source)
         {

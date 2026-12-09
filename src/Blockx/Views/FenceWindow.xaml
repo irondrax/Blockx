@@ -232,6 +232,26 @@
                        FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
         </DataTemplate>
 
+        <!-- Tab-Reiter in der Titelleiste (Tag="active" = gerade gezeigter Tab) -->
+        <Style x:Key="TabHeader" TargetType="Border">
+            <Setter Property="Margin" Value="1,4" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#20FFFFFF" />
+                    <Setter Property="Opacity" Value="0.9" />
+                </Trigger>
+                <Trigger Property="Tag" Value="active">
+                    <Setter Property="Background" Value="#38FFFFFF" />
+                    <Setter Property="Opacity" Value="1" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Knöpfe in der Titelleiste (Zurück, Ordner öffnen) -->
         <Style x:Key="TitleButton" TargetType="Button">
             <Setter Property="Width" Value="22" />
@@ -311,6 +331,10 @@
                             Visibility="Collapsed"
                             HorizontalAlignment="Right"
                             Click="OpenFolderButton_Click" />
+                    <UniformGrid x:Name="TabStrip"
+                                 Grid.Column="1"
+                                 Rows="1"
+                                 Visibility="Collapsed" />
                     <TextBlock x:Name="TitleText"
                                Grid.Column="1"
                                VerticalAlignment="Center"
