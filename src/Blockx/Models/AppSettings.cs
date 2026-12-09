@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Blockx.Models
@@ -18,6 +19,15 @@ namespace Blockx.Models
         public FenceAppearance? Appearance { get; set; }
 
         public ArrangeOnExit ArrangeIconsOnExit { get; set; } = ArrangeOnExit.Ask;
+
+        /// <summary>Regelmäßig bei GitHub nach neuen Versionen fragen.</summary>
+        public bool CheckForUpdates { get; set; } = true;
+
+        /// <summary>Zeitpunkt der letzten Update-Suche.</summary>
+        public DateTime? LastUpdateCheck { get; set; }
+
+        /// <summary>Für diese Version wurde schon eine Benachrichtigung gezeigt (nicht jedes Mal erneut).</summary>
+        public string? NotifiedUpdateVersion { get; set; }
 
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;

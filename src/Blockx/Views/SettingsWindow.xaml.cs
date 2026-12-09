@@ -1,7 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,6 +30,8 @@ namespace Blockx.Views
         private readonly App _app;
         private FenceAppearance _current;
         private bool _ready;
+        private bool _updateBusy;
+        private readonly CancellationTokenSource _closing = new();
 
         public SettingsWindow(App app)
         {
@@ -50,14 +55,25 @@ namespace Blockx.Views
                 Palette.Children.Add(button);
             }
 
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            VersionText.Text = version == null ? "" : $"Version {version.Major}.{version.Minor}.{version.Build}";
+            VersionText.Text = $"Version {Updater.CurrentVersion.ToString(3)}";
 
             LoadGeneral();
             LoadDesign(_current);
 
             // Nicht gespeicherte Vorschau verwerfen, wenn das Fenster geschlossen wird
-            Closed += (_, _) => _app.ApplyAppearanceToAll();
+            Closed += (_, _) =>
+            {
+                _closing.Cancel();
+                _app.ApplyAppearanceToAll();
+            };
+            Closing += (_, e) =>
+            {
+                if (_updateBusy && MessageBox.Show(this, "Das Update wird gerade heruntergeladen. Abbrechen?", "Blockx",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    e.Cancel = true;
+            };
+
+            ShowUpdateState();
         }
 
         // =====================================================================
@@ -85,6 +101,7 @@ namespace Blockx.Views
             AutostartBox.IsChecked = Autostart.IsEnabled;
             DoubleClickBox.IsChecked = _app.Settings.HideOnDesktopDoubleClick;
             ArrangeCombo.SelectedIndex = (int)_app.Settings.ArrangeIconsOnExit;
+            AutoUpdateBox.IsChecked = _app.Settings.CheckForUpdates;
         }
 
         // =====================================================================
@@ -145,6 +162,8 @@ namespace Blockx.Views
                 _ => ArrangeOnExit.Ask
             };
 
+            settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
+
             bool autostart = AutostartBox.IsChecked == true;
             if (Autostart.IsEnabled != autostart)
                 Autostart.SetEnabled(autostart);
@@ -171,10 +190,158 @@ namespace Blockx.Views
         {
             if (DesignPage == null)
                 return; // noch während InitializeComponent
-            int index = Navigation.SelectedIndex;
-            DesignPage.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
-            GeneralPage.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-            InfoPage.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+            var page = (SettingsPage)Math.Max(0, Navigation.SelectedIndex);
+            DesignPage.Visibility = page == SettingsPage.Design ? Visibility.Visible : Visibility.Collapsed;
+            GeneralPage.Visibility = page == SettingsPage.General ? Visibility.Visible : Visibility.Collapsed;
+            UpdatesPage.Visibility = page == SettingsPage.Updates ? Visibility.Visible : Visibility.Collapsed;
+            InfoPage.Visibility = page == SettingsPage.Info ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void ShowPage(SettingsPage page) => Navigation.SelectedIndex = (int)page;
+
+        // =====================================================================
+        //  Updates
+        // =====================================================================
+
+        private void ShowUpdateState()
+        {
+            InstalledVersionText.Text = $"Installiert: Blockx {Updater.CurrentVersion.ToString(3)}";
+
+            var update = _app.AvailableUpdate;
+            if (update != null)
+            {
+                UpdateStatusText.Text = "Eine neue Version ist verfügbar.";
+                UpdateTitleText.Text = $"Blockx {update.Version.ToString(3)}";
+                UpdateNotesBox.Text = string.IsNullOrWhiteSpace(update.Notes) ? "Keine Beschreibung vorhanden." : update.Notes.Trim();
+                UpdateCard.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateCard.Visibility = Visibility.Collapsed;
+                UpdateStatusText.Text = _app.Settings.LastUpdateCheck is DateTime last
+                    ? $"Zuletzt gesucht: {last:g}"
+                    : "Es wurde noch nicht nach Updates gesucht.";
+            }
+        }
+
+        /// <summary>Startet die Suche (z. B. aus dem Tray-Menü „Nach Updates suchen…“).</summary>
+        public void StartUpdateCheck() => _ = CheckForUpdatesAsync();
+
+        private void CheckUpdate_Click(object sender, RoutedEventArgs e) => _ = CheckForUpdatesAsync();
+
+        private async Task CheckForUpdatesAsync()
+        {
+            if (_updateBusy)
+                return;
+            _updateBusy = true;
+            CheckUpdateButton.IsEnabled = false;
+            UpdateStatusText.Text = "Suche nach Updates …";
+            try
+            {
+                var update = await _app.CheckForUpdatesAsync();
+                ShowUpdateState();
+                if (update == null)
+                    UpdateStatusText.Text = $"Blockx ist auf dem neuesten Stand. (Gesucht: {DateTime.Now:g})";
+            }
+            catch (HttpRequestException ex)
+            {
+                UpdateStatusText.Text = $"GitHub ist nicht erreichbar. Besteht eine Internetverbindung? ({ex.Message})";
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Update-Suche fehlgeschlagen", ex);
+                UpdateStatusText.Text = $"Die Suche ist fehlgeschlagen: {ex.Message}";
+            }
+            finally
+            {
+                _updateBusy = false;
+                CheckUpdateButton.IsEnabled = true;
+            }
+        }
+
+        private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            var update = _app.AvailableUpdate;
+            if (update == null || _updateBusy)
+                return;
+
+            if (!Updater.CanUpdateInPlace)
+            {
+                MessageBox.Show(this,
+                    "Automatische Updates funktionieren nur mit der fertigen Blockx.exe.\nDie neue Version kannst du auf GitHub herunterladen.",
+                    "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
+                OpenUrl(update.PageUrl);
+                return;
+            }
+
+            _updateBusy = true;
+            InstallUpdateButton.IsEnabled = false;
+            CheckUpdateButton.IsEnabled = false;
+            UpdateProgress.Value = 0;
+            UpdateProgress.Visibility = Visibility.Visible;
+            UpdateStatusText.Text = $"Lade Blockx {update.Version.ToString(3)} herunter …";
+
+            try
+            {
+                var progress = new Progress<double>(p =>
+                {
+                    UpdateProgress.Value = p;
+                    UpdateStatusText.Text = $"Lade Blockx {update.Version.ToString(3)} herunter … {p:P0}";
+                });
+                await Updater.DownloadAndReplaceAsync(update, progress, _closing.Token);
+
+                UpdateStatusText.Text = "Update installiert – Blockx startet neu …";
+                Apply(); // Einstellungen nicht verlieren
+                _updateBusy = false;
+                _app.RestartAfterUpdate();
+            }
+            catch (OperationCanceledException)
+            {
+                // Fenster wurde während des Downloads geschlossen
+            }
+            catch (UnauthorizedAccessException)
+            {
+                ShowUpdateError("Blockx darf seine eigene Datei nicht ersetzen (der Programmordner ist schreibgeschützt).\n" +
+                                "Lade die neue Version bitte auf GitHub herunter.", update);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Update fehlgeschlagen", ex);
+                ShowUpdateError($"Das Update ist fehlgeschlagen:\n{ex.Message}\n\nDie bisherige Version bleibt unverändert.", update);
+            }
+            finally
+            {
+                _updateBusy = false;
+                if (IsLoaded)
+                {
+                    InstallUpdateButton.IsEnabled = true;
+                    CheckUpdateButton.IsEnabled = true;
+                    UpdateProgress.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+
+        private void ShowUpdateError(string message, UpdateInfo update)
+        {
+            UpdateStatusText.Text = "Das Update konnte nicht installiert werden.";
+            if (MessageBox.Show(this, message + "\n\nRelease-Seite auf GitHub öffnen?", "Blockx",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                OpenUrl(update.PageUrl);
+        }
+
+        private void OpenReleasePage_Click(object sender, RoutedEventArgs e) =>
+            OpenUrl(_app.AvailableUpdate?.PageUrl ?? Updater.ReleasesPage);
+
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Link konnte nicht geöffnet werden", ex);
+            }
         }
 
         private void ArrangeNow_Click(object sender, RoutedEventArgs e) => _app.ArrangeLooseIcons();

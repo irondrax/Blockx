@@ -1,9 +1,16 @@
 name: Build
 
+# Jeder Push baut eine Blockx.exe als Artefakt.
+# Ein Tag wie „v1.4.0“ erstellt zusätzlich ein GitHub-Release – das findet der Updater in Blockx.
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -15,8 +22,18 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Version bestimmen
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "args=-p:Version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Bauen
-        run: dotnet build src/Blockx/Blockx.csproj -c Release
+        run: dotnet build src/Blockx/Blockx.csproj -c Release ${{ steps.version.outputs.args }}
 
       - name: Blockx.exe erstellen (eine Datei, ohne .NET-Installation lauffähig)
         run: >
@@ -25,9 +42,21 @@ jobs:
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
+          ${{ steps.version.outputs.args }}
           -o publish
 
       - uses: actions/upload-artifact@v4
         with:
           name: Blockx-win-x64
           path: publish/Blockx.exe
+
+      - name: GitHub-Release erstellen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" publish/Blockx.exe
+          --repo "$GITHUB_REPOSITORY"
+          --title "Blockx ${GITHUB_REF_NAME#v}"
+          --generate-notes

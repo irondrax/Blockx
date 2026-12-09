@@ -29,6 +29,9 @@ angezeigt und lässt sich scrollen.
   allen anderen Fenstern.
 - **Tray‑Symbol** mit Menü; Linksklick blendet ebenfalls aus/ein.
 - **Autostart** mit Windows (in den Einstellungen unter *Allgemein*).
+- **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
+  Benachrichtigung. In den Einstellungen unter *Updates* (oder Tray → *Nach Updates suchen…*) siehst du
+  die Neuerungen und installierst das Update mit einem Klick – Blockx startet danach von selbst neu.
 - Position, Größe, Sortierung und Aussehen werden gespeichert
   (`%APPDATA%\Blockx\settings.json`).
 
@@ -75,6 +78,28 @@ Bei jedem Push baut GitHub Actions automatisch eine fertige `Blockx.exe`
 (eine einzelne Datei, keine .NET‑Installation nötig):
 Repository → **Actions** → neuester Lauf von *Build* → Artefakt **Blockx-win-x64**.
 
+## Neue Version veröffentlichen
+
+Der Updater lädt die `Blockx.exe` aus dem neuesten **GitHub-Release** dieses Repositorys.
+Ein Release entsteht automatisch, wenn ein Versions-Tag gepusht wird:
+
+```bash
+git tag v1.4.0
+```
+
+```bash
+git push origin v1.4.0
+```
+
+GitHub Actions baut dann die `Blockx.exe` mit dieser Versionsnummer und legt das Release mit
+automatisch erzeugten Änderungsnotizen an. Die Version muss höher sein als die installierte
+(aktuell im Projekt: siehe `<Version>` in `src/Blockx/Blockx.csproj`).
+
+Sicherheit: Die heruntergeladene Datei wird vor dem Austausch geprüft (Größe, Windows-Programm,
+SHA-256-Prüfsumme aus dem Release). Bei einem Fehler bleibt die bisherige Version unverändert.
+Liegt die `Blockx.exe` in einem schreibgeschützten Ordner (z. B. *Programme*), verweist Blockx
+stattdessen auf die Release-Seite.
+
 ## Selbst bauen
 
 Voraussetzung: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) unter Windows.
@@ -108,6 +133,7 @@ src/Blockx/
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/TrayIcon        Symbol im Infobereich
   Services/Autostart       Start mit Windows
+  Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
   Native/NativeMethods.cs  Windows-API-Aufrufe
 ```
@@ -130,5 +156,9 @@ src/Blockx/
 8. Doppelklick auf freien Desktop → Blöcke und Symbole verschwinden; erneuter Doppelklick → alles wieder da.
 9. Doppelklick auf ein Desktop‑Symbol → es öffnet sich, Blöcke bleiben.
 10. Tray → *Mit Windows starten* aktivieren, neu anmelden → Blockx startet automatisch.
+
+11. Einstellungen → *Updates* → *Nach Updates suchen*: zeigt „auf dem neuesten Stand“ oder die neue
+    Version. *Jetzt aktualisieren und neu starten* → Fortschrittsbalken, danach startet Blockx neu und
+    meldet „Blockx wurde aktualisiert“.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

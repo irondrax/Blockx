@@ -13,6 +13,7 @@ namespace Blockx.Services
         private readonly NotifyIcon _notifyIcon;
         private readonly Icon _icon;
         private readonly ToolStripMenuItem _toggleItem;
+        private Action? _balloonAction;
 
         [DllImport("user32.dll")]
         private static extern bool DestroyIcon(IntPtr handle);
@@ -32,6 +33,7 @@ namespace Blockx.Services
             menu.Items.Add(_toggleItem);
             menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Nach Updates suchen…", null, (_, _) => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true)));
             menu.Items.Add(new ToolStripMenuItem("Beenden", null, (_, _) => _app.ExitApp()));
 
             menu.Opening += (_, _) =>
@@ -44,6 +46,13 @@ namespace Blockx.Services
                 ContextMenuStrip = menu,
                 Visible = true
             };
+            _notifyIcon.BalloonTipClicked += (_, _) =>
+            {
+                var action = _balloonAction;
+                _balloonAction = null;
+                action?.Invoke();
+            };
+            _notifyIcon.BalloonTipClosed += (_, _) => _balloonAction = null;
             _notifyIcon.MouseClick += (_, e) =>
             {
                 if (e.Button == MouseButtons.Left)
@@ -92,6 +101,14 @@ namespace Blockx.Services
             path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+
+        /// <summary>Zeigt eine Windows-Benachrichtigung am Tray-Symbol.</summary>
+        /// <param name="onClick">Wird ausgeführt, wenn die Benachrichtigung angeklickt wird.</param>
+        public void ShowNotification(string title, string text, Action? onClick = null)
+        {
+            _balloonAction = onClick;
+            _notifyIcon.ShowBalloonTip(8000, title, text, ToolTipIcon.Info);
         }
 
         public void Dispose()

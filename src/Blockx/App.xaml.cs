@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -14,6 +15,15 @@ using Blockx.Views;
 
 namespace Blockx
 {
+    /// <summary>Bereiche des Einstellungsfensters.</summary>
+    public enum SettingsPage
+    {
+        Design,
+        General,
+        Updates,
+        Info
+    }
+
     /// <summary>
     /// Blockx funktioniert wie Stardock Fences: Die Dateien bleiben ganz normal im Desktop-Ordner.
     /// Ein Block merkt sich nur, welche Desktop-Dateien er anzeigt, und schiebt deren echte
@@ -33,6 +43,7 @@ namespace Blockx
         private DispatcherTimer? _layoutTimer;
         private DispatcherTimer? _pruneTimer;
         private SettingsWindow? _settingsWindow;
+        private DispatcherTimer? _updateTimer;
         private IntPtr _progman;
         private int _layoutRetries;
         private bool _errorShown;
@@ -45,6 +56,9 @@ namespace Blockx
         /// <summary>Hintergrundbild für den Glaseffekt.</summary>
         public WallpaperImage? Wallpaper { get; private set; }
 
+        /// <summary>Zuletzt gefundene neue Version (null = keine bekannt).</summary>
+        public UpdateInfo? AvailableUpdate { get; private set; }
+
         /// <summary>Sind die Blöcke gerade ausgeblendet?</summary>
         public bool IsHidden { get; private set; }
 
@@ -55,6 +69,11 @@ namespace Blockx
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // Nach einem Update: auf das Ende der alten Version warten, Reste aufräumen
+            bool justUpdated = Updater.HandleStartupArguments(e.Args);
+            if (!justUpdated)
+                Updater.CleanUpOldFiles();
 
             _singleInstance = new Mutex(true, @"Local\Blockx.SingleInstance", out bool isFirst);
             if (!isFirst)
@@ -128,6 +147,17 @@ namespace Blockx
             };
 
             _tray = new TrayIcon(this);
+            if (justUpdated)
+                _tray.ShowNotification("Blockx wurde aktualisiert", $"Jetzt läuft Version {Updater.CurrentVersion.ToString(3)}.");
+
+            // Regelmäßig (höchstens einmal am Tag) nach Updates suchen – erste Prüfung kurz nach dem Start
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
+            _updateTimer.Tick += async (_, _) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(3);
+                await CheckForUpdatesInBackgroundAsync();
+            };
+            _updateTimer.Start();
 
             _hook = new DesktopHook();
             _hook.DesktopDoubleClick += () => Dispatcher.BeginInvoke(() =>
@@ -149,6 +179,7 @@ namespace Blockx
         protected override void OnExit(ExitEventArgs e)
         {
             _watchdog?.Stop();
+            _updateTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
@@ -208,19 +239,76 @@ namespace Blockx
         //  Einstellungen und Design
         // =====================================================================
 
-        public void OpenSettings()
+        public void OpenSettings() => OpenSettings(null);
+
+        /// <param name="page">Bereich, der angezeigt werden soll (null = zuletzt gezeigter).</param>
+        /// <param name="checkForUpdates">Gleich nach Updates suchen.</param>
+        public void OpenSettings(SettingsPage? page, bool checkForUpdates = false)
         {
-            if (_settingsWindow != null)
+            if (_settingsWindow == null)
             {
-                if (_settingsWindow.WindowState == WindowState.Minimized)
-                    _settingsWindow.WindowState = WindowState.Normal;
-                _settingsWindow.Activate();
-                return;
+                _settingsWindow = new SettingsWindow(this);
+                _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+                _settingsWindow.Show();
             }
-            _settingsWindow = new SettingsWindow(this);
-            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-            _settingsWindow.Show();
+            else if (_settingsWindow.WindowState == WindowState.Minimized)
+            {
+                _settingsWindow.WindowState = WindowState.Normal;
+            }
+
+            if (page is SettingsPage p)
+                _settingsWindow.ShowPage(p);
             _settingsWindow.Activate();
+            if (checkForUpdates)
+                _settingsWindow.StartUpdateCheck();
+        }
+
+        // =====================================================================
+        //  Updates
+        // =====================================================================
+
+        /// <summary>Fragt bei GitHub nach einer neuen Version. Fehler werden weitergereicht.</summary>
+        public async Task<UpdateInfo?> CheckForUpdatesAsync()
+        {
+            var update = await Updater.CheckAsync();
+            AvailableUpdate = update;
+            Settings.LastUpdateCheck = DateTime.Now;
+            SaveSettings();
+            return update;
+        }
+
+        private async Task CheckForUpdatesInBackgroundAsync()
+        {
+            if (!Settings.CheckForUpdates)
+                return;
+            if (Settings.LastUpdateCheck is DateTime last && DateTime.Now - last < TimeSpan.FromHours(20) && AvailableUpdate == null)
+                return;
+
+            try
+            {
+                var update = await CheckForUpdatesAsync();
+                if (update != null && Settings.NotifiedUpdateVersion != update.Tag)
+                {
+                    Settings.NotifiedUpdateVersion = update.Tag;
+                    SaveSettings();
+                    _tray?.ShowNotification(
+                        $"Blockx {update.Version.ToString(3)} ist verfügbar",
+                        "Klicke hier, um das Update anzusehen und zu installieren.",
+                        () => OpenSettings(SettingsPage.Updates));
+                }
+            }
+            catch (Exception ex)
+            {
+                // ohne Internet o. Ä. – still ignorieren, beim nächsten Mal erneut versuchen
+                Log.Error("Automatische Update-Suche fehlgeschlagen", ex);
+            }
+        }
+
+        /// <summary>Die neue Blockx.exe liegt bereit: neu starten.</summary>
+        public void RestartAfterUpdate()
+        {
+            Updater.RestartIntoNewVersion();
+            Shutdown();
         }
 
         /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>

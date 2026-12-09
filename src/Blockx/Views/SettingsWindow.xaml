@@ -182,6 +182,7 @@
                      SelectionChanged="Navigation_SelectionChanged">
                 <ListBoxItem Content="Design" IsSelected="True" />
                 <ListBoxItem Content="Allgemein" />
+                <ListBoxItem Content="Updates" />
                 <ListBoxItem Content="Info" />
             </ListBox>
         </StackPanel>
@@ -337,6 +338,54 @@
                                        Text="Solange Blockx nicht läuft, liegen die Symbole der Blöcke sonst gestapelt an deren Stelle." />
                             <Button Content="Desktop-Symbole jetzt ordentlich anordnen" HorizontalAlignment="Left"
                                     Padding="12,5" Margin="0,10,0,0" Click="ArrangeNow_Click" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= Updates ================= -->
+                <StackPanel x:Name="UpdatesPage" Visibility="Collapsed">
+                    <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock x:Name="InstalledVersionText" FontWeight="SemiBold" />
+                            <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                            <Button x:Name="CheckUpdateButton" Content="Nach Updates suchen" HorizontalAlignment="Left"
+                                    Padding="12,5" Margin="0,10,0,0" Click="CheckUpdate_Click" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="UpdateCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="UpdateTitleText" Style="{StaticResource CardTitle}" FontSize="15" />
+                            <TextBlock Text="Neuerungen:" Style="{StaticResource Hint}" Margin="0,0,0,4" />
+                            <TextBox x:Name="UpdateNotesBox"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     MaxHeight="170"
+                                     BorderThickness="1"
+                                     BorderBrush="#E5E5E5"
+                                     Background="#FAFAFA"
+                                     Padding="6" />
+                            <ProgressBar x:Name="UpdateProgress" Height="6" Margin="0,12,0,0" Minimum="0" Maximum="1"
+                                         Visibility="Collapsed" Foreground="{StaticResource Accent}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button x:Name="InstallUpdateButton" Content="Jetzt aktualisieren und neu starten"
+                                        Padding="12,5" Click="InstallUpdate_Click" />
+                                <TextBlock VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <Hyperlink Click="OpenReleasePage_Click">Auf GitHub ansehen</Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Automatisch" Style="{StaticResource CardTitle}" />
+                            <CheckBox x:Name="AutoUpdateBox" Content="Regelmäßig automatisch nach Updates suchen" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
+                                       Text="Blockx fragt dafür höchstens einmal am Tag bei GitHub nach. Gibt es eine neue Version, erscheint eine Benachrichtigung – installiert wird erst, wenn du es bestätigst." />
                         </StackPanel>
                     </Border>
                 </StackPanel>
