@@ -59,6 +59,14 @@ namespace Blockx.Models
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? FolderPath { get; set; }
 
+        /// <summary>
+        /// Gespeicherte Position in echten Bildschirm-Pixeln (genau, auch bei mehreren Monitoren mit
+        /// unterschiedlicher Skalierung). null = noch nicht gespeichert (ältere Versionen).
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FencePlacement? Placement { get; set; }
+
+        // Position in WPF-Einheiten – nur noch für neue Blöcke und ältere Einstellungen
         public double Left { get; set; } = 100;
         public double Top { get; set; } = 100;
         public double Width { get; set; } = 340;
@@ -80,5 +88,23 @@ namespace Blockx.Models
         /// <summary>Nur noch zum Übernehmen alter Daten.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Opacity { get; set; }
+    }
+
+    /// <summary>Position eines Blocks in physischen Pixeln samt dem Bildschirm, auf dem er lag.</summary>
+    public sealed class FencePlacement
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+
+        /// <summary>Skalierung des Bildschirms beim Speichern (96 = 100 %).</summary>
+        public int Dpi { get; set; } = 96;
+
+        /// <summary>Arbeitsbereich dieses Bildschirms beim Speichern – damit ein Block bei fehlendem Monitor an eine passende Stelle rückt.</summary>
+        public int MonitorLeft { get; set; }
+        public int MonitorTop { get; set; }
+        public int MonitorRight { get; set; }
+        public int MonitorBottom { get; set; }
     }
 }

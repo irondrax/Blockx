@@ -44,6 +44,9 @@ namespace Blockx
         private DispatcherTimer? _pruneTimer;
         private SettingsWindow? _settingsWindow;
         private DispatcherTimer? _updateTimer;
+        private DispatcherTimer? _monitorTimer;
+        private string _monitorSignature = "";
+        private int _monitorPasses;
         private IntPtr _progman;
         private int _layoutRetries;
         private bool _errorShown;
@@ -169,6 +172,21 @@ namespace Blockx
             // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
 
+            // Monitor angesteckt/abgesteckt: Blöcke an ihre Plätze bringen
+            _monitorSignature = Monitors.Signature();
+            _monitorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            _monitorTimer.Tick += (_, _) =>
+            {
+                _monitorTimer.Stop();
+                ApplyPlacementToAll();
+                // Windows verschiebt Fenster nach einer Änderung manchmal selbst noch einmal -> nachprüfen
+                if (--_monitorPasses > 0)
+                {
+                    _monitorTimer.Interval = TimeSpan.FromSeconds(4);
+                    _monitorTimer.Start();
+                }
+            };
+
             // Überwacht Neustarts des Explorers und die Desktop-Einstellungen
             _progman = NativeMethods.FindWindow("Progman", null);
             _watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -179,6 +197,7 @@ namespace Blockx
         protected override void OnExit(ExitEventArgs e)
         {
             _watchdog?.Stop();
+            _monitorTimer?.Stop();
             _updateTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
@@ -574,6 +593,36 @@ namespace Blockx
         }
 
         // =====================================================================
+        //  Bildschirme: Blöcke fehlender Monitore vorübergehend umziehen
+        // =====================================================================
+
+        /// <summary>Die Bildschirm-Anordnung hat sich (vielleicht) geändert: Blöcke gleich neu platzieren.</summary>
+        public void ScheduleMonitorCheck()
+        {
+            if (_monitorTimer == null)
+                return;
+            _monitorSignature = Monitors.Signature();
+            _monitorPasses = 2;
+            _monitorTimer.Stop();
+            _monitorTimer.Interval = TimeSpan.FromSeconds(1.5);
+            _monitorTimer.Start();
+        }
+
+        private void ApplyPlacementToAll()
+        {
+            try
+            {
+                foreach (var window in _windows)
+                    window.ApplyPlacement();
+                ScheduleLayout();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Blöcke konnten nicht neu platziert werden", ex);
+            }
+        }
+
+        // =====================================================================
         //  Blöcke verwalten
         // =====================================================================
 
@@ -797,6 +846,10 @@ namespace Blockx
 
             bool desktopChanged = progman != _progman;
             _progman = progman;
+
+            // Monitor dazugekommen oder weg, ohne dass eine Meldung kam (z. B. kurz nach der Anmeldung)?
+            if (Monitors.Signature() != _monitorSignature)
+                ScheduleMonitorCheck();
 
             foreach (var window in _windows.ToList())
             {

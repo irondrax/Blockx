@@ -56,6 +56,10 @@ namespace Blockx.Views
         private bool _watcherErrorLogged;
         private bool _scrollToTop;
 
+        // Position: nur was der Nutzer selbst verschiebt, wird gespeichert
+        private bool _userMoving;
+        private bool _displaced;
+
         public FenceWindow(App app, FenceConfig config)
         {
             _app = app;
@@ -87,16 +91,8 @@ namespace Blockx.Views
                 UpdateGlass();
             };
             DpiChanged += (_, _) => UpdateGlass();
-            LocationChanged += (_, _) =>
-            {
-                UpdateGlass();
-                SavePlacement();
-            };
-            SizeChanged += (_, _) =>
-            {
-                UpdateGlass();
-                SavePlacement();
-            };
+            LocationChanged += (_, _) => OnBoundsChanged();
+            SizeChanged += (_, _) => OnBoundsChanged();
             StateChanged += (_, _) =>
             {
                 // Blöcke sollen nie maximiert/minimiert werden (z. B. durch Aero Snap)
@@ -158,6 +154,11 @@ namespace Blockx.Views
 
             AttachToDesktop();
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+
+            // Ältere Einstellungen (ohne Pixel-Position): aktuelle Position einmalig übernehmen
+            if (Config.Placement == null)
+                StoreHomePlacement();
+            ApplyPlacement();
             UpdateGlass();
         }
 
@@ -178,6 +179,22 @@ namespace Blockx.Views
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
+            switch (msg)
+            {
+                case NativeMethods.WM_ENTERSIZEMOVE:
+                    _userMoving = true;
+                    break;
+                case NativeMethods.WM_EXITSIZEMOVE:
+                    // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position
+                    _userMoving = false;
+                    StoreHomePlacement();
+                    _app.SaveSettings();
+                    break;
+                case NativeMethods.WM_DISPLAYCHANGE:
+                    _app.ScheduleMonitorCheck();
+                    break;
+            }
+
             if (msg == NativeMethods.WM_WINDOWPOSCHANGING)
             {
                 // immer ganz unten bleiben – Blöcke liegen nie über anderen Programmen
@@ -195,36 +212,118 @@ namespace Blockx.Views
         //  Position, Größe, Aussehen
         // =====================================================================
 
+        /// <summary>Startwert für neue Blöcke und ältere Einstellungen (WPF-Einheiten).</summary>
         private void RestorePlacement()
         {
             Width = Math.Max(MinWidth, Config.Width);
             Height = Math.Max(MinHeight, Config.Height);
             Left = Config.Left;
             Top = Config.Top;
-
-            // Liegt der Block außerhalb aller Bildschirme (z. B. Monitor abgesteckt)? -> zurückholen
-            double vl = SystemParameters.VirtualScreenLeft;
-            double vt = SystemParameters.VirtualScreenTop;
-            double vr = vl + SystemParameters.VirtualScreenWidth;
-            double vb = vt + SystemParameters.VirtualScreenHeight;
-            if (Left + 60 > vr || Left + Width - 60 < vl || Top + 30 > vb || Top < vt - 10)
-            {
-                var work = SystemParameters.WorkArea;
-                Left = work.Left + 80;
-                Top = work.Top + 80;
-            }
         }
 
-        private void SavePlacement()
+        private void OnBoundsChanged()
         {
-            if (!IsLoaded || WindowState != WindowState.Normal)
+            UpdateGlass();
+            if (IsLoaded)
+                _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
+        }
+
+        /// <summary>Liegt der Block gerade vorübergehend woanders, weil sein Bildschirm fehlt?</summary>
+        public bool IsDisplaced => _displaced;
+
+        /// <summary>Merkt sich die aktuelle Position als feste Position des Blocks (in physischen Pixeln).</summary>
+        private void StoreHomePlacement()
+        {
+            if (_hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(_hwnd, out var rect))
                 return;
-            Config.Left = Left;
-            Config.Top = Top;
-            Config.Width = ActualWidth;
-            Config.Height = ActualHeight;
-            _app.SaveSettingsDelayed();
-            _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
+            var monitor = Monitors.Nearest(rect);
+            var work = monitor?.WorkArea ?? rect;
+            Config.Placement = new FencePlacement
+            {
+                X = rect.Left,
+                Y = rect.Top,
+                Width = rect.Right - rect.Left,
+                Height = rect.Bottom - rect.Top,
+                Dpi = monitor?.Dpi ?? 96,
+                MonitorLeft = work.Left,
+                MonitorTop = work.Top,
+                MonitorRight = work.Right,
+                MonitorBottom = work.Bottom
+            };
+            if (WindowState == WindowState.Normal)
+            {
+                Config.Left = Left;
+                Config.Top = Top;
+                Config.Width = ActualWidth;
+                Config.Height = ActualHeight;
+            }
+            _displaced = false;
+        }
+
+        /// <summary>
+        /// Stellt den Block an seine gespeicherte Position. Fehlt der Bildschirm dafür, rückt der Block
+        /// vorübergehend an die entsprechende Stelle des nächstgelegenen Bildschirms – ohne dass die
+        /// gespeicherte Position verloren geht. Kommt der Bildschirm zurück, wandert der Block heim.
+        /// </summary>
+        public void ApplyPlacement()
+        {
+            var p = Config.Placement;
+            if (_hwnd == IntPtr.Zero || p == null || _userMoving || p.Width <= 0 || p.Height <= 0)
+                return;
+            var monitors = Monitors.GetAll();
+            if (monitors.Count == 0)
+                return; // Bildschirme werden gerade umgeschaltet
+
+            var home = new NativeMethods.RECT { Left = p.X, Top = p.Y, Right = p.X + p.Width, Bottom = p.Y + p.Height };
+
+            // Ist die Titelleiste auf einem Bildschirm zu sehen? Dann ist der Block „zu Hause“.
+            int titleHeight = (int)Math.Round(30 * p.Dpi / 96.0);
+            var title = home;
+            title.Bottom = Math.Min(home.Bottom, home.Top + titleHeight);
+            bool homeAvailable = Monitors.VisibleFraction(title, monitors) >= 0.4;
+
+            int x, y, width, height;
+            if (homeAvailable)
+            {
+                var monitor = Monitors.Nearest(title) ?? monitors[0];
+                double scale = monitor.Dpi / (double)Math.Max(1, p.Dpi);
+                x = p.X;
+                y = p.Y;
+                width = (int)Math.Round(p.Width * scale);
+                height = (int)Math.Round(p.Height * scale);
+            }
+            else
+            {
+                // Bildschirm fehlt: an die gleiche relative Stelle des nächstgelegenen Bildschirms
+                var monitor = Monitors.Nearest(home) ?? monitors.FirstOrDefault(m => m.IsPrimary);
+                var work = monitor.WorkArea;
+                double scale = monitor.Dpi / (double)Math.Max(1, p.Dpi);
+                width = Math.Min((int)Math.Round(p.Width * scale), work.Right - work.Left);
+                height = Math.Min((int)Math.Round(p.Height * scale), work.Bottom - work.Top);
+                x = work.Left + (int)Math.Round(Fraction(p.X, p.MonitorLeft, p.MonitorRight, p.Width) * (work.Right - work.Left - width));
+                y = work.Top + (int)Math.Round(Fraction(p.Y, p.MonitorTop, p.MonitorBottom, p.Height) * (work.Bottom - work.Top - height));
+            }
+            _displaced = !homeAvailable;
+
+            if (NativeMethods.GetWindowRect(_hwnd, out var current)
+                && current.Left == x && current.Top == y
+                && current.Right - current.Left == width && current.Bottom - current.Top == height)
+                return;
+
+            // Zweimal setzen: Wechselt der Block dabei auf einen Bildschirm mit anderer Skalierung,
+            // passt Windows die Größe beim ersten Mal an – der zweite Aufruf stellt sie genau ein.
+            const uint flags = NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE;
+            NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, flags);
+            NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, x, y, width, height, flags);
+        }
+
+        /// <summary>Relative Lage (0–1) eines Blocks innerhalb des Arbeitsbereichs, in dem er gespeichert wurde.</summary>
+        private static double Fraction(int position, int areaStart, int areaEnd, int size)
+        {
+            int room = areaEnd - areaStart - size;
+            if (room <= 0)
+                return 0;
+            return Math.Clamp((position - areaStart) / (double)room, 0, 1);
         }
 
         /// <summary>Wendet das gemeinsame Design aller Blöcke an.</summary>
