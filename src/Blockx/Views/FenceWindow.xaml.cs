@@ -30,6 +30,9 @@ namespace Blockx.Views
         private readonly ObservableCollection<FenceItem> _items = new();
         private readonly DispatcherTimer _refreshTimer;
         private readonly DispatcherTimer _retryTimer;
+        private readonly DispatcherTimer _colorTimer;
+        private Color? _appliedColor;
+        private bool? _darkText;
 
         // Spalten der Detailansicht (Reihenfolge wie in der XAML)
         private static readonly (string Title, SortMode Mode)[] DetailColumns =
@@ -84,6 +87,13 @@ namespace Blockx.Views
             _app = app;
             Config = config;
             InitializeComponent();
+
+            _colorTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _colorTimer.Tick += (_, _) =>
+            {
+                _colorTimer.Stop();
+                ApplyColor(CurrentColor());
+            };
 
             config.EnsureTabs();
             _currentFolder = config.Tab.PortalPath;
@@ -651,11 +661,6 @@ namespace Blockx.Views
             _appearance = appearance.Normalized();
             var a = _appearance;
 
-            // Farbschicht – minimal sichtbar, damit der Block auch bei 0 % noch Mausklicks annimmt
-            var color = FenceAppearance.TryParseColor(a.Color) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
-            BackgroundBrush.Color = color;
-            BackgroundBrush.Opacity = Math.Max(a.Opacity, 0.02);
-
             // Ecken
             double r = a.CornerRadius;
             double inner = Math.Max(0, r - 1);
@@ -665,24 +670,68 @@ namespace Blockx.Views
 
             // Titelleiste
             TitleBar.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(a.TitleBarOpacity * 200), 0, 0, 0));
+            Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
+
+            _appliedColor = null;
+            ApplyColor(CurrentColor());
+            ApplySizes();
+            UpdateGlass();
+        }
+
+        /// <summary>Farbe des Blocks: aus dem Design oder – wenn eingeschaltet – aus dem Hintergrundbild dahinter.</summary>
+        private Color CurrentColor()
+        {
+            var fallback = FenceAppearance.TryParseColor(_appearance.Color) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
+            if (!_appearance.AdaptColorToWallpaper || _hwnd == IntPtr.Zero || _app.Wallpaper == null
+                || !NativeMethods.GetWindowRect(_hwnd, out var rect))
+                return fallback;
+            return _app.Wallpaper.AverageColor(rect) is Color average ? ToneDown(average) : fallback;
+        }
+
+        /// <summary>Etwas entsättigt und abgedunkelt – wirkt ruhiger und hält Text lesbar.</summary>
+        private static Color ToneDown(Color c)
+        {
+            double gray = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B;
+            static byte Mix(double value, double gray) => (byte)Math.Clamp(Math.Round((value * 0.85 + gray * 0.15) * 0.78), 0, 255);
+            return Color.FromRgb(Mix(c.R, gray), Mix(c.G, gray), Mix(c.B, gray));
+        }
+
+        /// <summary>Setzt Hintergrundfarbe, passende Schriftfarbe und Rahmen.</summary>
+        private void ApplyColor(Color color)
+        {
+            if (_appliedColor == color)
+                return;
+            _appliedColor = color;
+            var a = _appearance;
+
+            // Farbschicht – minimal sichtbar, damit der Block auch bei 0 % noch Mausklicks annimmt
+            BackgroundBrush.Color = color;
+            BackgroundBrush.Opacity = Math.Max(a.Opacity, 0.02);
 
             // Lesbare Schriftfarbe je nach Hintergrund
             double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0;
             bool darkText = luminance > 0.6 && a.Opacity >= 0.45;
-            Foreground = darkText ? new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)) : Brushes.White;
-            Resources["ItemTextEffect"] = darkText
-                ? null
-                : new DropShadowEffect { ShadowDepth = 1, BlurRadius = 3, Opacity = 0.9, Color = Colors.Black };
+            if (_darkText != darkText)
+            {
+                _darkText = darkText;
+                Foreground = darkText ? new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)) : Brushes.White;
+                Resources["ItemTextEffect"] = darkText
+                    ? null
+                    : new DropShadowEffect { ShadowDepth = 1, BlurRadius = 3, Opacity = 0.9, Color = Colors.Black };
+            }
 
             // Rahmen
             byte borderAlpha = (byte)Math.Round(a.BorderOpacity * 255);
             Frame.BorderBrush = new SolidColorBrush(darkText
                 ? Color.FromArgb(borderAlpha, 0, 0, 0)
                 : Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
-            Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
+        }
 
-            ApplySizes();
-            UpdateGlass();
+        /// <summary>Farbe nach Verschieben/Größe/Bildwechsel nachführen – höchstens alle 150 ms.</summary>
+        private void ScheduleColorUpdate()
+        {
+            if (_appearance.AdaptColorToWallpaper && !_colorTimer.IsEnabled)
+                _colorTimer.Start();
         }
 
         /// <summary>Symbol- und Schriftgröße: Schrift aus dem Design, Symbole wahlweise je Block.</summary>
@@ -827,6 +876,7 @@ namespace Blockx.Views
         /// <summary>Zeichnet den passenden Ausschnitt des Hintergrundbilds (unscharf) hinter den Block.</summary>
         public void UpdateGlass()
         {
+            ScheduleColorUpdate();
             var wallpaper = _app.Wallpaper;
             if (wallpaper?.Image == null || _hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(_hwnd, out var rect))
             {

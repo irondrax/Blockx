@@ -9,6 +9,9 @@ namespace Blockx.Models
         /// <summary>Hintergrundfarbe als Hex (#RRGGBB).</summary>
         public string Color { get; set; } = "#1E1E1E";
 
+        /// <summary>Jeder Block nimmt die Farbe des Hintergrundbilds hinter ihm an (statt <see cref="Color"/>).</summary>
+        public bool AdaptColorToWallpaper { get; set; }
+
         /// <summary>Deckkraft der Farbschicht (0 – 1).</summary>
         public double Opacity { get; set; } = 0.45;
 

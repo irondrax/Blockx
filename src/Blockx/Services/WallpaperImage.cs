@@ -42,6 +42,10 @@ namespace Blockx.Services
         /// <summary>Das Bild (eingefroren, darf von allen Fenstern genutzt werden).</summary>
         public BitmapSource? Image { get; private set; }
 
+        private byte[]? _pixels;
+        private int _pixelWidth;
+        private int _pixelHeight;
+
         /// <summary>Linke obere Ecke des virtuellen Desktops in physischen Pixeln.</summary>
         internal NativeMethods.POINT Origin { get; private set; }
 
@@ -178,7 +182,51 @@ namespace Blockx.Services
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
             bitmap.Freeze();
+
+            // Pixel für die Farbanpassung der Blöcke einmal auslesen (Viertelgröße, ca. 1 MB)
+            var pixels = new byte[width * height * 4];
+            bitmap.CopyPixels(pixels, width * 4, 0);
+            _pixels = pixels;
+            _pixelWidth = width;
+            _pixelHeight = height;
+
             Image = bitmap;
+        }
+
+        /// <summary>
+        /// Durchschnittsfarbe des Hintergrundbilds in einem Bildschirmbereich (physische Pixel).
+        /// null, solange kein Bild geladen ist oder der Bereich außerhalb liegt.
+        /// </summary>
+        internal Color? AverageColor(NativeMethods.RECT rect)
+        {
+            var pixels = _pixels;
+            int w = _pixelWidth, h = _pixelHeight;
+            if (pixels == null || w <= 0 || h <= 0)
+                return null;
+
+            int x0 = Math.Clamp((int)((rect.Left - Origin.X) * Scale), 0, w);
+            int x1 = Math.Clamp((int)Math.Ceiling((rect.Right - Origin.X) * Scale), 0, w);
+            int y0 = Math.Clamp((int)((rect.Top - Origin.Y) * Scale), 0, h);
+            int y1 = Math.Clamp((int)Math.Ceiling((rect.Bottom - Origin.Y) * Scale), 0, h);
+            if (x1 <= x0 || y1 <= y0)
+                return null;
+
+            // höchstens einige tausend Stichproben – schnell genug für jede Mausbewegung
+            int step = Math.Max(1, (int)Math.Sqrt((x1 - x0) * (double)(y1 - y0) / 4000.0));
+            long r = 0, g = 0, b = 0, n = 0;
+            for (int y = y0; y < y1; y += step)
+            {
+                int row = y * w * 4;
+                for (int x = x0; x < x1; x += step)
+                {
+                    int i = row + x * 4; // Pbgra32: Blau, Grün, Rot, Alpha
+                    b += pixels[i];
+                    g += pixels[i + 1];
+                    r += pixels[i + 2];
+                    n++;
+                }
+            }
+            return n == 0 ? null : Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
         }
 
         private static string? FirstExisting(List<(NativeMethods.RECT Rect, string? Path)> monitors)

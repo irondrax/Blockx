@@ -91,6 +91,7 @@ namespace Blockx.Views
             BlurSlider.Value = Math.Round(a.Blur * 100);
             TitleSlider.Value = Math.Round(a.TitleBarOpacity * 100);
             TitleBarBox.IsChecked = a.ShowTitleBar;
+            AdaptColorBox.IsChecked = a.AdaptColorToWallpaper;
             CornerSlider.Value = a.CornerRadius;
             BorderSlider.Value = Math.Round(a.BorderOpacity * 100);
             IconSlider.Value = a.IconSize;
@@ -132,6 +133,10 @@ namespace Blockx.Views
             _current.Blur = BlurSlider.Value / 100.0;
             _current.TitleBarOpacity = TitleSlider.Value / 100.0;
             _current.ShowTitleBar = TitleBarBox.IsChecked == true;
+            _current.AdaptColorToWallpaper = AdaptColorBox.IsChecked == true;
+            Palette.IsEnabled = !_current.AdaptColorToWallpaper;
+            HexRow.IsEnabled = !_current.AdaptColorToWallpaper;
+            Palette.Opacity = HexRow.Opacity = _current.AdaptColorToWallpaper ? 0.45 : 1;
             _current.CornerRadius = CornerSlider.Value;
             _current.BorderOpacity = BorderSlider.Value / 100.0;
             _current.IconSize = IconSlider.Value;
@@ -149,6 +154,8 @@ namespace Blockx.Views
         }
 
         private void TitleBarBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
+
+        private void AdaptColorBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
 
         private void SnapBox_Click(object sender, RoutedEventArgs e) => UpdateSnapControls();
 

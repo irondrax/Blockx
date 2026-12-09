@@ -228,8 +228,11 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Farbe" Style="{StaticResource CardTitle}" />
+                            <CheckBox x:Name="AdaptColorBox" Content="Farbe an das Hintergrundbild anpassen" Click="AdaptColorBox_Click" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,10"
+                                       Text="Jeder Block nimmt die Farbe des Bildausschnitts an, der hinter ihm liegt – und passt sich beim Verschieben und bei einem neuen Hintergrundbild an. Deckkraft und Glaseffekt gelten weiterhin." />
                             <WrapPanel x:Name="Palette" Margin="0,0,0,6" />
-                            <DockPanel>
+                            <DockPanel x:Name="HexRow">
                                 <TextBlock Text="Eigene Farbe (Hex):" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <Border x:Name="Swatch" DockPanel.Dock="Right" Width="28" Height="28" Margin="8,0,0,0"
                                         BorderBrush="#B0B0B0" BorderThickness="1" CornerRadius="4" />
