@@ -168,6 +168,16 @@ namespace Blockx.Native
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
 
+        [DllImport("user32.dll")]
+        public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetWindowDpiAwarenessContext(IntPtr hwnd);
+
+        /// <summary>0 = nicht DPI-bewusst, 1 = System-DPI, 2 = pro Monitor.</summary>
+        [DllImport("user32.dll")]
+        public static extern int GetAwarenessFromDpiAwarenessContext(IntPtr value);
+
         [DllImport("kernel32.dll")]
         public static extern IntPtr GetCurrentProcess();
 

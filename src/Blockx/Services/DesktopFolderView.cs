@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Automation;
 using Blockx.Native;
 
 namespace Blockx.Services
@@ -33,6 +35,9 @@ namespace Blockx.Services
         /// Für einen einmaligen Hinweis an den Nutzer.
         /// </summary>
         internal static string? LastProblem { get; private set; }
+
+        /// <summary>Die Prüfung auf dem Bildschirm hat eine Abweichung gefunden (auf dem UI-Thread ausgelöst).</summary>
+        internal static event Action? ScreenProblemFound;
 
         private static readonly HashSet<string> LoggedProblems = new();
 
@@ -96,6 +101,15 @@ namespace Blockx.Services
             [PreserveSig] int GetControlWindow(uint id, out IntPtr phwnd);
             [PreserveSig] int SendControlMsg(uint id, uint uMsg, IntPtr wParam, IntPtr lParam, out IntPtr pret);
             [PreserveSig] int QueryActiveShellView(out IntPtr ppshv);
+        }
+
+        [ComImport]
+        [Guid("00000114-0000-0000-C000-000000000046")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IOleWindow
+        {
+            [PreserveSig] int GetWindow(out IntPtr phwnd);
+            [PreserveSig] int ContextSensitiveHelp([MarshalAs(UnmanagedType.Bool)] bool fEnterMode);
         }
 
         [ComImport]
@@ -190,9 +204,12 @@ namespace Blockx.Services
             if (view == null)
                 return 0;
 
-            var listView = DesktopIcons.FindListView(DesktopIcons.FindDefView());
+            var listView = GetListView(view);
             if (listView == IntPtr.Zero)
+            {
+                Problem("Desktop-Symbolliste (SysListView32) nicht gefunden – die Symbole können nicht hinter die Blöcke gelegt werden.");
                 return 0;
+            }
 
             var spacing = GetSpacing();
             var allPidls = new List<IntPtr>();
@@ -200,8 +217,13 @@ namespace Blockx.Services
             {
                 // alle Elemente der Desktop-Ansicht einlesen: Pfad -> PIDL
                 var byPath = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
-                if (view.ItemCount(SVGIO_ALLVIEW, out int count) < 0)
+                int itemCountResult = view.ItemCount(SVGIO_ALLVIEW, out int count);
+                if (itemCountResult < 0)
+                {
+                    Problem($"Desktop-Ansicht liefert keine Symbole (Rückgabe 0x{itemCountResult:X8}).");
+                    _view = null;
                     return 0;
+                }
                 for (int i = 0; i < count; i++)
                 {
                     if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
@@ -217,6 +239,7 @@ namespace Blockx.Services
 
                 var pidls = new List<IntPtr>();
                 var points = new List<NativeMethods.POINT>();
+                var screenPoints = new List<NativeMethods.POINT>();
                 var missing = new List<string>();
                 foreach (var (path, screenPoint) in placements)
                 {
@@ -231,6 +254,7 @@ namespace Blockx.Services
                         pt.X -= spacing.X / 2;
                         pt.Y -= spacing.Y / 2;
                     }
+                    screenPoints.Add(pt);
                     NativeMethods.ScreenToClient(listView, ref pt);
                     pidls.Add(pidl);
                     points.Add(pt);
@@ -253,8 +277,16 @@ namespace Blockx.Services
                     notMoved = NotAtTarget(view, pidls, points, spacing);
                 }
 
+                if (notMoved.Count == 0 && !_screenChecked)
+                {
+                    // Einmal je Sitzung nachsehen, ob das Symbol auch auf dem Bildschirm dort liegt
+                    _screenChecked = true;
+                    if (NativeMethods.SHGetNameFromIDList(pidls[0], NativeMethods.SIGDN_NORMALDISPLAY, out string name) >= 0)
+                        CheckOnScreen(listView, name, screenPoints[0], spacing);
+                }
+
                 if (notMoved.Count > 0)
-                    Problem($"{notMoved.Count} von {pidls.Count} Desktop-Symbolen ließen sich nicht verschieben (Rückgabe 0x{hr:X8}).");
+                    Problem($"{notMoved.Count} von {pidls.Count} Desktop-Symbolen ließen sich nicht verschieben (Rückgabe 0x{hr:X8}). {DpiInfo(listView)}");
                 else if (missing.Count > 0)
                     Problem($"Desktop-Symbole nicht in der Desktop-Ansicht gefunden ({count} Symbole dort): {string.Join(", ", missing.Take(5))}");
                 else
@@ -272,6 +304,80 @@ namespace Blockx.Services
                 foreach (var pidl in allPidls)
                     Marshal.FreeCoTaskMem(pidl);
             }
+        }
+
+        private static bool _screenChecked;
+
+        /// <summary>
+        /// Prüft über die Bedienungshilfe (UI Automation), wo das Symbol wirklich auf dem Bildschirm liegt.
+        /// Weicht das ab, rechnet Blockx Bildschirm- und Desktop-Koordinaten falsch um – das wird protokolliert.
+        /// </summary>
+        private static void CheckOnScreen(IntPtr listView, string name, NativeMethods.POINT target, NativeMethods.POINT spacing)
+        {
+            string dpi = DpiInfo(listView);
+            Task.Run(async () =>
+            {
+                await Task.Delay(700);
+                try
+                {
+                    var list = AutomationElement.FromHandle(listView);
+                    var item = list?.FindFirst(TreeScope.Children,
+                        new PropertyCondition(AutomationElement.NameProperty, name));
+                    if (item == null)
+                        return;
+                    var rect = item.Current.BoundingRectangle;
+                    if (rect.IsEmpty || double.IsInfinity(rect.Left))
+                        return; // Desktop-Symbole gerade ausgeblendet
+                    if (Math.Abs(rect.Left - target.X) > spacing.X || Math.Abs(rect.Top - target.Y) > spacing.Y)
+                    {
+                        string message = $"Desktop-Symbole landen nicht hinter den Blöcken: „{name}“ soll bei ({target.X}, {target.Y}) liegen, " +
+                                         $"liegt aber bei ({rect.Left:0}, {rect.Top:0}). {dpi}";
+                        LastProblem = message;
+                        Log.Error(message);
+                        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => ScreenProblemFound?.Invoke());
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Prüfung der Desktop-Symbole fehlgeschlagen", ex);
+                }
+            });
+        }
+
+        /// <summary>DPI-Angaben der Desktop-Symbolliste – für das Fehlerprotokoll.</summary>
+        private static string DpiInfo(IntPtr listView)
+        {
+            try
+            {
+                int awareness = NativeMethods.GetAwarenessFromDpiAwarenessContext(NativeMethods.GetWindowDpiAwarenessContext(listView));
+                return $"(Desktop: DPI {NativeMethods.GetDpiForWindow(listView)}, DPI-Modus {awareness})";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        /// <summary>
+        /// Die Liste der Desktop-Symbole. Am sichersten über das Fenster der Desktop-Ansicht selbst,
+        /// sonst über die Fensterhierarchie (Progman/WorkerW).
+        /// </summary>
+        private static IntPtr GetListView(IFolderView2 view)
+        {
+            try
+            {
+                if (view is IOleWindow window && window.GetWindow(out IntPtr defView) >= 0 && defView != IntPtr.Zero)
+                {
+                    var list = DesktopIcons.FindListView(defView);
+                    if (list != IntPtr.Zero)
+                        return list;
+                }
+            }
+            catch
+            {
+                // weiter mit der Fenstersuche
+            }
+            return DesktopIcons.FindListView(DesktopIcons.FindDefView());
         }
 
         /// <summary>Indizes der Symbole, die nicht (ungefähr) an ihrem Ziel liegen.</summary>

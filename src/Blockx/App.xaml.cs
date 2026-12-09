@@ -150,6 +150,7 @@ namespace Blockx
                 PruneMissingItems();
             };
 
+            DesktopFolderView.ScreenProblemFound += WarnPlacementProblem;
             _desktop = new DesktopFiles(Dispatcher);
             _desktop.Renamed += OnDesktopItemRenamed;
             _desktop.Deleted += _ => RestartTimer(_pruneTimer);

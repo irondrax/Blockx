@@ -14,6 +14,16 @@ namespace Blockx.Services
             if (defView != IntPtr.Zero)
                 return defView;
 
+            // Neuere Windows-11-Versionen bzw. Live-Hintergründe: WorkerW als Kind von Progman
+            for (IntPtr worker = NativeMethods.FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+                 worker != IntPtr.Zero;
+                 worker = NativeMethods.FindWindowEx(progman, worker, "WorkerW", null))
+            {
+                defView = NativeMethods.FindWindowEx(worker, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (defView != IntPtr.Zero)
+                    return defView;
+            }
+
             // Wenn ein Hintergrund-Wechsel aktiv war, hängt die Ansicht unter einem WorkerW-Fenster.
             NativeMethods.EnumWindows((hwnd, _) =>
             {

@@ -1,7 +1,6 @@
-**Neu in Blockx 1.6.6**
+**Neu in Blockx 1.6.7**
 
-**Fehlerbehebung: Desktop-Symbole blieben neben dem Block sichtbar**
-- Zog man Dateien vom Desktop in einen Block, blieben ihre Desktop-Symbole bei neueren Windows-Versionen unter oder neben dem Block sichtbar. Löschte man sie dort, verschwanden sie (als dieselben Dateien) auch aus dem Block.
-- Ursache: Blockx hat alle Symbole eines Blocks auf denselben Punkt hinter den Block gelegt. Windows lässt aber keine übereinanderliegenden Desktop-Symbole mehr zu und hat sie auf freie Plätze daneben geschoben.
-- Jetzt bekommt jedes Symbol einen eigenen Platz in einem Raster hinter dem Block. Beim Verschieben des Blocks wandern sie mit.
-- Hinweis: Liegen in einem sehr kleinen Block mehr Dateien, als echte Desktop-Symbole dahinter Platz haben, kann Windows einzelne weiterhin daneben legen – dann den Block etwas größer ziehen.
+**Fehlerbehebung: Desktop-Symbole bleiben neben dem Block sichtbar**
+- Blockx findet die Liste der Desktop-Symbole jetzt direkt über die Desktop-Ansicht von Windows. Bisher wurde sie über die Fensterreihenfolge gesucht – bei neueren Windows-11-Versionen und mit Live-Hintergründen (z. B. Wallpaper Engine, Lively) liegt sie aber an anderer Stelle. Dann hat Blockx die Symbole stillschweigend gar nicht verschoben.
+- Jeder Grund, aus dem Symbole nicht hinter einen Block wandern, landet jetzt im Fehlerprotokoll `%APPDATA%\Blockx\error.log`, und Blockx meldet sich einmal im Infobereich.
+- Einmal je Start prüft Blockx zusätzlich auf dem Bildschirm nach, ob ein Symbol wirklich hinter seinem Block liegt, und protokolliert Abweichungen samt Bildschirmskalierung.
