@@ -151,6 +151,7 @@ namespace Blockx
             };
 
             DesktopFolderView.ScreenProblemFound += WarnPlacementProblem;
+            DesktopFolderView.Calibrated += ScheduleLayout;
             _desktop = new DesktopFiles(Dispatcher);
             _desktop.Renamed += OnDesktopItemRenamed;
             _desktop.Deleted += _ => RestartTimer(_pruneTimer);
@@ -913,6 +914,8 @@ namespace Blockx
         {
             if (_monitorTimer == null)
                 return;
+            // andere Monitor-Anordnung: Desktop-Koordinaten beim nächsten Anordnen neu messen
+            DesktopFolderView.InvalidateCalibration();
             _monitorSignature = Monitors.Signature();
             _monitorPasses = 2;
             _monitorTimer.Stop();

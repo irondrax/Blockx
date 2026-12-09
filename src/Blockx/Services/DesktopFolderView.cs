@@ -237,6 +237,15 @@ namespace Blockx.Services
                         byPath[name] = pidl; // Papierkorb, Dieser PC … (kein Dateipfad)
                 }
 
+                // Wie Ansichts- und Bildschirmkoordinaten zusammenhängen, wird gemessen (siehe Kalibrierung)
+                if (_calibrationListView != IntPtr.Zero && listView != _calibrationListView)
+                {
+                    ResetCalibration(keepBudget: false); // Explorer neu gestartet
+                    _calibrationListView = IntPtr.Zero;
+                }
+                if (_offset == null && !_calibrating && DateTime.UtcNow >= _nextCalibration)
+                    StartCalibration(view, listView, allPidls);
+
                 var pidls = new List<IntPtr>();
                 var points = new List<NativeMethods.POINT>();
                 var screenPoints = new List<NativeMethods.POINT>();
@@ -255,9 +264,17 @@ namespace Blockx.Services
                         pt.Y -= spacing.Y / 2;
                     }
                     screenPoints.Add(pt);
-                    NativeMethods.ScreenToClient(listView, ref pt);
                     pidls.Add(pidl);
-                    points.Add(pt);
+                    points.Add(ToView(pt, listView));
+                    if (_calibrating)
+                        _deferred[path] = pt;
+                }
+
+                if (_calibrating)
+                {
+                    // Noch nicht mit einer womöglich falschen Umrechnung schieben – nach der Messung
+                    // werden die Symbole gesetzt (Ereignis Calibrated)
+                    return pidls.Count;
                 }
 
                 if (pidls.Count == 0)
@@ -308,13 +325,201 @@ namespace Blockx.Services
 
         private static bool _screenChecked;
 
+        // ------------------------------------------------------------------
+        //  Kalibrierung: Ansichtskoordinaten -> Bildschirm
+        // ------------------------------------------------------------------
+        //  Die Desktop-Ansicht rechnet nicht immer im selben Nullpunkt wie das Fenster der
+        //  Symbolliste (z. B. mit einem Monitor links vom Hauptbildschirm). Deshalb misst Blockx
+        //  einmal nach, wo Symbole wirklich auf dem Bildschirm liegen (UI Automation), und rechnet
+        //  dann mit diesem Versatz: Bildschirm = Ansicht + Versatz.
+
+        private const int MaxCalibrationSamples = 12;
+        private static readonly TimeSpan CalibrationRetry = TimeSpan.FromSeconds(30);
+
+        private static (int X, int Y)? _offset;
+        private static bool _calibrating;
+        private static DateTime _nextCalibration = DateTime.MinValue;
+        private static int _calibrationGeneration;
+        private static IntPtr _calibrationListView;
+        private static int _recalibrations;
+        private const int MaxRecalibrations = 2;
+
+        /// <summary>Während der Messung angefragte Plätze (Pfad -> Bildschirmpunkt, linke obere Ecke).</summary>
+        private static readonly Dictionary<string, NativeMethods.POINT> _deferred = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Die Umrechnung wurde (neu) gemessen – die Symbole sollten neu angeordnet werden (UI-Thread).</summary>
+        internal static event Action? Calibrated;
+
+        /// <summary>Bildschirme haben sich geändert: Umrechnung beim nächsten Anordnen neu messen.</summary>
+        internal static void InvalidateCalibration() => ResetCalibration(keepBudget: false);
+
+        private static void ResetCalibration(bool keepBudget)
+        {
+            _calibrationGeneration++;
+            _offset = null;
+            _calibrating = false;
+            _nextCalibration = DateTime.MinValue;
+            _screenChecked = false;
+            if (!keepBudget)
+                _recalibrations = 0;
+        }
+
+        /// <summary>Bildschirmpunkt -> Koordinaten der Desktop-Ansicht.</summary>
+        private static NativeMethods.POINT ToView(NativeMethods.POINT screen, IntPtr listView)
+        {
+            if (_offset is { } offset)
+                return new NativeMethods.POINT { X = screen.X - offset.X, Y = screen.Y - offset.Y };
+            NativeMethods.ScreenToClient(listView, ref screen); // Ersatz, solange nichts gemessen ist
+            return screen;
+        }
+
+        /// <summary>Versatz, den das Fenster der Symbolliste meldet (nur fürs Protokoll).</summary>
+        private static (int X, int Y) WindowOffset(IntPtr listView)
+        {
+            var origin = new NativeMethods.POINT();
+            NativeMethods.ScreenToClient(listView, ref origin);
+            return (-origin.X, -origin.Y);
+        }
+
+        /// <summary>
+        /// Liest Ansichtspositionen einiger Symbole mit eindeutigem Namen (UI-Thread) und misst im
+        /// Hintergrund per UI Automation, wo sie auf dem Bildschirm liegen.
+        /// </summary>
+        private static void StartCalibration(IFolderView2 view, IntPtr listView, List<IntPtr> pidls)
+        {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null)
+                return;
+
+            _calibrationListView = listView;
+            var byName = new Dictionary<string, NativeMethods.POINT?>(StringComparer.Ordinal);
+            foreach (var pidl in pidls)
+            {
+                if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_NORMALDISPLAY, out string name) < 0
+                    || string.IsNullOrEmpty(name))
+                    continue;
+                if (byName.ContainsKey(name))
+                    byName[name] = null; // gleichnamig -> nicht eindeutig zuzuordnen
+                else
+                    byName[name] = view.GetItemPosition(pidl, out var pos) >= 0 ? pos : null;
+            }
+            var candidates = byName.Where(kv => kv.Value != null)
+                .Select(kv => (Name: kv.Key, Pos: kv.Value!.Value))
+                .OrderBy(c => c.Pos.Y).ThenBy(c => c.Pos.X)
+                .ToList();
+            if (candidates.Count == 0)
+            {
+                CalibrationFailed("keine Desktop-Symbole zum Messen", null);
+                return;
+            }
+            // über den ganzen Desktop verteilt auswählen
+            var picked = new List<(string Name, NativeMethods.POINT Pos)>();
+            int take = Math.Min(MaxCalibrationSamples, candidates.Count);
+            for (int i = 0; i < take; i++)
+                picked.Add(candidates[(int)((long)i * candidates.Count / take)]);
+
+            _calibrating = true;
+            int generation = _calibrationGeneration;
+            var windowOffset = WindowOffset(listView);
+            string dpi = DpiInfo(listView);
+
+            Task.Run(() =>
+            {
+                (int X, int Y)? result = null;
+                string? error = null;
+                try
+                {
+                    var screenByName = new Dictionary<string, System.Windows.Rect?>(StringComparer.Ordinal);
+                    var cache = new CacheRequest();
+                    cache.Add(AutomationElement.NameProperty);
+                    cache.Add(AutomationElement.BoundingRectangleProperty);
+                    AutomationElementCollection? children;
+                    using (cache.Activate())
+                        children = AutomationElement.FromHandle(listView)?.FindAll(TreeScope.Children, Condition.TrueCondition);
+                    if (children != null)
+                    {
+                        foreach (AutomationElement child in children)
+                        {
+                            string childName = child.Cached.Name;
+                            if (string.IsNullOrEmpty(childName))
+                                continue;
+                            screenByName[childName] = screenByName.ContainsKey(childName) ? null : child.Cached.BoundingRectangle;
+                        }
+                    }
+
+                    var samples = new List<ViewOffset.Sample>();
+                    foreach (var (name, pos) in picked)
+                    {
+                        if (!screenByName.TryGetValue(name, out var rect) || rect is not { } r
+                            || r.IsEmpty || double.IsInfinity(r.Left) || double.IsNaN(r.Left))
+                            continue; // unbekannt, doppelt oder gerade ausgeblendet
+                        samples.Add(new ViewOffset.Sample(pos.X, pos.Y, (int)Math.Round(r.Left), (int)Math.Round(r.Top)));
+                    }
+                    result = ViewOffset.FromSamples(samples);
+                    if (result == null)
+                        error = samples.Count == 0
+                            ? "die Bedienungshilfe meldet keine Symbolpositionen (Desktop-Symbole ausgeblendet?)"
+                            : $"die Messungen von {samples.Count} Symbolen widersprechen sich";
+                }
+                catch (Exception ex)
+                {
+                    error = "Messung fehlgeschlagen: " + ex.Message;
+                }
+                dispatcher.BeginInvoke(() => FinishCalibration(generation, result, error, windowOffset, dpi));
+            });
+        }
+
+        private static void FinishCalibration(int generation, (int X, int Y)? result, string? error,
+            (int X, int Y) windowOffset, string dpi)
+        {
+            if (generation != _calibrationGeneration)
+                return; // inzwischen verworfen (Bildschirm geändert, Explorer neu gestartet)
+            _calibrating = false;
+
+            if (result is { } offset)
+            {
+                _offset = offset;
+                if (Math.Abs(offset.X - windowOffset.X) > ViewOffset.Tolerance || Math.Abs(offset.Y - windowOffset.Y) > ViewOffset.Tolerance)
+                {
+                    string message = $"Desktop-Koordinaten gemessen: Versatz ({offset.X}, {offset.Y}), das Fenster meldet ({windowOffset.X}, {windowOffset.Y}). " +
+                                     $"Blockx rechnet mit dem gemessenen Wert. {dpi}";
+                    if (LoggedProblems.Add(message))
+                        Log.Error(message);
+                }
+            }
+            else
+            {
+                CalibrationFailed(error ?? "unbekannt", dpi);
+            }
+
+            // Was während der Messung abgelegt wurde, jetzt an seinen Platz bringen
+            if (_deferred.Count > 0)
+            {
+                var deferred = _deferred.Select(kv => (kv.Key, kv.Value)).ToList();
+                _deferred.Clear();
+                PositionItems(deferred, centerOnPoint: false);
+            }
+            Calibrated?.Invoke();
+        }
+
+        private static void CalibrationFailed(string reason, string? dpi)
+        {
+            _calibrating = false;
+            _nextCalibration = DateTime.UtcNow + CalibrationRetry;
+            string message = $"Desktop-Koordinaten konnten nicht gemessen werden: {reason}. Blockx rechnet ersatzweise mit der Fensterposition. {dpi}";
+            if (LoggedProblems.Add(message))
+                Log.Error(message);
+        }
+
         /// <summary>
         /// Prüft über die Bedienungshilfe (UI Automation), wo das Symbol wirklich auf dem Bildschirm liegt.
-        /// Weicht das ab, rechnet Blockx Bildschirm- und Desktop-Koordinaten falsch um – das wird protokolliert.
+        /// Weicht das ab, wird neu gemessen; hilft auch das nicht, wird es protokolliert und gemeldet.
         /// </summary>
         private static void CheckOnScreen(IntPtr listView, string name, NativeMethods.POINT target, NativeMethods.POINT spacing)
         {
             string dpi = DpiInfo(listView);
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            int generation = _calibrationGeneration;
             Task.Run(async () =>
             {
                 await Task.Delay(700);
@@ -332,9 +537,7 @@ namespace Blockx.Services
                     {
                         string message = $"Desktop-Symbole landen nicht hinter den Blöcken: „{name}“ soll bei ({target.X}, {target.Y}) liegen, " +
                                          $"liegt aber bei ({rect.Left:0}, {rect.Top:0}). {dpi}";
-                        LastProblem = message;
-                        Log.Error(message);
-                        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => ScreenProblemFound?.Invoke());
+                        dispatcher?.BeginInvoke(() => ScreenMismatch(generation, message));
                     }
                 }
                 catch (Exception ex)
@@ -342,6 +545,24 @@ namespace Blockx.Services
                     Log.Error("Prüfung der Desktop-Symbole fehlgeschlagen", ex);
                 }
             });
+        }
+
+        private static void ScreenMismatch(int generation, string message)
+        {
+            if (generation != _calibrationGeneration)
+                return; // die Umrechnung wurde inzwischen ohnehin neu gemessen
+            if (_recalibrations < MaxRecalibrations)
+            {
+                // neu messen und anschließend noch einmal prüfen
+                _recalibrations++;
+                Log.Error(message + " Blockx misst die Desktop-Koordinaten neu.");
+                ResetCalibration(keepBudget: true);
+                Calibrated?.Invoke();
+                return;
+            }
+            LastProblem = message;
+            Log.Error(message);
+            ScreenProblemFound?.Invoke();
         }
 
         /// <summary>DPI-Angaben der Desktop-Symbolliste – für das Fehlerprotokoll.</summary>

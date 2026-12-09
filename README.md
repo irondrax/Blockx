@@ -195,7 +195,7 @@ src/Blockx/
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
-  Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2)
+  Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
@@ -302,5 +302,9 @@ src/Blockx/
     Rechtsklick → *Papierkorb leeren* → Symbol wird „leer“. Papierkorb auf den freien Desktop ziehen → liegt wieder dort.
 35. Zehn Dateien vom Desktop in einen Block ziehen → keines ihrer Desktop-Symbole bleibt neben oder unter dem
     Block sichtbar, auch nicht nach dem Verschieben des Blocks.
+36. Mit zwei Monitoren (einer links vom Hauptbildschirm): Blockx starten → nach wenigen Sekunden liegen die
+    Desktop-Symbole der Blöcke verdeckt hinter ihren Blöcken, auf beiden Monitoren. Eine Datei aus einem Block
+    auf den Desktop ziehen → liegt dort, wo losgelassen. Einen Block auf den anderen Monitor schieben → seine
+    Symbole wandern mit. Monitor ab- und wieder anstecken → die Symbole landen wieder hinter den Blöcken.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
