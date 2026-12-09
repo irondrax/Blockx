@@ -32,6 +32,12 @@ namespace Blockx.Models
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;
 
+        /// <summary>
+        /// Neue Dateien auf dem Desktop landen automatisch in diesem Tab (Id von <see cref="FenceTab"/>).
+        /// null = nicht einsortieren.
+        /// </summary>
+        public string? NewItemsTabId { get; set; }
+
         /// <summary>Privatmodus: Dateien in Blöcken erscheinen als Platzhalter, bis die Maus über dem Block ist.</summary>
         public bool PrivacyMode { get; set; }
 

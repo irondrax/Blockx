@@ -13,6 +13,9 @@ angezeigt und lässt sich scrollen.
 - **Dateien hineinziehen**: Desktop-Dateien werden nur dem Block zugeordnet. Dateien aus anderen
   Ordnern werden – wie bei Fences – auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
   und dem Block zugeordnet.
+- **Neue Dateien automatisch einsortieren** (wie *Alle neuen Symbole gehe zu …* bei Fences): Rechtsklick
+  auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
+  *Desktop*. Downloads, Screenshots und neue Verknüpfungen landen dann sofort in diesem Block.
 - **Herausziehen** auf den Desktop (das Symbol erscheint dort, wo du loslässt), in einen
   anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
@@ -282,5 +285,9 @@ src/Blockx/
     Doppelklick blendet die Blöcke aus und ein.
 30. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
 31. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
+32. Rechtsklick auf einen Block → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
+    herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
+    umbenennen → bleibt im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
+    *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

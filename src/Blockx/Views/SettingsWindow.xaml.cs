@@ -63,6 +63,8 @@ namespace Blockx.Views
             VersionText.Text = $"Version {Updater.CurrentVersion.ToString(3)}";
 
             LoadGeneral();
+            // Blöcke/Tabs können sich geändert haben, während das Fenster offen war
+            Activated += (_, _) => RefreshNewItemsTarget();
             LoadDesign(_current);
 
             // Nicht gespeicherte Vorschau verwerfen, wenn das Fenster geschlossen wird
@@ -129,6 +131,41 @@ namespace Blockx.Views
             UpdateSnapControls();
             ArrangeCombo.SelectedIndex = (int)_app.Settings.ArrangeIconsOnExit;
             AutoUpdateBox.IsChecked = _app.Settings.CheckForUpdates;
+            LoadNewItemsTargets();
+        }
+
+        /// <summary>Füllt die Auswahl für neue Desktop-Dateien: „Nicht einsortieren“ und alle normalen Blöcke/Tabs.</summary>
+        private void LoadNewItemsTargets()
+        {
+            _newItemsLoaded = true;
+            NewItemsCombo.Items.Clear();
+            NewItemsCombo.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
+            string? current = _app.NewItemsTab?.Id;
+            foreach (var (tab, name) in _app.NewItemsTargets())
+            {
+                var item = new ComboBoxItem { Content = name, Tag = tab.Id };
+                NewItemsCombo.Items.Add(item);
+                if (tab.Id == current)
+                    NewItemsCombo.SelectedItem = item;
+            }
+            if (NewItemsCombo.SelectedItem == null)
+                NewItemsCombo.SelectedIndex = 0;
+            _newItemsLoadedId = SelectedNewItemsTabId;
+        }
+
+        private bool _newItemsLoaded;
+        private string? _newItemsLoadedId;
+
+        private string? SelectedNewItemsTabId => (NewItemsCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+
+        /// <summary>
+        /// Das Ziel wurde über das Kontextmenü eines Blocks geändert oder Blöcke sind dazugekommen:
+        /// Auswahl nachziehen – außer der Nutzer hat sie hier gerade selbst geändert.
+        /// </summary>
+        public void RefreshNewItemsTarget()
+        {
+            if (_newItemsLoaded && SelectedNewItemsTabId == _newItemsLoadedId)
+                LoadNewItemsTargets();
         }
 
         // =====================================================================
@@ -234,6 +271,10 @@ namespace Blockx.Views
 
             settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
 
+            var newItemsId = SelectedNewItemsTabId;
+            _app.SetNewItemsTarget(_app.NewItemsTargets().Select(t => t.Tab).FirstOrDefault(t => t.Id == newItemsId));
+            LoadNewItemsTargets();
+
             bool autostart = AutostartBox.IsChecked == true;
             if (Autostart.IsEnabled != autostart)
                 Autostart.SetEnabled(autostart);
@@ -263,6 +304,7 @@ namespace Blockx.Views
                 || settings.PrivacyMode != (PrivacyBox.IsChecked == true)
                 || settings.ArrangeIconsOnExit != arrange
                 || settings.CheckForUpdates != (AutoUpdateBox.IsChecked == true)
+                || _app.NewItemsTab?.Id != SelectedNewItemsTabId
                 || Autostart.IsEnabled != (AutostartBox.IsChecked == true);
         }
 

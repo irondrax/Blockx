@@ -339,6 +339,12 @@
                             <CheckBox x:Name="DoubleClickBox" Content="Doppelklick auf freien Desktop blendet alle Blöcke aus und ein" />
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
                                        Text="Dabei werden auch die Desktop-Symbole ausgeblendet – nur das Hintergrundbild bleibt sichtbar." />
+                            <DockPanel Margin="0,14,0,0">
+                                <TextBlock Text="Neue Dateien auf dem Desktop einsortieren in:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox x:Name="NewItemsCombo" MinWidth="180" HorizontalAlignment="Left" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Text="Dateien, die neu auf dem Desktop landen – Downloads, Screenshots, neue Verknüpfungen –, kommen automatisch in diesen Block. Was du selbst in einen Block ziehst, bleibt dort. Schnell umstellen: Rechtsklick auf einen Block → Neue Desktop-Dateien hierher einsortieren." />
                         </StackPanel>
                     </Border>
 

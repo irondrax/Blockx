@@ -52,6 +52,8 @@ namespace Blockx
         private DispatcherTimer? _monitorTimer;
         private DispatcherTimer? _snapshotTimer;
         private DispatcherTimer? _trimTimer;
+        private DispatcherTimer? _newItemsTimer;
+        private readonly HashSet<string> _pendingNewItems = new(StringComparer.OrdinalIgnoreCase);
         private string _monitorSignature = "";
         private int _monitorPasses;
         private IntPtr _progman;
@@ -149,11 +151,24 @@ namespace Blockx
             _desktop = new DesktopFiles(Dispatcher);
             _desktop.Renamed += OnDesktopItemRenamed;
             _desktop.Deleted += _ => RestartTimer(_pruneTimer);
-            _desktop.Created += _ =>
+            _newItemsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            _newItemsTimer.Tick += (_, _) =>
+            {
+                _newItemsTimer.Stop();
+                SortInNewItems();
+            };
+            _desktop.Created += path =>
             {
                 // Eine eben hinzugefügte Datei taucht ggf. erst jetzt in der Desktop-Ansicht auf
                 RefreshAll();
                 ScheduleLayout();
+
+                // Neue Dateien gesammelt in den gewählten Block einsortieren
+                if (Settings.NewItemsTabId != null)
+                {
+                    _pendingNewItems.Add(path);
+                    RestartTimer(_newItemsTimer);
+                }
             };
             _desktop.Changed += path =>
             {
@@ -290,6 +305,7 @@ namespace Blockx
             _snapshotTimer?.Stop();
             _updateTimer?.Stop();
             _trimTimer?.Stop();
+            _newItemsTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
@@ -569,9 +585,11 @@ namespace Blockx
             _windows.FirstOrDefault(w => w.Config.Tabs.Any(t => t.Items.Contains(path, StringComparer.OrdinalIgnoreCase)));
 
         /// <summary>Ordnet Desktop-Dateien dem gezeigten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
-        public void Assign(IEnumerable<string> paths, FenceWindow target)
+        public void Assign(IEnumerable<string> paths, FenceWindow target) => Assign(paths, target, target.Config.Tab);
+
+        /// <summary>Ordnet Desktop-Dateien einem bestimmten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
+        private void Assign(IEnumerable<string> paths, FenceWindow target, FenceTab targetTab)
         {
-            var targetTab = target.Config.Tab;
             if (targetTab.IsPortal)
                 return;
             var list = paths.Where(DesktopFiles.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -594,6 +612,92 @@ namespace Blockx
             target.ScheduleRefresh();
             SaveSettings();
             ScheduleLayout();
+        }
+
+        // =====================================================================
+        //  Neue Desktop-Dateien automatisch einsortieren
+        // =====================================================================
+
+        /// <summary>Block und Tab, in die neue Desktop-Dateien kommen (null = aus oder Ziel gibt es nicht mehr).</summary>
+        private (FenceWindow Window, FenceTab Tab)? FindNewItemsTarget()
+        {
+            var id = Settings.NewItemsTabId;
+            if (id == null)
+                return null;
+            foreach (var window in _windows)
+            {
+                var tab = window.Config.Tabs.FirstOrDefault(t => t.Id == id);
+                if (tab != null)
+                    return tab.IsPortal ? null : (window, tab);
+            }
+            return null;
+        }
+
+        /// <summary>Der Tab, in den neue Desktop-Dateien kommen (null = aus oder Ziel gibt es nicht mehr).</summary>
+        public FenceTab? NewItemsTab
+        {
+            get
+            {
+                var id = Settings.NewItemsTabId;
+                return id == null ? null : Settings.Fences.SelectMany(f => f.Tabs).FirstOrDefault(t => t.Id == id && !t.IsPortal);
+            }
+        }
+
+        /// <summary>Ist dieser Tab das Ziel für neue Desktop-Dateien?</summary>
+        public bool IsNewItemsTarget(FenceTab tab) => Settings.NewItemsTabId == tab.Id && !tab.IsPortal;
+
+        /// <summary>Legt fest, in welchen Tab neue Desktop-Dateien kommen (null = nicht einsortieren).</summary>
+        public void SetNewItemsTarget(FenceTab? tab)
+        {
+            string? id = tab != null && !tab.IsPortal ? tab.Id : null;
+            if (Settings.NewItemsTabId == id)
+                return;
+            Settings.NewItemsTabId = id;
+            _pendingNewItems.Clear();
+            SaveSettings();
+            _settingsWindow?.RefreshNewItemsTarget();
+        }
+
+        /// <summary>Alle Tabs, die neue Desktop-Dateien aufnehmen können, mit Anzeigenamen.</summary>
+        public IEnumerable<(FenceTab Tab, string Name)> NewItemsTargets()
+        {
+            foreach (var config in Settings.Fences)
+            {
+                // Blöcke mit Tabs: Tab samt seinem Block (alle Tabs), damit gleichnamige Tabs unterscheidbar sind
+                foreach (var tab in config.Tabs.Where(t => !t.IsPortal))
+                    yield return (tab, config.Tabs.Count > 1 ? $"{tab.Name}  (Block {config.DisplayName})" : tab.Name);
+            }
+        }
+
+        private void SortInNewItems()
+        {
+            var paths = _pendingNewItems.ToList();
+            _pendingNewItems.Clear();
+            if (FindNewItemsTarget() is not var (window, tab))
+                return;
+
+            var newItems = paths.Where(p =>
+                DesktopFiles.Exists(p)
+                && DesktopFiles.IsOnDesktop(p)
+                && FindOwner(p) == null      // z. B. per Drag & Drop schon in einen bestimmten Block gelegt
+                && !IsHiddenOrSystem(p)).ToList();
+            if (newItems.Count > 0)
+                Assign(newItems, window, tab);
+        }
+
+        /// <summary>Versteckte und Systemdateien (desktop.ini, Sperrdateien von Office …) zeigt der Desktop nicht.</summary>
+        private static bool IsHiddenOrSystem(string path)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(path);
+                return (attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0
+                       || Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal);
+            }
+            catch
+            {
+                return true; // nicht lesbar -> lieber in Ruhe lassen
+            }
         }
 
         /// <summary>
@@ -622,6 +726,10 @@ namespace Blockx
 
         private void OnDesktopItemRenamed(string oldPath, string newPath)
         {
+            // Noch nicht einsortiert (z. B. Download .crdownload -> .pdf gleich nach dem Anlegen): neuen Namen merken
+            if (_pendingNewItems.Remove(oldPath))
+                _pendingNewItems.Add(newPath);
+
             var owner = FindOwner(oldPath);
             if (owner == null)
                 return;

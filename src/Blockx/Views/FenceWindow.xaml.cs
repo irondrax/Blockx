@@ -2137,6 +2137,19 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
+
+            // Wie „Alle neuen Symbole gehe zu …“ bei Fences: neue Desktop-Dateien landen in diesem Tab
+            var tab = Tab;
+            bool isTarget = _app.IsNewItemsTarget(tab);
+            var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren",
+                () => _app.SetNewItemsTarget(isTarget ? null : tab), !tab.IsPortal);
+            newItems.IsCheckable = true;
+            newItems.IsChecked = isTarget;
+            newItems.ToolTip = tab.IsPortal
+                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
+                : "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
+            ToolTipService.SetShowOnDisabled(newItems, true);
+            menu.Items.Add(newItems);
             menu.Items.Add(new Separator());
 
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
