@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using Blockx.Models;
 using Blockx.Native;
+using Blockx.Services;
 
 namespace Blockx.Views
 {
@@ -39,15 +40,20 @@ namespace Blockx.Views
         public DateTime Modified { get; }
         public string Extension { get; }
 
+        /// <summary>Systemsymbol des Desktops (Papierkorb, Dieser PC …) – keine Datei.</summary>
+        public bool IsVirtual { get; private init; }
+
         /// <summary>Dateityp wie im Explorer, z. B. „Textdokument“ (für die Detailansicht).</summary>
-        public string TypeName => IsDirectory ? "Dateiordner" : GetTypeName(Extension);
+        public string TypeName => IsVirtual ? "Systemordner" : IsDirectory ? "Dateiordner" : GetTypeName(Extension);
 
         public string SizeText => IsDirectory ? "" : FormatSize(Size);
 
-        public string ModifiedText => Modified.ToString("g");
+        public string ModifiedText => IsVirtual ? "" : Modified.ToString("g");
 
         public string ToolTip =>
-            IsDirectory
+            IsVirtual
+                ? FileName
+                : IsDirectory
                 ? $"{FileName}\nOrdner\nGeändert: {Modified:g}"
                 : $"{FileName}\nGröße: {FormatSize(Size)}\nGeändert: {Modified:g}";
 
@@ -62,6 +68,18 @@ namespace Blockx.Views
                     OnPropertyChanged();
                 }
             }
+        }
+
+        /// <summary>
+        /// Systemsymbol des Desktops. Als Änderungszeit dient eine Zustandsmarke: beim Papierkorb leer/voll,
+        /// damit Symbol und Liste neu geladen werden, sobald er gefüllt oder geleert wird.
+        /// </summary>
+        public static FenceItem FromShellItem(string path)
+        {
+            var stamp = ShellItems.IsRecycleBin(path) && ShellItems.RecycleBinIsEmpty() == false
+                ? new DateTime(2)
+                : new DateTime(1);
+            return new FenceItem(path, ShellItems.DisplayName(path), isDirectory: true, 0, stamp) { IsVirtual = true };
         }
 
         public static FenceItem From(FileSystemInfo info)

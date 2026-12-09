@@ -193,6 +193,9 @@ namespace Blockx.Services
                     if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
                         && !string.IsNullOrEmpty(path))
                         byPath[path] = pidl;
+                    else if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
+                             && ShellItems.IsVirtual(name))
+                        byPath[name] = pidl; // Papierkorb, Dieser PC … (kein Dateipfad)
                 }
 
                 var pidls = new List<IntPtr>();
@@ -226,6 +229,48 @@ namespace Blockx.Services
             {
                 foreach (var pidl in allPidls)
                     Marshal.FreeCoTaskMem(pidl);
+            }
+        }
+
+        /// <summary>
+        /// Shell-Namen der Systemsymbole, die gerade auf dem Desktop liegen (Papierkorb …).
+        /// null, wenn die Desktop-Ansicht nicht erreichbar ist.
+        /// </summary>
+        internal static HashSet<string>? VirtualItemNames()
+        {
+            var view = GetView();
+            if (view == null)
+                return null;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (view.ItemCount(SVGIO_ALLVIEW, out int count) < 0)
+                    return null;
+                for (int i = 0; i < count; i++)
+                {
+                    if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
+                        continue;
+                    try
+                    {
+                        if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
+                            && !string.IsNullOrEmpty(path))
+                            continue;
+                        if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
+                            && ShellItems.IsVirtual(name))
+                            names.Add(name);
+                    }
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem(pidl);
+                    }
+                }
+                return names;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Desktop-Symbole konnten nicht gelesen werden", ex);
+                _view = null;
+                return null;
             }
         }
 

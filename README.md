@@ -13,6 +13,9 @@ angezeigt und lässt sich scrollen.
 - **Dateien hineinziehen**: Desktop-Dateien werden nur dem Block zugeordnet. Dateien aus anderen
   Ordnern werden – wie bei Fences – auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
   und dem Block zugeordnet.
+- **Papierkorb & Systemsymbole**: Papierkorb, *Dieser PC*, *Netzwerk* & Co. lassen sich wie Dateien in einen
+  Block ziehen. Doppelklick öffnet sie; Dateien auf den Papierkorb im Block ziehen löscht sie; Rechtsklick →
+  *Papierkorb leeren*. Das Symbol zeigt leer/voll wie auf dem Desktop.
 - **Neue Dateien automatisch einsortieren** (wie *Alle neuen Symbole gehe zu …* bei Fences): Rechtsklick
   auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
@@ -292,5 +295,8 @@ src/Blockx/
 33. Auf freier Fläche im Block ziehen → blaues Auswahlrechteck, berührte Dateien und Ordner werden markiert;
     der Block bewegt sich nicht. Bis unter den Block ziehen → die Liste scrollt mit. Mit <kbd>Strg</kbd> ziehen
     → Auswahl umkehren. Markierte Dateien zusammen herausziehen oder mit <kbd>Entf</kbd> löschen.
+34. Papierkorb vom Desktop in einen Block ziehen → erscheint im Block, das Desktop-Symbol liegt verdeckt dahinter.
+    Doppelklick öffnet ihn. Eine Datei auf den Papierkorb im Block ziehen → wird gelöscht, Symbol wird „voll“.
+    Rechtsklick → *Papierkorb leeren* → Symbol wird „leer“. Papierkorb auf den freien Desktop ziehen → liegt wieder dort.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

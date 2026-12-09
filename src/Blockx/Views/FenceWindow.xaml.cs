@@ -155,7 +155,11 @@ namespace Blockx.Views
 
             DragEnter += OnDragOver;
             DragOver += OnDragOver;
-            DragLeave += (_, _) => DropHighlight.Visibility = Visibility.Collapsed;
+            DragLeave += (_, _) =>
+            {
+                DropHighlight.Visibility = Visibility.Collapsed;
+                SetBinDropTarget(null);
+            };
             Drop += OnDrop;
             PreviewMouseRightButtonUp += OnRightClick;
             PreviewMouseWheel += OnPreviewMouseWheel;
@@ -1446,7 +1450,12 @@ namespace Blockx.Views
             {
                 try
                 {
-                    if (Directory.Exists(path))
+                    if (ShellItems.IsVirtual(path))
+                    {
+                        if (ShellItems.IsShownOnDesktop(path))
+                            list.Add(FenceItem.FromShellItem(path));
+                    }
+                    else if (Directory.Exists(path))
                         list.Add(FenceItem.From(new DirectoryInfo(path)));
                     else if (File.Exists(path))
                         list.Add(FenceItem.From(new FileInfo(path)));
@@ -1670,21 +1679,101 @@ namespace Blockx.Views
         //  Dateien hineinziehen
         // =====================================================================
 
+        /// <summary>Eigenes Format beim Ziehen aus einem Block – enthält auch Systemsymbole (Papierkorb …).</summary>
+        private const string BlockxItemsFormat = "Blockx.Items";
+
+        private IDataObject? _draggedData;
+        private string[]? _draggedPaths;
+
+        /// <summary>
+        /// Was gezogen wird: aus einem Block alle Elemente, vom Desktop auch Systemsymbole wie den
+        /// Papierkorb (die Windows nicht als Datei übergibt), sonst die Dateien.
+        /// Das Ergebnis gilt für den ganzen Ziehvorgang (DragOver kommt bei jeder Mausbewegung).
+        /// </summary>
+        private string[]? DraggedPaths(IDataObject data)
+        {
+            if (ReferenceEquals(data, _draggedData))
+                return _draggedPaths;
+            string[]? paths = null;
+            try
+            {
+                if (data.GetDataPresent(BlockxItemsFormat) && data.GetData(BlockxItemsFormat) is string[] own && own.Length > 0)
+                {
+                    paths = own;
+                }
+                else
+                {
+                    var shell = ShellItems.PathsFromShellIdList(data);
+                    if (shell != null && shell.Any(ShellItems.IsVirtual))
+                        paths = shell.ToArray();
+                    else if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+                        paths = files;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Gezogene Elemente konnten nicht gelesen werden", ex);
+            }
+            _draggedData = data;
+            _draggedPaths = paths;
+            return paths;
+        }
+
+        /// <summary>Der Papierkorb im Block, über dem gerade gezogen wird (Dateien darauf werden gelöscht).</summary>
+        private static ListBoxItem? RecycleBinUnder(DragEventArgs e)
+        {
+            var container = FindParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            return container?.DataContext is FenceItem item && ShellItems.IsRecycleBin(item.Path) ? container : null;
+        }
+
+        private ListBoxItem? _binDropTarget;
+
+        private void SetBinDropTarget(ListBoxItem? container)
+        {
+            if (ReferenceEquals(_binDropTarget, container))
+                return;
+            if (_binDropTarget != null)
+                _binDropTarget.Tag = null;
+            _binDropTarget = container;
+            if (container != null)
+                container.Tag = "DropTarget";
+        }
+
         private DragDropEffects GetDropEffect(DragEventArgs e)
         {
-            // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht)
-            if ((_isDraggingOut && Config.ActiveTab == _dragSourceTab) || !e.Data.GetDataPresent(DataFormats.FileDrop))
+            var files = DraggedPaths(e.Data);
+            if (files == null || files.Length == 0)
                 return DragDropEffects.None;
-            if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0)
+
+            // Auf den Papierkorb im Block: Dateien löschen – auch aus diesem Block
+            if (RecycleBinUnder(e) != null)
+                return files.Any(f => !ShellItems.IsVirtual(f)) && e.AllowedEffects.HasFlag(DragDropEffects.Move)
+                    ? DragDropEffects.Move
+                    : DragDropEffects.None;
+
+            // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht)
+            if (_isDraggingOut && Config.ActiveTab == _dragSourceTab)
                 return DragDropEffects.None;
             if (Tab.IsPortal)
+            {
+                // Systemsymbole lassen sich nicht in einen Ordner kopieren
+                if (files.Any(ShellItems.IsVirtual))
+                    return DragDropEffects.None;
                 return GetPortalDropEffect(e, files);
+            }
             if (files.All(f => Tab.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
                 return DragDropEffects.None;
 
-            // Dateien vom Desktop werden nur zugeordnet, nicht verschoben
+            // Dateien vom Desktop werden nur zugeordnet, nicht verschoben.
+            // Der Papierkorb erlaubt beim Ziehen oft nur „Verknüpfen“ – auch das reicht zum Zuordnen.
             if (files.All(DesktopFiles.IsOnDesktop))
-                return e.AllowedEffects.HasFlag(DragDropEffects.Move) ? DragDropEffects.Move : DragDropEffects.Copy;
+            {
+                if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
+                    return DragDropEffects.Move;
+                if (e.AllowedEffects.HasFlag(DragDropEffects.Copy))
+                    return DragDropEffects.Copy;
+                return e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.None;
+            }
 
             bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
             if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
@@ -1730,18 +1819,37 @@ namespace Blockx.Views
         private void OnDragOver(object sender, DragEventArgs e)
         {
             e.Effects = GetDropEffect(e);
-            DropHighlight.Visibility = e.Effects == DragDropEffects.None ? Visibility.Collapsed : Visibility.Visible;
+            var bin = e.Effects == DragDropEffects.None ? null : RecycleBinUnder(e);
+            SetBinDropTarget(bin);
+            DropHighlight.Visibility = e.Effects == DragDropEffects.None || bin != null ? Visibility.Collapsed : Visibility.Visible;
             e.Handled = true;
         }
 
         private void OnDrop(object sender, DragEventArgs e)
         {
             DropHighlight.Visibility = Visibility.Collapsed;
+            SetBinDropTarget(null);
             var effect = GetDropEffect(e);
+            bool onRecycleBin = RecycleBinUnder(e) != null;
+            var files = DraggedPaths(e.Data);
+            _draggedData = null;
+            _draggedPaths = null;
             e.Handled = true;
             e.Effects = DragDropEffects.None;
-            if (effect == DragDropEffects.None || e.Data.GetData(DataFormats.FileDrop) is not string[] files)
+            if (effect == DragDropEffects.None || files == null)
                 return;
+
+            if (onRecycleBin)
+            {
+                // Wie auf dem Desktop: in den Papierkorb (Windows fragt ggf. nach)
+                var real = files.Where(f => !ShellItems.IsVirtual(f)).ToList();
+                Dispatcher.BeginInvoke(() =>
+                {
+                    FileOps.Recycle(real);
+                    ScheduleRefresh();
+                });
+                return;
+            }
 
             // Wir melden der Quelle „nichts passiert“ (Effects = None), damit z. B. der Desktop
             // die Datei nicht selbst verschiebt. Die eigentliche Arbeit folgt nach dem Drag-Vorgang.
@@ -1759,10 +1867,14 @@ namespace Blockx.Views
             {
                 // Ordner-Block: Dateien landen im angezeigten Ordner
                 if (_currentFolder != null)
-                    FileOps.TransferInto(files, _currentFolder, copy);
+                    FileOps.TransferInto(files.Where(f => !ShellItems.IsVirtual(f)), _currentFolder, copy);
                 ScheduleRefresh();
                 return;
             }
+
+            // Systemsymbole nur, wenn sie wirklich auf dem Desktop liegen (nicht z. B. aus dem Navigationsbereich)
+            var onDesktopView = files.Any(ShellItems.IsVirtual) ? DesktopFolderView.VirtualItemNames() : null;
+            files = files.Where(f => !ShellItems.IsVirtual(f) || onDesktopView == null || onDesktopView.Contains(f)).ToArray();
 
             var onDesktop = files.Where(DesktopFiles.IsOnDesktop).ToList();
             var external = files.Where(f => !DesktopFiles.IsOnDesktop(f)).ToList();
@@ -1848,7 +1960,11 @@ namespace Blockx.Views
             }
 
             var paths = ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path).ToArray();
-            var data = new DataObject(DataFormats.FileDrop, paths);
+            var data = new DataObject();
+            var files = paths.Where(p => !ShellItems.IsVirtual(p)).ToArray();
+            if (files.Length > 0)
+                data.SetData(DataFormats.FileDrop, files);
+            data.SetData(BlockxItemsFormat, paths); // samt Papierkorb & Co. – für andere Blöcke
 
             _isDraggingOut = true;
             _dragSourceTab = Config.ActiveTab;
@@ -2053,7 +2169,7 @@ namespace Blockx.Views
                 case Key.Delete when selected.Count > 0:
                     RecycleItems(selected);
                     break;
-                case Key.F2 when selected.Count == 1:
+                case Key.F2 when selected.Count == 1 && !selected[0].IsVirtual:
                     RenameItem(selected[0]);
                     break;
                 case Key.F5:
@@ -2073,7 +2189,7 @@ namespace Blockx.Views
         /// <summary>Im Ordner-Block öffnet ein einzelner Ordner sich im Block selbst, sonst wie gewohnt.</summary>
         private void OpenItems(List<FenceItem> items)
         {
-            if (Tab.IsPortal && items.Count == 1 && items[0].IsDirectory)
+            if (Tab.IsPortal && items.Count == 1 && items[0].IsDirectory && !items[0].IsVirtual)
                 NavigateTo(items[0].Path);
             else
                 items.ForEach(Open);
@@ -2081,6 +2197,14 @@ namespace Blockx.Views
 
         private void Open(FenceItem item)
         {
+            if (item.IsVirtual)
+            {
+                // Papierkorb, Dieser PC …: über die Shell öffnen
+                if (!ShellItems.Invoke(item.Path, null, _hwnd))
+                    MessageBox.Show($"„{item.DisplayName}“ konnte nicht geöffnet werden.", "Blockx",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             try
             {
                 Process.Start(new ProcessStartInfo(item.Path)
@@ -2137,12 +2261,21 @@ namespace Blockx.Views
 
         private void RecycleItems(IReadOnlyCollection<FenceItem> items)
         {
-            FileOps.Recycle(items.Select(i => i.Path));
+            // Systemsymbole lassen sich nicht löschen
+            var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToList();
+            if (paths.Count == 0)
+                return;
+            FileOps.Recycle(paths);
             ScheduleRefresh();
         }
 
-        private void ShowProperties(FenceItem item) =>
-            NativeMethods.SHObjectProperties(_hwnd, NativeMethods.SHOP_FILEPATH, item.Path, null);
+        private void ShowProperties(FenceItem item)
+        {
+            if (item.IsVirtual)
+                ShellItems.Invoke(item.Path, "properties", _hwnd);
+            else
+                NativeMethods.SHObjectProperties(_hwnd, NativeMethods.SHOP_FILEPATH, item.Path, null);
+        }
 
         // =====================================================================
         //  Kontextmenüs
@@ -2201,17 +2334,30 @@ namespace Blockx.Views
             var open = MenuEntry("Öffnen", () => OpenItems(selected));
             open.FontWeight = FontWeights.Bold;
             menu.Items.Add(open);
-            bool singleFolder = selected.Count == 1 && first.IsDirectory;
+            bool singleFolder = selected.Count == 1 && first.IsDirectory && !first.IsVirtual;
+            bool anyFile = selected.Any(i => !i.IsVirtual);
             if (Tab.IsPortal && singleFolder)
                 menu.Items.Add(MenuEntry("In neuem Fenster öffnen", () => Open(first)));
-            menu.Items.Add(MenuEntry("Im Explorer anzeigen", () => ShowInExplorer(first)));
+            if (!first.IsVirtual)
+                menu.Items.Add(MenuEntry("Im Explorer anzeigen", () => ShowInExplorer(first)));
             if (singleFolder)
                 menu.Items.Add(MenuEntry("Als Ordner-Block anzeigen", () => _app.CreatePortal(first.Path)));
+            if (selected.Count == 1 && ShellItems.IsRecycleBin(first.Path))
+            {
+                menu.Items.Add(MenuEntry("Papierkorb leeren", () =>
+                {
+                    ShellItems.EmptyRecycleBin(_hwnd);
+                    _app.CheckRecycleBin();
+                }, ShellItems.RecycleBinIsEmpty() != true));
+            }
             menu.Items.Add(new Separator());
             if (!Tab.IsPortal)
                 menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
-            menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1, "F2"));
-            menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
+            if (anyFile)
+            {
+                menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1 && !first.IsVirtual, "F2"));
+                menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
+            }
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Eigenschaften", () => ShowProperties(first), selected.Count == 1));
             return menu;

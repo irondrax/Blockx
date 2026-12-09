@@ -116,6 +116,11 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#8099CCFF" />
                             </Trigger>
+                            <!-- Dateien werden gerade auf dieses Element (den Papierkorb) gezogen -->
+                            <Trigger Property="Tag" Value="DropTarget">
+                                <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#CC99CCFF" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -198,6 +203,11 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#8099CCFF" />
+                            </Trigger>
+                            <!-- Dateien werden gerade auf dieses Element (den Papierkorb) gezogen -->
+                            <Trigger Property="Tag" Value="DropTarget">
+                                <Setter TargetName="Bd" Property="Background" Value="#4D99CCFF" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#CC99CCFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

@@ -53,6 +53,8 @@ namespace Blockx
         private DispatcherTimer? _snapshotTimer;
         private DispatcherTimer? _trimTimer;
         private DispatcherTimer? _newItemsTimer;
+        private DispatcherTimer? _recycleBinTimer;
+        private bool? _recycleBinEmpty;
         private readonly HashSet<string> _pendingNewItems = new(StringComparer.OrdinalIgnoreCase);
         private string _monitorSignature = "";
         private int _monitorPasses;
@@ -239,6 +241,48 @@ namespace Blockx
 
             // Speicher, den nur der Start gebraucht hat, an Windows zurückgeben
             ScheduleMemoryTrim(TimeSpan.FromSeconds(30));
+            UpdateRecycleBinWatch();
+        }
+
+        // =====================================================================
+        //  Papierkorb im Block: Symbol leer/voll aktuell halten
+        // =====================================================================
+
+        /// <summary>Prüft nur, solange ein Block den Papierkorb enthält.</summary>
+        private void UpdateRecycleBinWatch()
+        {
+            bool needed = FindOwner(ShellItems.RecycleBin) != null;
+            if (!needed)
+            {
+                _recycleBinTimer?.Stop();
+                _recycleBinEmpty = null;
+                return;
+            }
+            if (_recycleBinTimer == null)
+            {
+                _recycleBinTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
+                _recycleBinTimer.Tick += (_, _) =>
+                {
+                    if (FindOwner(ShellItems.RecycleBin) == null)
+                        UpdateRecycleBinWatch();
+                    else
+                        CheckRecycleBin();
+                };
+            }
+            if (!_recycleBinTimer.IsEnabled)
+                _recycleBinTimer.Start();
+        }
+
+        /// <summary>Papierkorb gefüllt oder geleert? Dann zeigt der Block das passende Symbol.</summary>
+        public void CheckRecycleBin()
+        {
+            var empty = ShellItems.RecycleBinIsEmpty();
+            if (empty == null || empty == _recycleBinEmpty)
+                return;
+            bool first = _recycleBinEmpty == null;
+            _recycleBinEmpty = empty;
+            if (!first)
+                FindOwner(ShellItems.RecycleBin)?.ScheduleRefresh();
         }
 
         /// <summary>Einmalig (nicht periodisch) aufräumen, sobald Blockx ruhig ist.</summary>
@@ -306,6 +350,7 @@ namespace Blockx
             _updateTimer?.Stop();
             _trimTimer?.Stop();
             _newItemsTimer?.Stop();
+            _recycleBinTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
@@ -612,6 +657,7 @@ namespace Blockx
             target.ScheduleRefresh();
             SaveSettings();
             ScheduleLayout();
+            UpdateRecycleBinWatch();
         }
 
         // =====================================================================
@@ -937,6 +983,7 @@ namespace Blockx
                     DesktopFolderView.PlaceItemsInGrid(loose, topLeft, width);
             }
             ScheduleLayout();
+            UpdateRecycleBinWatch();
         }
 
         // =====================================================================

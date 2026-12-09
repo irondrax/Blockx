@@ -52,11 +52,14 @@ namespace Blockx.Services
         /// <summary>Liegt die Datei direkt im (eigenen oder öffentlichen) Desktop-Ordner?</summary>
         public static bool IsOnDesktop(string path)
         {
+            if (ShellItems.IsVirtual(path))
+                return true; // Papierkorb, Dieser PC … gehören zum Desktop selbst
             var parent = Path.GetDirectoryName(path.TrimEnd(Path.DirectorySeparatorChar));
             return Folders.Any(f => FileOps.IsSamePath(parent, f));
         }
 
-        public static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+        public static bool Exists(string path) =>
+            ShellItems.IsVirtual(path) ? ShellItems.IsShownOnDesktop(path) : File.Exists(path) || Directory.Exists(path);
 
         private void Watch(string folder)
         {
