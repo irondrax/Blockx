@@ -50,6 +50,9 @@ angezeigt und lässt sich scrollen.
   Snapshots mit einer kleinen Vorschau; ein Klick stellt das Layout wieder her. *Jetzt Snapshot erstellen*
   sichert sofort. Vor jedem Wiederherstellen entsteht automatisch ein Snapshot „Vor dem Wiederherstellen“,
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
+- **Liquid Glass**: Einstellungen → *Design* → *Stil* – klares Glas wie bei iOS 26: kräftigere Farben
+  hinter dem Glas, eine helle Lichtkante mit Glanz, die der Maus folgt, und ein Rand, an dem der Hintergrund
+  gestaucht um die Kante fließt. Beim Einschalten werden passende Werte gesetzt, danach ist alles frei einstellbar.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
 - **Privatmodus**: Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*. Statt der Dateien
@@ -266,5 +269,9 @@ src/Blockx/
     Am unteren Rand ziehen → der Block endet immer unter einer ganzen Symbolzeile (auch mit leeren Zeilen
     darunter). Neben einem anderen Block → er rastet am Nachbarn ein. Mit <kbd>Strg</kbd> frei. In der
     Listen‑ oder Detailansicht rastet nur die Höhe zeilenweise.
+25. Einstellungen → *Design* → *Liquid Glass* anhaken → die Blöcke werden zu klarem Glas mit heller Lichtkante,
+    Glanz oben und einem Rand, an dem der Hintergrund gestaucht erscheint. Maus über einen Block bewegen → die
+    Lichtkante wandert zur Maus. Block über einen bunten Bereich des Hintergrundbilds ziehen → Farben und Rand
+    folgen. *Abbrechen* → das alte Design ist zurück.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

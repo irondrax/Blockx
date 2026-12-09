@@ -12,6 +12,9 @@ namespace Blockx.Models
         /// <summary>Jeder Block nimmt die Farbe des Hintergrundbilds hinter ihm an (statt <see cref="Color"/>).</summary>
         public bool AdaptColorToWallpaper { get; set; }
 
+        /// <summary>Stil „Liquid Glass“: klares Glas mit Lichtkanten und Lichtbrechung am Rand.</summary>
+        public bool LiquidGlass { get; set; }
+
         /// <summary>Deckkraft der Farbschicht (0 – 1).</summary>
         public double Opacity { get; set; } = 0.45;
 

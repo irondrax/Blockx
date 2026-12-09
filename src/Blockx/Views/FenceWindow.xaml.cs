@@ -165,9 +165,17 @@ namespace Blockx.Views
                 }
             };
             Closed += (_, _) => ReleaseResources();
-            MouseMove += (_, _) => ContinueMove();
+            MouseMove += (_, e) =>
+            {
+                ContinueMove();
+                UpdateLiquidLight(e.GetPosition(this));
+            };
             MouseEnter += (_, _) => UpdatePrivacy();
-            MouseLeave += (_, _) => SchedulePrivacyUpdate();
+            MouseLeave += (_, _) =>
+            {
+                SchedulePrivacyUpdate();
+                ResetLiquidLight();
+            };
             DragEnter += (_, _) =>
             {
                 _dragHover = true;
@@ -862,6 +870,13 @@ namespace Blockx.Views
             TitleBar.CornerRadius = new CornerRadius(inner, inner, 0, 0);
             DropHighlight.CornerRadius = new CornerRadius(inner);
 
+            // Liquid Glass: Lichtkanten und Glanz
+            LiquidLayers.Visibility = a.LiquidGlass ? Visibility.Visible : Visibility.Collapsed;
+            LiquidSheen.CornerRadius = new CornerRadius(inner);
+            LiquidRim.CornerRadius = new CornerRadius(inner);
+            LiquidGlow.CornerRadius = new CornerRadius(Math.Max(0, inner - 1));
+            ResetLiquidLight();
+
             // Titelleiste
             TitleBar.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(a.TitleBarOpacity * 200), 0, 0, 0));
             Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
@@ -1083,17 +1098,81 @@ namespace Blockx.Views
             double pad = radius;              // in DIP – damit die Ränder nicht ausfransen
             double padPx = pad * dpi;         // in physischen Pixeln
 
+            bool liquid = _appearance.LiquidGlass;
+            var image = liquid ? wallpaper.VibrantImage ?? wallpaper.Image : wallpaper.Image;
+
             GlassRect.Margin = new Thickness(-pad);
             GlassBlur.Radius = radius;
             GlassRect.Effect = radius > 0.5 ? GlassBlur : null;
-            GlassBrush.ImageSource = wallpaper.Image;
+            GlassBrush.ImageSource = image;
             GlassBrush.Viewbox = wallpaper.ToImageRect(
                 rect.Left - padPx, rect.Top - padPx,
                 rect.Right - rect.Left + 2 * padPx, rect.Bottom - rect.Top + 2 * padPx);
 
             double r = _appearance.CornerRadius;
-            GlassHost.Clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, ActualWidth), Math.Max(0, ActualHeight)), r, r);
+            double w = Math.Max(0, ActualWidth), h = Math.Max(0, ActualHeight);
+            GlassHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+            UpdateLens(liquid, wallpaper, image, rect, radius, dpi, w, h, r);
             GlassHost.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Liquid Glass: Ring am Rand, in dem der Hintergrund gestaucht erscheint – wie Licht, das an der
+        /// gewölbten Glaskante gebrochen wird. Weniger unscharf als die Glasfläche.
+        /// </summary>
+        private void UpdateLens(bool liquid, WallpaperImage wallpaper, ImageSource? image, NativeMethods.RECT rect,
+            double radius, double dpi, double w, double h, double cornerRadius)
+        {
+            double ring = Math.Clamp(Math.Min(w, h) * 0.06, 6, 12);
+            if (!liquid || w < 4 * ring || h < 4 * ring)
+            {
+                LensHost.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            double lensRadius = Math.Max(1.5, radius * 0.35);
+            double squeeze = ring * 1.5;                 // so viel mehr Hintergrund zeigt der Ring (gestaucht)
+            double outerPx = (lensRadius + squeeze) * dpi;
+
+            LensRect.Margin = new Thickness(-lensRadius);
+            LensBlur.Radius = lensRadius;
+            LensBrush.ImageSource = image;
+            LensBrush.Viewbox = wallpaper.ToImageRect(
+                rect.Left - outerPx, rect.Top - outerPx,
+                rect.Right - rect.Left + 2 * outerPx, rect.Bottom - rect.Top + 2 * outerPx);
+
+            var outer = new RectangleGeometry(new Rect(0, 0, w, h), cornerRadius, cornerRadius);
+            double innerRadius = Math.Max(0, cornerRadius - ring);
+            var inner = new RectangleGeometry(new Rect(ring, ring, w - 2 * ring, h - 2 * ring), innerRadius, innerRadius);
+            var clip = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);
+            clip.Freeze();
+            LensHost.Clip = clip;
+            LensHost.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>Liquid Glass: die hellste Lichtkante zeigt zur Maus.</summary>
+        private void UpdateLiquidLight(Point mouse)
+        {
+            if (!_appearance.LiquidGlass || ActualWidth < 1 || ActualHeight < 1)
+                return;
+            double dx = (mouse.X - ActualWidth / 2) / (ActualWidth / 2);
+            double dy = (mouse.Y - ActualHeight / 2) / (ActualHeight / 2);
+            double length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < 0.15)
+                return; // in der Mitte keine Richtung – Licht bleibt, wo es ist
+            dx /= length;
+            dy /= length;
+            SetLight(new Point(0.5 + dx * 0.5, 0.5 + dy * 0.5), new Point(0.5 - dx * 0.5, 0.5 - dy * 0.5));
+        }
+
+        private void ResetLiquidLight() => SetLight(new Point(0, 0), new Point(1, 1));
+
+        private void SetLight(Point start, Point end)
+        {
+            RimBrush.StartPoint = start;
+            RimBrush.EndPoint = end;
+            GlowBrush.StartPoint = start;
+            GlowBrush.EndPoint = end;
         }
 
         public void UpdateTitle()

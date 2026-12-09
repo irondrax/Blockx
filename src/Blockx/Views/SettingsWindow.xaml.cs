@@ -92,6 +92,7 @@ namespace Blockx.Views
             TitleSlider.Value = Math.Round(a.TitleBarOpacity * 100);
             TitleBarBox.IsChecked = a.ShowTitleBar;
             AdaptColorBox.IsChecked = a.AdaptColorToWallpaper;
+            LiquidGlassBox.IsChecked = a.LiquidGlass;
             CornerSlider.Value = a.CornerRadius;
             BorderSlider.Value = Math.Round(a.BorderOpacity * 100);
             IconSlider.Value = a.IconSize;
@@ -136,6 +137,7 @@ namespace Blockx.Views
             _current.TitleBarOpacity = TitleSlider.Value / 100.0;
             _current.ShowTitleBar = TitleBarBox.IsChecked == true;
             _current.AdaptColorToWallpaper = AdaptColorBox.IsChecked == true;
+            _current.LiquidGlass = LiquidGlassBox.IsChecked == true;
             Palette.IsEnabled = !_current.AdaptColorToWallpaper;
             HexRow.IsEnabled = !_current.AdaptColorToWallpaper;
             Palette.Opacity = HexRow.Opacity = _current.AdaptColorToWallpaper ? 0.45 : 1;
@@ -158,6 +160,22 @@ namespace Blockx.Views
         private void TitleBarBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
 
         private void AdaptColorBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
+
+        /// <summary>Liquid Glass einschalten setzt passende Startwerte (Live-Vorschau, „Abbrechen“ stellt alles zurück).</summary>
+        private void LiquidGlassBox_Click(object sender, RoutedEventArgs e)
+        {
+            if (LiquidGlassBox.IsChecked == true)
+            {
+                _ready = false;
+                OpacitySlider.Value = 12;
+                BlurSlider.Value = 30;
+                CornerSlider.Value = 20;
+                BorderSlider.Value = 0;
+                TitleSlider.Value = 0;
+                _ready = true;
+            }
+            UpdateFromControls();
+        }
 
         private void SnapBox_Click(object sender, RoutedEventArgs e) => UpdateSnapControls();
 

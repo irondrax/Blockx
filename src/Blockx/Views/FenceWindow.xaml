@@ -351,6 +351,19 @@
                 <BlurEffect x:Name="GlassBlur" Radius="20" KernelType="Gaussian" RenderingBias="Performance" />
             </Rectangle.Effect>
         </Rectangle>
+
+        <!-- Liquid Glass: Lichtbrechung am Rand – ein schmaler Ring zeigt den Hintergrund gestaucht,
+             als würde er um die Glaskante fließen -->
+        <Grid x:Name="LensHost" Visibility="Collapsed">
+            <Rectangle x:Name="LensRect">
+                <Rectangle.Fill>
+                    <ImageBrush x:Name="LensBrush" ViewboxUnits="Absolute" Stretch="Fill" />
+                </Rectangle.Fill>
+                <Rectangle.Effect>
+                    <BlurEffect x:Name="LensBlur" Radius="6" KernelType="Gaussian" RenderingBias="Performance" />
+                </Rectangle.Effect>
+            </Rectangle>
+        </Grid>
     </Grid>
 
     <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" BorderBrush="#40FFFFFF">
@@ -363,6 +376,41 @@
                 <RowDefinition x:Name="TitleRow" Height="30" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
+
+            <!-- Liquid Glass: Glanz oben, weiches Innenleuchten und helle Lichtkante (folgt der Maus) -->
+            <Grid x:Name="LiquidLayers" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed">
+                <Border x:Name="LiquidSheen" CornerRadius="8">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#2EFFFFFF" Offset="0" />
+                            <GradientStop Color="#0DFFFFFF" Offset="0.3" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border x:Name="LiquidGlow" CornerRadius="8" BorderThickness="3" Margin="1">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush x:Name="GlowBrush" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#47FFFFFF" Offset="0" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.5" />
+                            <GradientStop Color="#1FFFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Border.Effect>
+                        <BlurEffect Radius="4" KernelType="Gaussian" RenderingBias="Performance" />
+                    </Border.Effect>
+                </Border>
+                <Border x:Name="LiquidRim" CornerRadius="8" BorderThickness="1.2">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush x:Name="RimBrush" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#D9FFFFFF" Offset="0" />
+                            <GradientStop Color="#33FFFFFF" Offset="0.28" />
+                            <GradientStop Color="#0FFFFFFF" Offset="0.55" />
+                            <GradientStop Color="#6BFFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                </Border>
+            </Grid>
 
             <!-- Titelleiste: ziehen = verschieben, Doppelklick = umbenennen -->
             <Border x:Name="TitleBar" CornerRadius="7,7,0,0" Background="#30000000"

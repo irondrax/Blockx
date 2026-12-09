@@ -10,3 +10,7 @@
 **Größe rastet an den Symbolen ein**
 - Ziehst du einen Block am Rand größer oder kleiner, passen immer ganze Symbolspalten und -zeilen hinein – keine halb abgeschnittenen Symbole, kein leerer Rest am Rand.
 - Liegt ein anderer Block in der Nähe, hat der Magnet Vorrang. Mit gedrückter Strg-Taste änderst du die Größe frei. Abschaltbar unter Einstellungen → *Allgemein* → *Anordnen*.
+
+**Neuer Stil: Liquid Glass**
+- Einstellungen → *Design* → *Stil* → *Liquid Glass*: Die Blöcke werden zu klarem Glas wie bei iOS 26 – mit kräftigeren Farben dahinter, einer hellen Lichtkante und Glanz, einem Rand, an dem der Hintergrund um die Kante fließt, und einem Licht, das der Maus folgt.
+- Beim Einschalten werden passende Werte für Deckkraft, Glaseffekt, Ecken, Rahmen und Titelleiste gesetzt; danach ist alles frei einstellbar.
