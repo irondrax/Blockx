@@ -158,6 +158,13 @@ namespace Blockx
                 var owner = FindOwner(path);
                 owner?.ScheduleRefresh();
             };
+            _desktop.Resync += () =>
+            {
+                // Meldungen gingen verloren: alles neu einlesen, Verschwundenes aufräumen, Symbole neu legen
+                RefreshAll();
+                RestartTimer(_pruneTimer);
+                ScheduleLayout();
+            };
 
             Wallpaper.Changed += () =>
             {
@@ -1095,6 +1102,14 @@ namespace Blockx
                     // Fenster wurde mit dem alten Explorer zerstört -> neu erstellen
                     window.ReleaseResources();
                     _windows.Remove(window);
+                    try
+                    {
+                        window.Close(); // altes WPF-Fenster freigeben
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Altes Block-Fenster konnte nicht geschlossen werden", ex);
+                    }
                     OpenWindow(window.Config);
                     desktopChanged = true;
                 }

@@ -267,6 +267,7 @@ namespace Blockx.Views
         {
             _retryTimer.Stop();
             _refreshTimer.Stop();
+            _colorTimer.Stop();
             StopWatching();
         }
 

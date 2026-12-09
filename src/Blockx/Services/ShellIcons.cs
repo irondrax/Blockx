@@ -15,11 +15,12 @@ namespace Blockx.Services
     /// </summary>
     public static class ShellIcons
     {
-        private const int MaxCacheEntries = 4000;
+        // Ordner-Blöcke können viele Dateien zeigen -> Speicher begrenzen (je Symbol ca. 16 KB, höchstens ca. 24 MB)
+        private const int MaxCacheEntries = 1500;
         private const int RequestSize = 64; // Pixel; wird mit 40 DIP angezeigt -> scharf bis 150 % Skalierung
 
-        private static readonly Dictionary<string, (DateTime Stamp, ImageSource Image)> Cache =
-            new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Symbol je Pfad samt Änderungszeit. Image = null: Laden ist fehlgeschlagen (nicht ständig neu versuchen).</summary>
+        private static readonly BoundedCache<(DateTime Stamp, ImageSource? Image)> Cache = new(MaxCacheEntries);
 
         [ComImport]
         [Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
@@ -41,23 +42,20 @@ namespace Blockx.Services
 
         public static ImageSource? Get(string path, DateTime lastWrite)
         {
-            if (Cache.TryGetValue(path, out var cached) && cached.Stamp == lastWrite)
+            bool known = Cache.TryGet(path, out var cached);
+            if (known && cached.Stamp == lastWrite)
                 return cached.Image;
 
-            var image = Load(path);
-            if (image != null)
-            {
-                // Ordner-Blöcke können viele Dateien zeigen -> Speicher begrenzen (je Symbol ca. 16 KB)
-                if (Cache.Count >= MaxCacheEntries)
-                    Cache.Clear();
-                Cache[path] = (lastWrite, image);
-            }
+            // Fehler nur beim ersten Mal protokollieren – nicht bei jeder Aktualisierung erneut
+            bool failedBefore = known && cached.Image == null;
+            var image = Load(path, logErrors: !failedBefore);
+            Cache.Set(path, (lastWrite, image));
             return image;
         }
 
         public static void Forget(string path) => Cache.Remove(path);
 
-        private static ImageSource? Load(string path)
+        private static ImageSource? Load(string path, bool logErrors)
         {
             IShellItemImageFactory? factory = null;
             IntPtr hbm = IntPtr.Zero;
@@ -71,7 +69,8 @@ namespace Blockx.Services
             }
             catch (Exception ex)
             {
-                Log.Error($"Symbol konnte nicht geladen werden: {path}", ex);
+                if (logErrors)
+                    Log.Error($"Symbol konnte nicht geladen werden: {path}", ex);
                 return null;
             }
             finally

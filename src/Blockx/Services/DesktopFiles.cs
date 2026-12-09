@@ -22,6 +22,12 @@ namespace Blockx.Services
                 Watch(folder);
         }
 
+        /// <summary>
+        /// Änderungen gingen verloren (Puffer der Überwachung übergelaufen, z. B. weil sehr viele Dateien auf einmal
+        /// kopiert wurden) – alles neu einlesen.
+        /// </summary>
+        public event Action? Resync;
+
         /// <summary>Eine Datei wurde umbenannt (alter Pfad, neuer Pfad).</summary>
         public event Action<string, string>? Renamed;
 
@@ -66,7 +72,11 @@ namespace Blockx.Services
                 watcher.Deleted += (_, e) => Post(() => Deleted?.Invoke(e.FullPath));
                 watcher.Created += (_, e) => Post(() => Created?.Invoke(e.FullPath));
                 watcher.Changed += (_, e) => Post(() => Changed?.Invoke(e.FullPath));
-                watcher.Error += (_, e) => Log.Error($"Überwachung des Desktops gestört: {folder}", e.GetException());
+                watcher.Error += (_, e) =>
+                {
+                    Log.Error($"Überwachung des Desktops gestört: {folder}", e.GetException());
+                    Post(() => Resync?.Invoke());
+                };
                 watcher.InternalBufferSize = 64 * 1024;
                 watcher.EnableRaisingEvents = true;
                 _watchers.Add(watcher);
