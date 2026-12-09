@@ -15,7 +15,7 @@ angezeigt und lässt sich scrollen.
   und dem Block zugeordnet.
 - **Neue Dateien automatisch einsortieren** (wie *Alle neuen Symbole gehe zu …* bei Fences): Rechtsklick
   auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
-  *Desktop*. Downloads, Screenshots und neue Verknüpfungen landen dann sofort in diesem Block.
+  *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
 - **Herausziehen** auf den Desktop (das Symbol erscheint dort, wo du loslässt), in einen
   anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
@@ -287,7 +287,7 @@ src/Blockx/
 31. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
 32. Rechtsklick auf einen Block → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
     herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
-    umbenennen → bleibt im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
+    umbenennen → bleibt im Block. Rechtsklick auf den Desktop → Neu → Ordner → erscheint im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
     *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

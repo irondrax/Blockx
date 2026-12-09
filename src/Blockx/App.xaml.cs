@@ -685,13 +685,21 @@ namespace Blockx
                 Assign(newItems, window, tab);
         }
 
-        /// <summary>Versteckte und Systemdateien (desktop.ini, Sperrdateien von Office …) zeigt der Desktop nicht.</summary>
+        /// <summary>
+        /// Versteckte und Systemdateien (desktop.ini, Sperrdateien von Office …) zeigt der Desktop nicht.
+        /// Ordner werden einsortiert, auch wenn sie das System-Attribut tragen – das setzt Windows bei
+        /// Ordnern mit eigenem Symbol, und der Desktop zeigt sie ganz normal an.
+        /// </summary>
         private static bool IsHiddenOrSystem(string path)
         {
             try
             {
                 var attributes = File.GetAttributes(path);
-                return (attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0
+                if ((attributes & FileAttributes.Hidden) != 0)
+                    return true;
+                if ((attributes & FileAttributes.Directory) != 0)
+                    return false;
+                return (attributes & FileAttributes.System) != 0
                        || Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal);
             }
             catch
