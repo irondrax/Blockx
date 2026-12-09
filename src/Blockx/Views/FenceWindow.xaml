@@ -531,6 +531,19 @@
                 </ListView.Resources>
             </ListView>
 
+            <!-- Auswahlrechteck: auf freier Fläche ziehen markiert Dateien und Ordner (wie im Explorer) -->
+            <Canvas x:Name="SelectionLayer"
+                    Grid.Row="1"
+                    ClipToBounds="True"
+                    IsHitTestVisible="False">
+                <Rectangle x:Name="SelectionBox"
+                           Visibility="Collapsed"
+                           Fill="#404CA3F0"
+                           Stroke="#E04CA3F0"
+                           StrokeThickness="1"
+                           SnapsToDevicePixels="True" />
+            </Canvas>
+
             <!-- Rahmen, der beim Hineinziehen von Dateien erscheint -->
             <Border x:Name="DropHighlight"
                     Grid.RowSpan="2"

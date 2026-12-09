@@ -44,8 +44,7 @@ angezeigt und lässt sich scrollen.
 - **Titelleiste optional**: Einstellungen → *Design* → *Titelleiste anzeigen* (für alle Blöcke) oder je
   Block per Rechtsklick → *Ansicht* → *Titelleiste*. Blöcke mit mehreren Tabs zeigen sie immer, weil dort
   die Reiter sitzen. Ohne Titelleiste verschiebst du einen Block am Griff am oberen Rand (der kleine Balken,
-  der beim Darüberfahren erscheint – ganz oben am Rand änderst du weiter die Größe) oder an einer freien
-  Stelle im Block.
+  der beim Darüberfahren erscheint – ganz oben am Rand änderst du weiter die Größe).
 - **Kein Windows-Kacheln**: Blöcke lassen sich nicht von Windows 11 andocken oder kacheln – kein
   Snap-Layout am oberen Rand, keine halbe Bildschirmbreite am Rand, kein <kbd>Win</kbd> + Pfeiltaste.
 - **Layout-Snapshots**: Blockx sichert einmal am Tag das komplette Layout – Positionen, Tabs,
@@ -92,7 +91,8 @@ angezeigt und lässt sich scrollen.
 
 | Aktion | So geht's |
 |---|---|
-| Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand oder freie Stelle im Block ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
+| Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
+| Dateien markieren | Wie im Explorer: auf freier Fläche im Block ein Auswahlrechteck aufziehen (scrollt am Rand mit), <kbd>Strg</kbd>+Klick bzw. <kbd>Umschalt</kbd>+Klick, <kbd>Strg</kbd>+<kbd>A</kbd>. Rechteck mit <kbd>Strg</kbd> = Auswahl umkehren, mit <kbd>Umschalt</kbd> = hinzufügen, <kbd>Esc</kbd> = abbrechen |
 | Block‑Größe ändern | Am Rand ziehen – rastet an ganzen Symbolspalten und -zeilen ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
@@ -247,7 +247,7 @@ src/Blockx/
     am Bildschirmrand ebenso. Mit <kbd>Strg</kbd> lässt er sich frei bewegen. Größe am Rand ändern →
     der Rand rastet am Nachbarn ein. Einstellungen → *Allgemein* → *Abstand* ändern → wirkt beim nächsten Verschieben.
 17. Einstellungen → *Design* → *Titelleiste anzeigen* aus → alle Blöcke ohne Titelleiste, außer Blöcken mit
-    mehreren Tabs. An freier Fläche ziehen verschiebt den Block. Rechtsklick → *Ansicht* → *Titelleiste* →
+    mehreren Tabs. Am Griff oben ziehen verschiebt den Block. Rechtsklick → *Ansicht* → *Titelleiste* →
     *Anzeigen* → nur dieser Block zeigt sie wieder.
 18. Block an den oberen Bildschirmrand ziehen → kein Snap-Layout-Menü; an den linken/rechten Rand ziehen →
     der Block wird nicht auf halbe Bildschirmbreite gezogen. Block anklicken, <kbd>Win</kbd> + Pfeiltaste →
@@ -289,5 +289,8 @@ src/Blockx/
     herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
     umbenennen → bleibt im Block. Rechtsklick auf den Desktop → Neu → Ordner → erscheint im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
     *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
+33. Auf freier Fläche im Block ziehen → blaues Auswahlrechteck, berührte Dateien und Ordner werden markiert;
+    der Block bewegt sich nicht. Bis unter den Block ziehen → die Liste scrollt mit. Mit <kbd>Strg</kbd> ziehen
+    → Auswahl umkehren. Markierte Dateien zusammen herausziehen oder mit <kbd>Entf</kbd> löschen.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

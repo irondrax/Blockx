@@ -197,6 +197,7 @@ namespace Blockx.Views
             };
             MouseLeftButtonUp += (_, _) => EndMove(commit: true);
             LostMouseCapture += (_, _) => EndMove(commit: true);
+            ItemsList.LostMouseCapture += (_, _) => EndLasso();
         }
 
         public FenceConfig Config { get; }
@@ -268,6 +269,7 @@ namespace Blockx.Views
             _retryTimer.Stop();
             _refreshTimer.Stop();
             _colorTimer.Stop();
+            _lassoScrollTimer?.Stop();
             StopWatching();
         }
 
@@ -1792,17 +1794,19 @@ namespace Blockx.Views
 
             if (_pressedItem == null)
             {
-                // Klick auf freie Fläche (nicht auf die Scrollleiste) hebt die Auswahl auf
+                // Klick auf freie Fläche (nicht auf die Scrollleiste): Auswahl aufheben und
+                // beim Ziehen ein Auswahlrechteck aufspannen. Verschoben wird der Block oben am Rand.
                 var source = e.OriginalSource as DependencyObject;
                 if (FindParent<ScrollBar>(source) == null && FindParent<GridViewColumnHeader>(source) == null)
                 {
-                    ItemsList.UnselectAll();
-
-                    // Ohne Titelleiste: Block an der freien Fläche verschieben
-                    if (!IsTitleBarShown && e.ClickCount == 1)
+                    if (e.ClickCount == 1)
                     {
                         e.Handled = true;
-                        BeginMove();
+                        BeginLasso(e);
+                    }
+                    else if (Keyboard.Modifiers == ModifierKeys.None)
+                    {
+                        ItemsList.UnselectAll();
                     }
                 }
                 return;
@@ -1820,6 +1824,11 @@ namespace Blockx.Views
 
         private void ItemsList_PreviewMouseMove(object sender, MouseEventArgs e)
         {
+            if (_lassoPending)
+            {
+                ContinueLasso();
+                return;
+            }
             if (_pressedItem == null || e.LeftButton != MouseButtonState.Pressed)
                 return;
 
@@ -1874,6 +1883,12 @@ namespace Blockx.Views
 
         private void ItemsList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_lassoPending)
+            {
+                EndLasso();
+                e.Handled = true;
+                return;
+            }
             if (_deferSelection && _pressedItem != null)
             {
                 ItemsList.SelectedItems.Clear();
@@ -1881,6 +1896,132 @@ namespace Blockx.Views
             }
             _deferSelection = false;
             _pressedItem = null;
+        }
+
+        // =====================================================================
+        //  Auswahlrechteck (wie im Explorer)
+        // =====================================================================
+
+        private bool _lassoPending;             // Maustaste auf freier Fläche gedrückt
+        private bool _lassoActive;              // Rechteck wird gezogen
+        private Point _lassoOrigin;             // Startpunkt im Inhalt (samt Scrollposition)
+        private ModifierKeys _lassoModifiers;   // Strg = umkehren, Umschalt = hinzufügen
+        private HashSet<FenceItem> _lassoBase = new();
+        private ScrollViewer? _lassoScroll;
+        private DispatcherTimer? _lassoScrollTimer;
+
+        private Vector LassoScrollOffset =>
+            _lassoScroll == null ? default : new Vector(_lassoScroll.HorizontalOffset, _lassoScroll.VerticalOffset);
+
+        private void BeginLasso(MouseButtonEventArgs e)
+        {
+            _lassoScroll = FindChild<ScrollViewer>(ItemsList);
+            _lassoModifiers = Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift);
+            _lassoBase = _lassoModifiers == ModifierKeys.None
+                ? new HashSet<FenceItem>()
+                : new HashSet<FenceItem>(ItemsList.SelectedItems.Cast<FenceItem>());
+            if (_lassoModifiers == ModifierKeys.None)
+                ItemsList.UnselectAll();
+
+            _lassoOrigin = e.GetPosition(ItemsList) + LassoScrollOffset;
+            _lassoPending = true;
+            _lassoActive = false;
+            ItemsList.Focus();
+            ItemsList.CaptureMouse();
+        }
+
+        private void ContinueLasso()
+        {
+            if (!_lassoPending)
+                return;
+            if (Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                EndLasso();
+                return;
+            }
+            if (NativeMethods.GetKeyState(NativeMethods.VK_ESCAPE) < 0)
+            {
+                // Esc: alte Auswahl zurück
+                ApplyLassoSelection(Rect.Empty);
+                EndLasso();
+                return;
+            }
+
+            var pos = Mouse.GetPosition(ItemsList);
+            var origin = _lassoOrigin - LassoScrollOffset;
+            if (!_lassoActive)
+            {
+                if (Math.Abs(pos.X - origin.X) < SystemParameters.MinimumHorizontalDragDistance
+                    && Math.Abs(pos.Y - origin.Y) < SystemParameters.MinimumVerticalDragDistance)
+                    return;
+                _lassoActive = true;
+                SelectionBox.Visibility = Visibility.Visible;
+                if (_lassoScrollTimer == null)
+                {
+                    _lassoScrollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+                    _lassoScrollTimer.Tick += (_, _) => AutoScrollLasso();
+                }
+                _lassoScrollTimer.Start();
+            }
+
+            var rect = new Rect(origin, pos);
+            Canvas.SetLeft(SelectionBox, rect.X);
+            Canvas.SetTop(SelectionBox, rect.Y);
+            SelectionBox.Width = rect.Width;
+            SelectionBox.Height = rect.Height;
+            ApplyLassoSelection(rect);
+        }
+
+        /// <summary>Markiert alle Elemente, die das Rechteck berührt (Rect.Empty = nur die alte Auswahl).</summary>
+        private void ApplyLassoSelection(Rect rect)
+        {
+            bool toggle = (_lassoModifiers & ModifierKeys.Control) != 0;
+            foreach (var item in _items)
+            {
+                if (ItemsList.ItemContainerGenerator.ContainerFromItem(item) is not ListViewItem container || !container.IsVisible)
+                    continue;
+                bool hit = !rect.IsEmpty
+                           && container.TransformToAncestor(ItemsList).TransformBounds(new Rect(container.RenderSize)).IntersectsWith(rect);
+                bool before = _lassoBase.Contains(item);
+                bool select = toggle ? before != hit : before || hit;
+                if (container.IsSelected != select)
+                    container.IsSelected = select;
+            }
+        }
+
+        /// <summary>Maus über oder unter dem Block: beim Ziehen mitscrollen.</summary>
+        private void AutoScrollLasso()
+        {
+            if (!_lassoActive || _lassoScroll == null)
+                return;
+            const double edge = 12;
+            double y = Mouse.GetPosition(ItemsList).Y;
+            double delta = 0;
+            if (y < edge)
+                delta = -Math.Min(40, (edge - y) / 2 + 4);
+            else if (y > ItemsList.ActualHeight - edge)
+                delta = Math.Min(40, (y - ItemsList.ActualHeight + edge) / 2 + 4);
+            if (delta == 0)
+                return;
+
+            double before = _lassoScroll.VerticalOffset;
+            _lassoScroll.ScrollToVerticalOffset(before + delta);
+            _lassoScroll.UpdateLayout();
+            if (Math.Abs(_lassoScroll.VerticalOffset - before) > 0.1)
+                ContinueLasso();
+        }
+
+        private void EndLasso()
+        {
+            if (!_lassoPending)
+                return;
+            _lassoPending = false;
+            _lassoActive = false;
+            _lassoScrollTimer?.Stop();
+            _lassoBase = new HashSet<FenceItem>();
+            SelectionBox.Visibility = Visibility.Collapsed;
+            if (ItemsList.IsMouseCaptured)
+                ItemsList.ReleaseMouseCapture();
         }
 
         private void ItemsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
