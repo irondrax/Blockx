@@ -182,6 +182,7 @@
                      SelectionChanged="Navigation_SelectionChanged">
                 <ListBoxItem Content="Design" IsSelected="True" />
                 <ListBoxItem Content="Allgemein" />
+                <ListBoxItem Content="Layouts" />
                 <ListBoxItem Content="Updates" />
                 <ListBoxItem Content="Info" />
             </ListBox>
@@ -365,6 +366,25 @@
                                     Padding="12,5" Margin="0,10,0,0" Click="ArrangeNow_Click" />
                         </StackPanel>
                     </Border>
+                </StackPanel>
+
+                <!-- ================= Layouts ================= -->
+                <StackPanel x:Name="LayoutsPage" Visibility="Collapsed">
+                    <TextBlock Text="Layouts" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,-6,0,12"
+                               Text="Blockx sichert einmal am Tag das Layout aller Blöcke – Position, Größe, Tabs, welche Dateien darin liegen, Ordner-Tabs, Ansicht und Sortierung. Ein Klick auf einen Snapshot stellt dieses Layout wieder her. Das aktuelle Layout wird vorher automatisch gesichert." />
+
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button x:Name="CreateSnapshotButton" DockPanel.Dock="Right" Content="Jetzt Snapshot erstellen"
+                                    Padding="12,5" VerticalAlignment="Center" Click="CreateSnapshot_Click" />
+                            <TextBlock x:Name="SnapshotSummaryText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock x:Name="NoSnapshotsText" Style="{StaticResource Hint}" Margin="2,4,0,10" Visibility="Collapsed"
+                               Text="Noch keine Snapshots vorhanden. Der erste tägliche Snapshot entsteht wenige Minuten nach dem Start von Blockx." />
+                    <StackPanel x:Name="SnapshotList" />
                 </StackPanel>
 
                 <!-- ================= Updates ================= -->

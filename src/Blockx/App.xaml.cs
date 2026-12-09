@@ -20,6 +20,7 @@ namespace Blockx
     {
         Design,
         General,
+        Layouts,
         Updates,
         Info
     }
@@ -45,6 +46,7 @@ namespace Blockx
         private SettingsWindow? _settingsWindow;
         private DispatcherTimer? _updateTimer;
         private DispatcherTimer? _monitorTimer;
+        private DispatcherTimer? _snapshotTimer;
         private string _monitorSignature = "";
         private int _monitorPasses;
         private IntPtr _progman;
@@ -61,6 +63,10 @@ namespace Blockx
 
         /// <summary>Zuletzt gefundene neue Version (null = keine bekannt).</summary>
         public UpdateInfo? AvailableUpdate { get; private set; }
+
+        /// <summary>Gespeicherte Layouts (Einstellungen → Layouts).</summary>
+        public LayoutSnapshots Snapshots { get; } =
+            new(Path.Combine(SettingsStore.DataDirectory, "Snapshots"), SettingsStore.Options);
 
         /// <summary>Alle offenen Blöcke.</summary>
         public IReadOnlyList<FenceWindow> Blocks => _windows;
@@ -169,6 +175,15 @@ namespace Blockx
             };
             _updateTimer.Start();
 
+            // Einmal am Tag das Layout sichern (kurz nach dem Start, dann stündlich nachsehen)
+            _snapshotTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+            _snapshotTimer.Tick += (_, _) =>
+            {
+                _snapshotTimer.Interval = TimeSpan.FromHours(1);
+                CreateDailySnapshot();
+            };
+            _snapshotTimer.Start();
+
             _hook = new DesktopHook();
             _hook.DesktopDoubleClick += () => Dispatcher.BeginInvoke(() =>
             {
@@ -205,6 +220,7 @@ namespace Blockx
         {
             _watchdog?.Stop();
             _monitorTimer?.Stop();
+            _snapshotTimer?.Stop();
             _updateTimer?.Stop();
             _hook?.Dispose();
             _desktop?.Dispose();
@@ -643,6 +659,79 @@ namespace Blockx
             {
                 Log.Error("Blöcke konnten nicht neu platziert werden", ex);
             }
+        }
+
+        // =====================================================================
+        //  Layout-Snapshots
+        // =====================================================================
+
+        private void CreateDailySnapshot()
+        {
+            try
+            {
+                if (!Snapshots.HasDaily(DateTime.Today))
+                    Snapshots.Create(Settings.Fences, SnapshotKind.Daily, DateTime.Now, skipIfUnchanged: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Täglicher Snapshot fehlgeschlagen", ex);
+            }
+        }
+
+        /// <summary>Speichert das aktuelle Layout sofort (Knopf in den Einstellungen).</summary>
+        public LayoutSnapshot? CreateManualSnapshot() =>
+            Snapshots.Create(Settings.Fences, SnapshotKind.Manual, DateTime.Now, skipIfUnchanged: false);
+
+        /// <summary>
+        /// Stellt ein gespeichertes Layout wieder her: Blöcke, Positionen, Tabs, Dateien, Ansicht und Sortierung.
+        /// Vorher wird das aktuelle Layout gesichert, damit sich das rückgängig machen lässt.
+        /// </summary>
+        public void RestoreSnapshot(LayoutSnapshot snapshot)
+        {
+            try
+            {
+                Snapshots.Create(Settings.Fences, SnapshotKind.BeforeRestore, DateTime.Now, skipIfUnchanged: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Sicherung vor dem Wiederherstellen fehlgeschlagen", ex);
+            }
+
+            if (IsHidden)
+                ToggleAll();
+
+            // Alte Blöcke merken: Dateien, die danach in keinem Block mehr liegen, kommen sichtbar an ihre Stelle
+            var oldBlocks = new List<(List<string> Items, NativeMethods.POINT TopLeft, int Width)>();
+            foreach (var window in _windows)
+            {
+                if (window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
+                {
+                    oldBlocks.Add((window.Config.Tabs.SelectMany(t => t.Items).ToList(),
+                        new NativeMethods.POINT { X = rect.Left, Y = rect.Top }, rect.Right - rect.Left));
+                }
+                window.ReleaseResources();
+                window.Close();
+            }
+            _windows.Clear();
+
+            Settings.Fences = LayoutSnapshots.CloneFences(snapshot.Fences, SettingsStore.Options);
+            CleanUpAssignments();
+            if (Settings.Fences.Count == 0)
+                CreateFence("Blockx");
+            SaveSettings();
+
+            foreach (var config in Settings.Fences.ToList())
+                OpenWindow(config);
+
+            var assigned = new HashSet<string>(Settings.Fences.SelectMany(f => f.Tabs).SelectMany(t => t.Items),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var (items, topLeft, width) in oldBlocks)
+            {
+                var loose = items.Where(p => !assigned.Contains(p) && DesktopFiles.Exists(p)).ToList();
+                if (loose.Count > 0)
+                    DesktopFolderView.PlaceItemsInGrid(loose, topLeft, width);
+            }
+            ScheduleLayout();
         }
 
         // =====================================================================

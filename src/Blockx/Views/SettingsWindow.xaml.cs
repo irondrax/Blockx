@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Threading;
@@ -214,11 +217,192 @@ namespace Blockx.Views
             var page = (SettingsPage)Math.Max(0, Navigation.SelectedIndex);
             DesignPage.Visibility = page == SettingsPage.Design ? Visibility.Visible : Visibility.Collapsed;
             GeneralPage.Visibility = page == SettingsPage.General ? Visibility.Visible : Visibility.Collapsed;
+            LayoutsPage.Visibility = page == SettingsPage.Layouts ? Visibility.Visible : Visibility.Collapsed;
+            if (page == SettingsPage.Layouts)
+                RefreshSnapshots();
             UpdatesPage.Visibility = page == SettingsPage.Updates ? Visibility.Visible : Visibility.Collapsed;
             InfoPage.Visibility = page == SettingsPage.Info ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public void ShowPage(SettingsPage page) => Navigation.SelectedIndex = (int)page;
+
+        // =====================================================================
+        //  Layouts (Snapshots)
+        // =====================================================================
+
+        private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
+        private void RefreshSnapshots()
+        {
+            SnapshotList.Children.Clear();
+            List<LayoutSnapshot> snapshots;
+            try
+            {
+                snapshots = _app.Snapshots.List();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Snapshots konnten nicht gelesen werden", ex);
+                snapshots = new List<LayoutSnapshot>();
+            }
+
+            NoSnapshotsText.Visibility = snapshots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            SnapshotSummaryText.Text = snapshots.Count == 0
+                ? "Noch kein Snapshot gespeichert."
+                : $"{snapshots.Count} Snapshots gespeichert – der letzte vom {snapshots[0].Created.ToString("d. MMMM, HH:mm", German)} Uhr.";
+
+            var monitors = Monitors.GetAll();
+            foreach (var snapshot in snapshots)
+                SnapshotList.Children.Add(BuildSnapshotCard(snapshot, monitors));
+        }
+
+        private Border BuildSnapshotCard(LayoutSnapshot snapshot, List<MonitorInfo> monitors)
+        {
+            var title = new TextBlock
+            {
+                Text = snapshot.Created.ToString("dddd, d. MMMM yyyy · HH:mm", German) + " Uhr",
+                FontWeight = FontWeights.SemiBold
+            };
+            string details = $"{snapshot.Fences.Count} {(snapshot.Fences.Count == 1 ? "Block" : "Blöcke")} · " +
+                             $"{snapshot.TabCount} {(snapshot.TabCount == 1 ? "Tab" : "Tabs")} · " +
+                             $"{snapshot.FileCount} {(snapshot.FileCount == 1 ? "Datei" : "Dateien")}";
+            if (snapshot.FolderTabCount > 0)
+                details += $" · {snapshot.FolderTabCount} Ordner";
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(title);
+            info.Children.Add(new TextBlock { Text = snapshot.KindText, Foreground = (Brush)FindResource("Accent"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
+            info.Children.Add(new TextBlock { Text = details, Style = (Style)FindResource("Hint"), Margin = new Thickness(0, 2, 0, 0) });
+
+            var preview = BuildPreview(snapshot, monitors);
+            DockPanel.SetDock(preview, Dock.Left);
+            var content = new DockPanel();
+            content.Children.Add(preview);
+            content.Children.Add(info);
+
+            var card = new Border
+            {
+                Style = (Style)FindResource("Card"),
+                Padding = new Thickness(10),
+                Cursor = Cursors.Hand,
+                Child = content,
+                ToolTip = "Klicken, um dieses Layout wiederherzustellen"
+            };
+            card.MouseEnter += (_, _) => card.Background = new SolidColorBrush(Color.FromRgb(0xF3, 0xF7, 0xFC));
+            card.MouseLeave += (_, _) => card.ClearValue(Border.BackgroundProperty);
+            card.MouseLeftButtonUp += (_, _) => RestoreSnapshot(snapshot);
+
+            var menu = new ContextMenu();
+            var restore = new MenuItem { Header = "Wiederherstellen", FontWeight = FontWeights.Bold };
+            restore.Click += (_, _) => RestoreSnapshot(snapshot);
+            var delete = new MenuItem { Header = "Löschen" };
+            delete.Click += (_, _) =>
+            {
+                _app.Snapshots.Delete(snapshot);
+                RefreshSnapshots();
+            };
+            menu.Items.Add(restore);
+            menu.Items.Add(delete);
+            card.ContextMenu = menu;
+            return card;
+        }
+
+        /// <summary>Kleine Vorschau: Bildschirme hellgrau, Blöcke in Akzentfarbe.</summary>
+        private FrameworkElement BuildPreview(LayoutSnapshot snapshot, List<MonitorInfo> monitors)
+        {
+            const double width = 128, height = 72;
+            var canvas = new Canvas { Width = width, Height = height, ClipToBounds = true };
+            var frame = new Border
+            {
+                Width = width + 2,
+                Height = height + 2,
+                Margin = new Thickness(0, 0, 14, 0),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0xD6, 0xD6, 0xD6)),
+                Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B)),
+                CornerRadius = new CornerRadius(4),
+                Child = canvas
+            };
+
+            // Fläche: alle Bildschirme und alle Blöcke zusammen
+            var rects = snapshot.Fences.Where(f => f.Placement != null)
+                .Select(f => new Rect(f.Placement!.X, f.Placement.Y, Math.Max(1, f.Placement.Width), Math.Max(1, f.Placement.Height)))
+                .ToList();
+            var screens = monitors.Select(m => new Rect(m.Bounds.Left, m.Bounds.Top,
+                m.Bounds.Right - m.Bounds.Left, m.Bounds.Bottom - m.Bounds.Top)).ToList();
+            var all = screens.Concat(rects).ToList();
+            if (all.Count == 0)
+                return frame;
+
+            var area = all[0];
+            foreach (var r in all.Skip(1))
+                area.Union(r);
+            double scale = Math.Min(width / area.Width, height / area.Height);
+            double offsetX = (width - area.Width * scale) / 2;
+            double offsetY = (height - area.Height * scale) / 2;
+
+            void Add(Rect r, Brush fill, double radius)
+            {
+                var shape = new System.Windows.Shapes.Rectangle
+                {
+                    Width = Math.Max(2, r.Width * scale),
+                    Height = Math.Max(2, r.Height * scale),
+                    Fill = fill,
+                    RadiusX = radius,
+                    RadiusY = radius
+                };
+                Canvas.SetLeft(shape, offsetX + (r.X - area.X) * scale);
+                Canvas.SetTop(shape, offsetY + (r.Y - area.Y) * scale);
+                canvas.Children.Add(shape);
+            }
+
+            var screenBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0x4A, 0x4A));
+            foreach (var screen in screens)
+                Add(screen, screenBrush, 1);
+            var blockBrush = new SolidColorBrush(Color.FromArgb(0xE0, 0x4C, 0xA8, 0xF5));
+            foreach (var r in rects)
+                Add(r, blockBrush, 1.5);
+            return frame;
+        }
+
+        private void RestoreSnapshot(LayoutSnapshot snapshot)
+        {
+            var when = snapshot.Created.ToString("dddd, d. MMMM yyyy, HH:mm", German);
+            var answer = MessageBox.Show(this,
+                $"Layout vom {when} Uhr wiederherstellen?\n\n" +
+                "Blöcke, Positionen, Tabs und die Zuordnung der Dateien werden wie damals eingerichtet. " +
+                "Dateien werden dabei weder verschoben noch gelöscht.\n\n" +
+                "Das aktuelle Layout wird vorher als Snapshot gesichert.",
+                "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                _app.RestoreSnapshot(snapshot);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Layout konnte nicht wiederhergestellt werden", ex);
+                MessageBox.Show(this, $"Das Layout konnte nicht wiederhergestellt werden.\n\n{ex.Message}", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            RefreshSnapshots();
+        }
+
+        private void CreateSnapshot_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                _app.CreateManualSnapshot();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Snapshot konnte nicht erstellt werden", ex);
+                MessageBox.Show(this, $"Der Snapshot konnte nicht gespeichert werden.\n\n{ex.Message}", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            RefreshSnapshots();
+        }
 
         // =====================================================================
         //  Updates

@@ -15,7 +15,7 @@ namespace Blockx.Services
 
         private static readonly string SettingsFile = Path.Combine(DataDirectory, "settings.json");
 
-        private static readonly JsonSerializerOptions Options = new()
+        internal static readonly JsonSerializerOptions Options = new()
         {
             WriteIndented = true,
             Converters = { new JsonStringEnumConverter() }
