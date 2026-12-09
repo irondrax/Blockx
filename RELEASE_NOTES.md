@@ -6,3 +6,7 @@
 - Rechtsklick → *Papierkorb leeren*. Das Symbol zeigt wie gewohnt, ob der Papierkorb leer oder voll ist.
 - Herausziehen auf den freien Desktop legt ihn wieder dort ab.
 
+**Desktop-Symbole zuverlässiger hinter die Blöcke legen**
+- Blockx prüft jetzt nach, ob die Desktop-Symbole der Dateien in einem Block wirklich hinter den Block gewandert sind, und versucht es sonst Symbol für Symbol erneut.
+- Klappt es trotzdem nicht, meldet sich Blockx einmal im Infobereich und schreibt den Grund ins Fehlerprotokoll (`%APPDATA%\Blockx\error.log`) – z. B. wenn Blockx als Administrator gestartet wurde und deshalb den Desktop nicht erreicht.
+

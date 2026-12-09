@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Blockx.Native;
 
@@ -26,6 +27,22 @@ namespace Blockx.Services
         private static readonly Guid IID_IShellBrowser = new("000214E2-0000-0000-C000-000000000046");
 
         private static IFolderView2? _view;
+
+        /// <summary>
+        /// Warum Desktop-Symbole zuletzt nicht hinter die Blöcke gelegt werden konnten (null = alles gut).
+        /// Für einen einmaligen Hinweis an den Nutzer.
+        /// </summary>
+        internal static string? LastProblem { get; private set; }
+
+        private static readonly HashSet<string> LoggedProblems = new();
+
+        /// <summary>Jedes Problem nur einmal protokollieren – das Anordnen läuft sehr oft.</summary>
+        private static void Problem(string message)
+        {
+            LastProblem = message;
+            if (LoggedProblems.Add(message))
+                Log.Error(message);
+        }
 
         // ------------------------------------------------------------------
         //  COM-Schnittstellen (nur die benötigten Methoden, Reihenfolge = vtable)
@@ -200,10 +217,14 @@ namespace Blockx.Services
 
                 var pidls = new List<IntPtr>();
                 var points = new List<NativeMethods.POINT>();
+                var missing = new List<string>();
                 foreach (var (path, screenPoint) in placements)
                 {
                     if (!byPath.TryGetValue(path, out var pidl))
+                    {
+                        missing.Add(path);
                         continue;
+                    }
                     var pt = screenPoint;
                     if (centerOnPoint)
                     {
@@ -215,9 +236,30 @@ namespace Blockx.Services
                     points.Add(pt);
                 }
 
-                if (pidls.Count > 0)
-                    view.SelectAndPositionItems((uint)pidls.Count, pidls.ToArray(), points.ToArray(), SVSI_POSITIONITEM);
-                return pidls.Count;
+                if (pidls.Count == 0)
+                {
+                    if (missing.Count > 0)
+                        Problem($"Desktop-Symbole nicht in der Desktop-Ansicht gefunden ({count} Symbole dort): {string.Join(", ", missing.Take(5))}");
+                    return 0;
+                }
+
+                int hr = view.SelectAndPositionItems((uint)pidls.Count, pidls.ToArray(), points.ToArray(), SVSI_POSITIONITEM);
+                var notMoved = NotAtTarget(view, pidls, points, spacing);
+                if (notMoved.Count > 0)
+                {
+                    // Einzeln erneut versuchen – manche Windows-Versionen übernehmen nicht alle auf einmal
+                    foreach (int i in notMoved)
+                        view.SelectAndPositionItems(1, new[] { pidls[i] }, new[] { points[i] }, SVSI_POSITIONITEM);
+                    notMoved = NotAtTarget(view, pidls, points, spacing);
+                }
+
+                if (notMoved.Count > 0)
+                    Problem($"{notMoved.Count} von {pidls.Count} Desktop-Symbolen ließen sich nicht verschieben (Rückgabe 0x{hr:X8}).");
+                else if (missing.Count > 0)
+                    Problem($"Desktop-Symbole nicht in der Desktop-Ansicht gefunden ({count} Symbole dort): {string.Join(", ", missing.Take(5))}");
+                else
+                    LastProblem = null;
+                return pidls.Count - notMoved.Count;
             }
             catch (Exception ex)
             {
@@ -230,6 +272,21 @@ namespace Blockx.Services
                 foreach (var pidl in allPidls)
                     Marshal.FreeCoTaskMem(pidl);
             }
+        }
+
+        /// <summary>Indizes der Symbole, die nicht (ungefähr) an ihrem Ziel liegen.</summary>
+        private static List<int> NotAtTarget(IFolderView2 view, List<IntPtr> pidls, List<NativeMethods.POINT> points,
+            NativeMethods.POINT spacing)
+        {
+            var result = new List<int>();
+            for (int i = 0; i < pidls.Count; i++)
+            {
+                if (view.GetItemPosition(pidls[i], out var pos) < 0)
+                    continue; // unbekannt -> nicht als Fehler werten
+                if (Math.Abs(pos.X - points[i].X) > spacing.X / 2 || Math.Abs(pos.Y - points[i].Y) > spacing.Y / 2)
+                    result.Add(i);
+            }
+            return result;
         }
 
         /// <summary>
@@ -295,6 +352,21 @@ namespace Blockx.Services
         //  Desktop-Ansicht holen
         // ------------------------------------------------------------------
 
+        /// <summary>Läuft Blockx mit Administratorrechten?</summary>
+        internal static bool IsElevated()
+        {
+            try
+            {
+                using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+                return new System.Security.Principal.WindowsPrincipal(identity)
+                    .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static IFolderView2? GetView()
         {
             if (_view != null)
@@ -317,13 +389,22 @@ namespace Blockx.Services
             {
                 var type = Type.GetTypeFromCLSID(CLSID_ShellWindows);
                 if (type == null || Activator.CreateInstance(type) is not IShellWindows shellWindows)
+                {
+                    Problem("Desktop-Ansicht nicht erreichbar: ShellWindows nicht verfügbar.");
                     return null;
+                }
 
                 object loc = CSIDL_DESKTOP;
                 object root = null!; // VT_EMPTY
-                if (shellWindows.FindWindowSW(ref loc, ref root, SWC_DESKTOP, out _, SWFO_NEEDDISPATCH, out object dispatch) < 0
-                    || dispatch is not IComServiceProvider serviceProvider)
+                int found = shellWindows.FindWindowSW(ref loc, ref root, SWC_DESKTOP, out _, SWFO_NEEDDISPATCH, out object dispatch);
+                if (found < 0 || dispatch is not IComServiceProvider serviceProvider)
+                {
+                    // Typisch, wenn Blockx als Administrator läuft: dann ist der normale Explorer nicht erreichbar
+                    Problem(IsElevated()
+                        ? "Desktop-Ansicht nicht erreichbar, weil Blockx als Administrator läuft."
+                        : $"Desktop-Ansicht nicht erreichbar (Rückgabe 0x{found:X8}).");
                     return null;
+                }
 
                 Guid sid = SID_STopLevelBrowser;
                 Guid iid = IID_IShellBrowser;
@@ -338,6 +419,8 @@ namespace Blockx.Services
                 Marshal.Release(viewPtr);
 
                 _view = viewObject as IFolderView2;
+                if (_view == null)
+                    Problem("Desktop-Ansicht nicht erreichbar: keine IFolderView2.");
                 return _view;
             }
             catch (Exception ex)

@@ -868,11 +868,33 @@ namespace Blockx
                     _layoutRetries++;
                     _layoutTimer?.Start();
                 }
+                else if (placed < placements.Count)
+                {
+                    WarnPlacementProblem();
+                }
             }
             catch (Exception ex)
             {
                 Log.Error("Anordnen der Desktop-Symbole fehlgeschlagen", ex);
             }
+        }
+
+        private bool _placementWarned;
+
+        /// <summary>
+        /// Einmal je Sitzung Bescheid geben, wenn Desktop-Symbole dauerhaft sichtbar bleiben –
+        /// sonst sieht es so aus, als lägen die Dateien doppelt da.
+        /// </summary>
+        private void WarnPlacementProblem()
+        {
+            var problem = DesktopFolderView.LastProblem;
+            if (_placementWarned || problem == null)
+                return;
+            _placementWarned = true;
+            string text = DesktopFolderView.IsElevated()
+                ? "Blockx läuft als Administrator und kann deshalb die Desktop-Symbole nicht hinter die Blöcke legen. Starte Blockx bitte ohne Administratorrechte."
+                : $"Einige Desktop-Symbole ließen sich nicht hinter die Blöcke legen. Details: {Path.Combine(SettingsStore.DataDirectory, "error.log")}";
+            _tray?.ShowNotification("Desktop-Symbole bleiben sichtbar", text);
         }
 
         /// <summary>Tray: Alle freien Desktop-Symbole ordentlich anordnen, Block-Symbole bleiben verdeckt.</summary>
