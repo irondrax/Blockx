@@ -126,6 +126,8 @@ angezeigt und lässt sich scrollen.
 Damit eine Datei nicht doppelt zu sehen ist (im Block *und* als normales Desktop‑Symbol),
 legt Blockx das echte Desktop‑Symbol **verdeckt hinter den Block**. Dazu schaltet Blockx beim
 Desktop *Symbole automatisch anordnen* und *Am Raster ausrichten* aus – genau wie Fences.
+Jedes Symbol bekommt dabei einen eigenen Platz in einem Raster hinter dem Block – neuere
+Windows-Versionen schieben übereinanderliegende Desktop-Symbole sonst auf freie Plätze daneben.
 Wird ein Block verschoben, wandern die verdeckten Symbole mit.
 
 Gut zu wissen:
@@ -133,7 +135,7 @@ Gut zu wissen:
 - Schaltest du *Symbole automatisch anordnen* von Hand wieder ein, schiebt Blockx die Symbole
   nach ein paar Sekunden wieder hinter die Blöcke.
 - Beim Beenden über das Tray‑Menü fragt Blockx, ob die Symbole wieder ordentlich auf dem Desktop
-  angeordnet werden sollen (einstellbar: *Nachfragen / Immer / Nie*). Sonst liegen sie gestapelt an
+  angeordnet werden sollen (einstellbar: *Nachfragen / Immer / Nie*). Sonst liegen sie an
   den Stellen der Blöcke, solange Blockx nicht läuft.
 - Der Glaseffekt entsteht, indem Blockx das Hintergrundbild selbst unscharf hinter den Block zeichnet.
   Dadurch bleiben auch die verdeckten Desktop‑Symbole hinter einem Block unsichtbar. Wechselt das
@@ -298,5 +300,7 @@ src/Blockx/
 34. Papierkorb vom Desktop in einen Block ziehen → erscheint im Block, das Desktop-Symbol liegt verdeckt dahinter.
     Doppelklick öffnet ihn. Eine Datei auf den Papierkorb im Block ziehen → wird gelöscht, Symbol wird „voll“.
     Rechtsklick → *Papierkorb leeren* → Symbol wird „leer“. Papierkorb auf den freien Desktop ziehen → liegt wieder dort.
+35. Zehn Dateien vom Desktop in einen Block ziehen → keines ihrer Desktop-Symbole bleibt neben oder unter dem
+    Block sichtbar, auch nicht nach dem Verschieben des Blocks.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

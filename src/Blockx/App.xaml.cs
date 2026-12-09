@@ -844,23 +844,22 @@ namespace Blockx
             {
                 DesktopFolderView.EnsureFreePositioning();
 
+                var spacing = DesktopFolderView.GetSpacing();
                 var placements = new List<(string, NativeMethods.POINT)>();
                 foreach (var window in _windows)
                 {
                     if (window.Handle == IntPtr.Zero || !NativeMethods.IsWindow(window.Handle)
                         || !NativeMethods.GetWindowRect(window.Handle, out var rect))
                         continue;
-                    var center = new NativeMethods.POINT
-                    {
-                        X = (rect.Left + rect.Right) / 2,
-                        Y = (rect.Top + rect.Bottom) / 2
-                    };
-                    // auch die Dateien der gerade nicht gezeigten Tabs liegen hinter dem Block
-                    foreach (var path in window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists))
-                        placements.Add((path, center));
+                    // auch die Dateien der gerade nicht gezeigten Tabs liegen hinter dem Block –
+                    // jedes Symbol auf einem eigenen Platz, gestapelte schiebt Windows sonst weg
+                    var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
+                    var slots = IconSlots.Behind(rect.Left, rect.Top, rect.Right, rect.Bottom, spacing.X, spacing.Y, paths.Count);
+                    for (int i = 0; i < paths.Count; i++)
+                        placements.Add((paths[i], new NativeMethods.POINT { X = slots[i].X, Y = slots[i].Y }));
                 }
 
-                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: true);
+                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: false);
 
                 // Neue Dateien erscheinen manchmal erst mit Verzögerung in der Desktop-Ansicht
                 if (placed < placements.Count && _layoutRetries < MaxLayoutRetries)
