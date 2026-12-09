@@ -335,9 +335,9 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Privatsphäre" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="PrivacyBox" Content="Privatmodus: Inhalte der Blöcke erst beim Darüberfahren mit der Maus zeigen" />
+                            <CheckBox x:Name="PrivacyBox" Content="Privatmodus für alle Blöcke: Inhalte erst beim Darüberfahren mit der Maus zeigen" />
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
-                                       Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen – keine Namen, keine Symbole, keine Tooltips. Fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus." />
+                                       Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen – keine Namen, keine Symbole, keine Tooltips. Fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus. Einzelne Blöcke abweichend einstellen: Rechtsklick auf den Block → Privatmodus." />
                         </StackPanel>
                     </Border>
 

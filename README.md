@@ -51,7 +51,8 @@ angezeigt und lässt sich scrollen.
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
 - **Privatmodus**: Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*. Statt der Dateien
   zeigen die Blöcke neutrale Platzhalter (keine Namen, Symbole oder Tooltips). Erst wenn die Maus über
-  einem Block ist, erscheinen seine Dateien.
+  einem Block ist, erscheinen seine Dateien – verlässt sie ihn, sind sie sofort wieder verdeckt. Jeder Block
+  lässt sich abweichend einstellen: Rechtsklick → *Privatmodus* → *An* / *Aus*.
 - **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
   Bildschirm-Pixeln, auch bei Monitoren mit unterschiedlicher Skalierung). Ist ein Monitor nicht
   verfügbar (abgesteckt, ausgeschaltet, beim Anmelden noch nicht bereit), rücken seine Blöcke
@@ -106,7 +107,7 @@ angezeigt und lässt sich scrollen.
 | Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Symbolgröße* |
 | Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
 | Layout wiederherstellen | Einstellungen → *Layouts* → Snapshot anklicken (Rechtsklick → *Löschen*) |
-| Privatmodus umschalten | Tray → *Privatmodus* |
+| Privatmodus umschalten | Tray → *Privatmodus* (alle Blöcke) oder Block‑Menü → *Privatmodus* (nur dieser Block) |
 
 ## So funktioniert es
 
@@ -249,8 +250,9 @@ src/Blockx/
     passende Farbe. Block über einen hellen/dunklen Bildbereich ziehen → Farbe folgt. Neues
     Hintergrundbild wählen → Farben passen sich an.
 21. Tray → *Privatmodus* → Blöcke zeigen nur Platzhalter, Tooltips verraten nichts. Maus über einen Block →
-    seine Dateien erscheinen; Maus weg → nach kurzer Zeit wieder Platzhalter. Datei auf einen Block ziehen →
-    Inhalt wird sichtbar.
+    seine Dateien erscheinen; Maus weg → sofort wieder Platzhalter. Datei auf einen Block ziehen →
+    Inhalt wird sichtbar. Rechtsklick auf einen Block → *Privatmodus* → *Aus* → nur dieser Block zeigt seine
+    Dateien immer. Tray → *Privatmodus* aus, einen Block auf *An* → nur dieser Block ist verdeckt.
 22. Titelleiste ausschalten und einen Block ganz mit Dateien füllen. Maus über den Block → oben erscheint ein
     kleiner Balken. Knapp darunter ziehen → der Block lässt sich verschieben und rastet magnetisch ein.
     Ganz oben am Rand ziehen → die Größe ändert sich. Doppelklick auf den Griff → Block umbenennen.

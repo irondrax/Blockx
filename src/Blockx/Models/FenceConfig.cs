@@ -40,6 +40,14 @@ namespace Blockx.Models
         Hide
     }
 
+    /// <summary>Privatmodus eines Blocks: wie in den Einstellungen, immer an oder aus.</summary>
+    public enum PrivacySetting
+    {
+        Default,
+        On,
+        Off
+    }
+
     /// <summary>
     /// Ein Tab eines Blocks. Jeder Tab hat seinen eigenen Inhalt – Desktop-Dateien oder einen Ordner –
     /// und seine eigene Sortierung und Ansicht. Ein Block hat mindestens einen Tab.
@@ -84,6 +92,9 @@ namespace Blockx.Models
 
         /// <summary>Titelleiste dieses Blocks (Default = wie in den Einstellungen).</summary>
         public TitleBarMode TitleBar { get; set; } = TitleBarMode.Default;
+
+        /// <summary>Privatmodus dieses Blocks (Default = wie in den Einstellungen).</summary>
+        public PrivacySetting Privacy { get; set; } = PrivacySetting.Default;
 
         /// <summary>Index des gerade gezeigten Tabs.</summary>
         public int ActiveTab { get; set; }

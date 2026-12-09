@@ -31,7 +31,6 @@ namespace Blockx.Views
         private readonly DispatcherTimer _refreshTimer;
         private readonly DispatcherTimer _retryTimer;
         private readonly DispatcherTimer _colorTimer;
-        private readonly DispatcherTimer _privacyTimer;
         private bool _menuOpen;
         private bool _dragHover;
 
@@ -108,16 +107,13 @@ namespace Blockx.Views
                 ApplyColor(CurrentColor());
             };
 
-            // Privatmodus: kurz nach dem Verlassen des Blocks wieder verbergen (verhindert Flackern)
-            _privacyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-            _privacyTimer.Tick += (_, _) =>
-            {
-                _privacyTimer.Stop();
-                UpdatePrivacy();
-            };
-            ContentHidden = app.Settings.PrivacyMode;
-
             config.EnsureTabs();
+            ContentHidden = Config.Privacy switch
+            {
+                PrivacySetting.On => true,
+                PrivacySetting.Off => false,
+                _ => app.Settings.PrivacyMode
+            };
             _currentFolder = config.Tab.PortalPath;
             ItemsList.ItemsSource = _items;
             UpdateTitle();
@@ -169,12 +165,8 @@ namespace Blockx.Views
             };
             Closed += (_, _) => ReleaseResources();
             MouseMove += (_, _) => ContinueMove();
-            MouseEnter += (_, _) =>
-            {
-                _privacyTimer.Stop();
-                UpdatePrivacy();
-            };
-            MouseLeave += (_, _) => RestartPrivacyTimer();
+            MouseEnter += (_, _) => UpdatePrivacy();
+            MouseLeave += (_, _) => SchedulePrivacyUpdate();
             DragEnter += (_, _) =>
             {
                 _dragHover = true;
@@ -183,12 +175,12 @@ namespace Blockx.Views
             DragLeave += (_, _) =>
             {
                 _dragHover = false;
-                RestartPrivacyTimer();
+                SchedulePrivacyUpdate();
             };
             Drop += (_, _) =>
             {
                 _dragHover = false;
-                RestartPrivacyTimer();
+                SchedulePrivacyUpdate();
             };
             MouseLeftButtonUp += (_, _) => EndMove(commit: true);
             LostMouseCapture += (_, _) => EndMove(commit: true);
@@ -196,19 +188,38 @@ namespace Blockx.Views
 
         public FenceConfig Config { get; }
 
+        /// <summary>Privatmodus für diesen Block: eigene Wahl oder wie in den Einstellungen.</summary>
+        private bool IsPrivate => Config.Privacy switch
+        {
+            PrivacySetting.On => true,
+            PrivacySetting.Off => false,
+            _ => _app.Settings.PrivacyMode
+        };
+
         /// <summary>Privatmodus: Inhalte zeigen, solange die Maus über dem Block ist (oder ein Menü offen ist).</summary>
         public void UpdatePrivacy()
         {
-            bool reveal = IsMouseOver || _menuOpen || _dragHover || _isDraggingOut;
-            ContentHidden = _app.Settings.PrivacyMode && !reveal;
+            bool reveal = IsMouseOver || _menuOpen || _dragHover || _isDraggingOut
+                || _movePending || _moveActive || _userMoving;
+            ContentHidden = IsPrivate && !reveal;
         }
 
-        private void RestartPrivacyTimer()
+        /// <summary>
+        /// Nach dem Verlassen sofort wieder verbergen – aber erst, wenn WPF den Mausstatus
+        /// aktualisiert hat (verhindert Flackern bei kurzen Zwischen-Ereignissen wie dem Einfangen der Maus).
+        /// </summary>
+        private void SchedulePrivacyUpdate()
         {
-            if (!_app.Settings.PrivacyMode)
-                return;
-            _privacyTimer.Stop();
-            _privacyTimer.Start();
+            if (IsPrivate)
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, UpdatePrivacy);
+        }
+
+        private void SetPrivacy(PrivacySetting setting)
+        {
+            Config.Privacy = setting;
+            UpdatePrivacy();
+            UpdateTitle(); // Ordnerpfade in Tooltips verbergen/zeigen
+            _app.SaveSettings();
         }
 
         /// <summary>Der gerade gezeigte Tab.</summary>
@@ -349,6 +360,7 @@ namespace Blockx.Views
                     // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position.
                     // (Ein bloßer Klick auf die Titelleiste ändert nichts.)
                     _userMoving = false;
+                    SchedulePrivacyUpdate();
                     if (NativeMethods.GetWindowRect(hwnd, out var endRect)
                         && (endRect.Left != _moveStartRect.Left || endRect.Top != _moveStartRect.Top
                             || endRect.Right != _moveStartRect.Right || endRect.Bottom != _moveStartRect.Bottom))
@@ -672,6 +684,7 @@ namespace Blockx.Views
             _userMoving = false;
             if (IsMouseCaptured)
                 ReleaseMouseCapture();
+            SchedulePrivacyUpdate();
 
             if (wasActive && commit && NativeMethods.GetWindowRect(_hwnd, out var end)
                 && (end.Left != _moveWindowStart.Left || end.Top != _moveWindowStart.Top))
@@ -991,7 +1004,7 @@ namespace Blockx.Views
             bool editing = TitleEditor.Visibility == Visibility.Visible;
             bool hasTabs = Config.Tabs.Count > 1;
             TitleText.Text = title;
-            TitleText.ToolTip = Tab.IsPortal && !_app.Settings.PrivacyMode ? _currentFolder : null;
+            TitleText.ToolTip = Tab.IsPortal && !IsPrivate ? _currentFolder : null;
             TitleText.Visibility = !hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             bool showBar = editing || IsTitleBarShown;
             TitleRow.Height = new GridLength(showBar ? 30 : 14);
@@ -1035,7 +1048,7 @@ namespace Blockx.Views
                     Tag = active ? "active" : null,
                     DataContext = tab,
                     Child = text,
-                    ToolTip = tab.IsPortal && !_app.Settings.PrivacyMode ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
+                    ToolTip = tab.IsPortal && !IsPrivate ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
                 };
                 int index = i;
                 // Klick wechselt den Tab; die Titelleiste darunter verschiebt den Block wie gewohnt
@@ -1609,7 +1622,7 @@ namespace Blockx.Views
             {
                 _isDraggingOut = false;
                 _dragSourceTab = -1;
-                RestartPrivacyTimer();
+                SchedulePrivacyUpdate();
             }
             ScheduleRefresh();
         }
@@ -1786,7 +1799,7 @@ namespace Blockx.Views
             menu.Closed += (_, _) =>
             {
                 _menuOpen = false;
-                RestartPrivacyTimer();
+                SchedulePrivacyUpdate();
             };
             menu.PlacementTarget = this;
             menu.Placement = PlacementMode.MousePoint;
@@ -1836,6 +1849,12 @@ namespace Blockx.Views
             header.IsChecked = Tab.ShowDetailsHeader;
             view.Items.Add(header);
             menu.Items.Add(view);
+
+            var privacy = new MenuItem { Header = "Privatmodus" };
+            privacy.Items.Add(PrivacyEntry(_app.Settings.PrivacyMode ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", PrivacySetting.Default));
+            privacy.Items.Add(PrivacyEntry("An – Dateien erst beim Darüberfahren zeigen", PrivacySetting.On));
+            privacy.Items.Add(PrivacyEntry("Aus", PrivacySetting.Off));
+            menu.Items.Add(privacy);
 
             var titleBar = new MenuItem { Header = "Titelleiste" };
             titleBar.Items.Add(TitleBarEntry(_appearance.ShowTitleBar ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", TitleBarMode.Default));
@@ -1938,6 +1957,14 @@ namespace Blockx.Views
             var entry = MenuEntry(header, () => SetView(mode));
             entry.IsCheckable = true;
             entry.IsChecked = Tab.View == mode;
+            return entry;
+        }
+
+        private MenuItem PrivacyEntry(string header, PrivacySetting setting)
+        {
+            var entry = MenuEntry(header, () => SetPrivacy(setting));
+            entry.IsCheckable = true;
+            entry.IsChecked = Config.Privacy == setting;
             return entry;
         }
 
