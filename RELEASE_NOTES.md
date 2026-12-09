@@ -1,9 +1,17 @@
-**Neu in Blockx 1.6.2**
+**Neu in Blockx 1.6.3**
 
-**Schrift wie auf dem Desktop**
-- Die Beschriftungen in den Blöcken sehen jetzt aus wie die der normalen Desktopsymbole: dieselbe Schrift (Segoe UI bzw. die in Windows eingestellte Symbolschrift), schärfer gezeichnet und mit dem engen, dunklen Schatten, den Windows auf dem Desktop verwendet.
-- Titelleiste und Reiter nutzen dieselbe Schrift.
+**Schneller und sparsamer**
+- Weniger Arbeitsspeicher: Die Programmdatei wird nicht mehr komprimiert, Windows liest die Programmteile direkt aus der Datei, statt sie beim Start entpackt im Speicher zu halten. Speicher, der nur beim Start oder für das Einstellungsfenster gebraucht wurde, gibt Blockx danach an Windows zurück.
+- Schnellerer Start: Der Programmcode ist bereits vorübersetzt.
+- Der systemweite Maus-Hook läuft nur noch, wenn *Doppelklick auf freien Desktop blendet Blöcke aus* eingeschaltet ist. Ist die Option aus, bekommt Blockx keinen einzigen Mausklick mehr mit.
+- Flüssigeres Verschieben und Hovern mit Glaseffekt und Liquid Glass: Die Unschärfe wird nur noch neu berechnet, wenn sich der Ausschnitt wirklich ändert.
+- Ordner-Blöcke (z. B. *Downloads*) bauen ihre Liste nicht mehr bei jedem Schreibzugriff auf eine Datei neu auf, sondern nur, wenn sich der Inhalt geändert hat.
+- Das Hintergrundbild wird nur neu geladen, wenn es sich tatsächlich geändert hat, nicht bei jeder Windows-Einstellung.
+- Der Symbol-Zwischenspeicher ist begrenzt und behält die zuletzt gezeigten Symbole.
 
-**Rückfrage bei nicht übernommenen Einstellungen**
-- Schließt du die Einstellungen mit dem X, nachdem du etwas geändert hast, ohne *OK* oder *Übernehmen* zu klicken, fragt Blockx nach: *Ja* übernimmt die Änderungen, *Nein* verwirft sie, *Abbrechen* lässt das Fenster offen.
-- Der Knopf *Abbrechen* verwirft wie bisher ohne Rückfrage.
+**Fehlerbehebungen**
+- Werden sehr viele Dateien auf einmal auf den Desktop kopiert oder gelöscht, zeigen die Blöcke danach trotzdem den richtigen Inhalt.
+- Dateien, deren Symbol sich nicht laden lässt, füllen nicht mehr bei jeder Aktualisierung das Fehlerprotokoll.
+- Nach einem Neustart des Explorers bleibt kein altes Block-Fenster mehr im Speicher.
+
+Hinweis: Der Download ist dadurch etwas größer als bisher.

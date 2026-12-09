@@ -11,11 +11,19 @@
     <RootNamespace>Blockx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
-    <Version>1.6.2</Version>
+    <Version>1.6.3</Version>
     <Product>Blockx</Product>
     <Description>Ordnet den Windows-Desktop in Blöcken – ähnlich wie Fences.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- nur deutsche/englische Sprachpakete der Frameworks mitliefern -->
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Veröffentlichen (dotnet publish -r win-x64): eigener Code vorübersetzt – schnellerer Start,
+       weniger Arbeit und Speicher für den JIT-Compiler -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>

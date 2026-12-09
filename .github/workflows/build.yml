@@ -27,8 +27,12 @@ jobs:
           --self-contained true
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
+          -p:EnableCompressionInSingleFile=false
           -o publish
+
+      - name: Größe der Blockx.exe
+        shell: pwsh
+        run: '"Blockx.exe: {0:N1} MB" -f ((Get-Item publish/Blockx.exe).Length / 1MB)'
 
       - uses: actions/upload-artifact@v4
         with:

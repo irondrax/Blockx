@@ -173,7 +173,7 @@ dotnet run --project src/Blockx
 Eigenständige `Blockx.exe` erzeugen:
 
 ```bash
-dotnet publish src/Blockx/Blockx.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet publish src/Blockx/Blockx.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -o publish
 ```
 
 ## Projektaufbau
@@ -277,5 +277,10 @@ src/Blockx/
     und denselben Schatten.
 27. Einstellungen öffnen, einen Regler verschieben, Fenster mit dem X schließen → Rückfrage. *Ja* → Änderung
     bleibt; *Nein* → altes Design ist zurück; *Abbrechen* → Fenster bleibt offen. Ohne Änderung → keine Rückfrage.
+28. Task-Manager → *Details* → Blockx: Arbeitsspeicher nach einigen Minuten Leerlauf ist kleiner als bei 1.6.2.
+29. Einstellungen → *Doppelklick auf freien Desktop* aus → Doppelklick auf den Desktop tut nichts; wieder an →
+    Doppelklick blendet die Blöcke aus und ein.
+30. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
+31. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
