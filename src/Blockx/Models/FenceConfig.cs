@@ -81,6 +81,48 @@ namespace Blockx.Models
 
         /// <summary>Spaltenköpfe in der Detailansicht anzeigen.</summary>
         public bool ShowDetailsHeader { get; set; } = true;
+
+        /// <summary>
+        /// Symbole frei anordnen (Ansicht „Symbole“): Jedes Element behält seinen Platz im Raster,
+        /// statt nach der Sortierung nachzurücken.
+        /// </summary>
+        public bool FreeArrange { get; set; }
+
+        private Dictionary<string, GridCell> _positions = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Plätze bei freier Anordnung: vollständiger Pfad → Rasterzelle.</summary>
+        public Dictionary<string, GridCell> Positions
+        {
+            get => _positions;
+            set
+            {
+                // Pfade ohne Rücksicht auf Groß-/Kleinschreibung (auch nach dem Laden aus JSON)
+                _positions = new Dictionary<string, GridCell>(StringComparer.OrdinalIgnoreCase);
+                if (value != null)
+                {
+                    foreach (var (path, cell) in value)
+                    {
+                        if (cell != null)
+                            _positions[path] = cell;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Platz eines Symbols im Raster eines frei angeordneten Blocks (Spalte, Zeile ab 0).</summary>
+    public sealed class GridCell
+    {
+        public int Col { get; set; }
+        public int Row { get; set; }
+
+        public GridCell() { }
+
+        public GridCell(int col, int row)
+        {
+            Col = col;
+            Row = row;
+        }
     }
 
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>

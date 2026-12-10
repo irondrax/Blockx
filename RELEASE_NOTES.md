@@ -1,12 +1,11 @@
-**Neu in Blockx 1.6.13**
+**Neu in Blockx 1.6.14**
 
-**Regeln nach Dateityp**
-- Neue Dateien auf dem Desktop kommen jetzt je nach Typ in einen eigenen Block. Bilder landen dann z. B. in „Bilder“, PDFs und Office-Dateien in „Dokumente“, Downloads von Programmen in „Programme“.
-- Zur Auswahl stehen Bilder, Dokumente, Videos, Musik, Archive, Programme & Verknüpfungen und Ordner.
-- Unter „Eigene Endungen“ kannst du beliebige Endungen eintragen, z. B. `.stl; .blend`. Sie haben Vorrang vor den Gruppen.
-- So richtest du es ein:
-  - schnell: Rechtsklick auf einen Block → *Dateitypen hierher einsortieren*
-  - alles auf einen Blick: Einstellungen → *Allgemein* → *Regeln nach Dateityp*
-- Die Regeln gelten nur für neue Dateien. Was schon in einem Block liegt oder was du selbst in einen Block ziehst, bleibt, wo es ist.
-- Was keiner Regel entspricht, landet wie bisher im Block für neue Desktop-Dateien, falls einer gewählt ist.
-- Laufende Downloads (`.crdownload`, `.part` …) wartet Blockx ab. Erst wenn die Datei ihren endgültigen Namen hat, kommt sie in den passenden Block.
+**Symbole frei anordnen**
+- Jeder Block (und jeder Tab) kann seine Symbole jetzt frei anordnen statt sortiert. Zum Einschalten: Rechtsklick auf den Block → *Ansicht* → *Symbole frei anordnen*.
+- Danach kannst du Symbole an eine beliebige Stelle im Block ziehen. Sie rasten in einem Raster ein und bleiben dort liegen, auch mit Lücken dazwischen. Mehrere markierte Symbole bewegen sich gemeinsam und behalten ihre Form.
+- Liegt dort schon ein Symbol, weicht das gezogene auf den nächsten freien Platz aus.
+- Neue Dateien kommen in den ersten freien Platz. Ziehst du Dateien von außen in den Block, landen sie dort, wo du loslässt.
+- Das funktioniert auch in Ordner-Blöcken. Umbenannte Dateien behalten ihren Platz.
+- Wird der Block schmaler, rücken Symbole, die nicht mehr hineinpassen, vorübergehend auf freie Plätze. Machst du ihn wieder breiter, kehren sie zurück.
+- *Sortieren nach* legt die Symbole einmal neu sortiert aus. Danach kannst du sie wieder frei verschieben.
+- Die Einstellung gilt nur für die Ansicht *Symbole* und für jeden Block einzeln.

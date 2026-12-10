@@ -898,6 +898,7 @@ namespace Blockx
                 if (index >= 0)
                     tab.Items[index] = newPath;
             }
+            owner.MovePosition(oldPath, newPath);
             SaveSettings();
             owner.ScheduleRefresh();
             ScheduleLayout();
