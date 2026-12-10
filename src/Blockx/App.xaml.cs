@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -169,8 +170,8 @@ namespace Blockx
                 RefreshAll();
                 ScheduleLayout();
 
-                // Neue Dateien gesammelt in den gewählten Block einsortieren
-                if (Settings.NewItemsTabId != null)
+                // Neue Dateien gesammelt in den gewählten Block bzw. nach Dateityp einsortieren
+                if (Settings.NewItemsTabId != null || Settings.TypeRules.Count > 0)
                 {
                     _pendingNewItems.Add(path);
                     RestartTimer(_newItemsTimer);
@@ -715,9 +716,11 @@ namespace Blockx
         // =====================================================================
 
         /// <summary>Block und Tab, in die neue Desktop-Dateien kommen (null = aus oder Ziel gibt es nicht mehr).</summary>
-        private (FenceWindow Window, FenceTab Tab)? FindNewItemsTarget()
+        private (FenceWindow Window, FenceTab Tab)? FindNewItemsTarget() => FindTarget(Settings.NewItemsTabId);
+
+        /// <summary>Block und Tab mit dieser Id, sofern er Dateien aufnehmen kann (kein Ordner-Portal).</summary>
+        private (FenceWindow Window, FenceTab Tab)? FindTarget(string? id)
         {
-            var id = Settings.NewItemsTabId;
             if (id == null)
                 return null;
             foreach (var window in _windows)
@@ -769,16 +772,65 @@ namespace Blockx
         {
             var paths = _pendingNewItems.ToList();
             _pendingNewItems.Clear();
-            if (FindNewItemsTarget() is not var (window, tab))
-                return;
+            var fallback = FindNewItemsTarget();
+            var rules = Settings.TypeRules;
 
-            var newItems = paths.Where(p =>
-                DesktopFiles.Exists(p)
-                && DesktopFiles.IsOnDesktop(p)
-                && FindOwner(p) == null      // z. B. per Drag & Drop schon in einen bestimmten Block gelegt
-                && !IsHiddenOrSystem(p)).ToList();
-            if (newItems.Count > 0)
-                Assign(newItems, window, tab);
+            var groups = new Dictionary<FenceTab, (FenceWindow Window, List<string> Paths)>();
+            foreach (var path in paths)
+            {
+                if (!DesktopFiles.Exists(path)
+                    || !DesktopFiles.IsOnDesktop(path)
+                    || FindOwner(path) != null   // z. B. per Drag & Drop schon in einen bestimmten Block gelegt
+                    || IsHiddenOrSystem(path))
+                    continue;
+
+                bool isDirectory = Directory.Exists(path);
+                if (!isDirectory && FileTypes.IsUnfinishedDownload(path))
+                {
+                    // Erst nach dem Umbenennen (.crdownload -> .jpg) steht der richtige Typ fest
+                    _pendingNewItems.Add(path);
+                    continue;
+                }
+
+                var rule = rules.Count > 0 ? FileTypes.Match(path, isDirectory, rules) : null;
+                var target = (rule != null ? FindTarget(rule.TabId) : null) ?? fallback;
+                if (target is not var (window, tab))
+                    continue;
+                if (!groups.TryGetValue(tab, out var group))
+                    groups[tab] = group = (window, new List<string>());
+                group.Paths.Add(path);
+            }
+
+            foreach (var (tab, group) in groups)
+                Assign(group.Paths, group.Window, tab);
+        }
+
+        // ---------------------------------------------------------------------
+        //  Regeln nach Dateityp (nur für neue Desktop-Dateien)
+        // ---------------------------------------------------------------------
+
+        /// <summary>Der Tab, in den neue Dateien dieser Gruppe kommen (null = keine Regel).</summary>
+        public string? TypeRuleTabId(string category) =>
+            Settings.TypeRules.FirstOrDefault(r => r.Category == category)?.TabId;
+
+        /// <summary>Setzt das Ziel einer Gruppe (Block-Menü). null nimmt die Regel weg.</summary>
+        public void SetTypeRuleTarget(string category, FenceTab? tab)
+        {
+            var rules = Settings.TypeRules.Where(r => r.Category != category).ToList();
+            if (tab != null && !tab.IsPortal)
+                rules.Add(new TypeRule { Category = category, TabId = tab.Id });
+            SetTypeRules(rules);
+        }
+
+        /// <summary>Übernimmt alle Regeln (Einstellungen).</summary>
+        public void SetTypeRules(IEnumerable<TypeRule> rules)
+        {
+            var normalized = FileTypes.Normalize(rules);
+            if (JsonSerializer.Serialize(normalized) == JsonSerializer.Serialize(Settings.TypeRules))
+                return;
+            Settings.TypeRules = normalized;
+            SaveSettings();
+            _settingsWindow?.RefreshRules();
         }
 
         /// <summary>
@@ -832,7 +884,10 @@ namespace Blockx
         {
             // Noch nicht einsortiert (z. B. Download .crdownload -> .pdf gleich nach dem Anlegen): neuen Namen merken
             if (_pendingNewItems.Remove(oldPath))
+            {
                 _pendingNewItems.Add(newPath);
+                RestartTimer(_newItemsTimer);
+            }
 
             var owner = FindOwner(oldPath);
             if (owner == null)

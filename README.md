@@ -19,6 +19,10 @@ angezeigt und lässt sich scrollen.
 - **Neue Dateien automatisch einsortieren** (wie *Alle neuen Symbole gehe zu …* bei Fences): Rechtsklick
   auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
+- **Regeln nach Dateityp**: Neue Desktop-Dateien kommen je nach Typ in einen eigenen Block (Bilder, Dokumente,
+  Videos, Musik, Archive, Programme & Verknüpfungen, Ordner oder eigene Endungen wie `.stl; .blend`).
+  Rechtsklick auf einen Block → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
+  *Regeln nach Dateityp*. Gilt nur für neue Dateien; was keiner Regel entspricht, landet im Block für neue Dateien.
 - **Herausziehen** auf den Desktop (das Symbol erscheint dort, wo du loslässt), in einen
   anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
@@ -195,6 +199,8 @@ src/Blockx/
   Views/InputDialog        Namenseingabe
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
+  Models/TypeRule          Regel: neue Dateien eines Typs in einen Block
+  Services/FileTypes       Dateityp-Gruppen (Bilder, Dokumente …) und Regel-Auswahl
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
   Services/DesktopListView    Sichtbare Symbolliste des Explorers direkt prüfen und setzen
@@ -315,5 +321,10 @@ src/Blockx/
     an der alten Stelle blitzt kein Desktop-Symbol auf, auch nicht für einen Bruchteil einer Sekunde; nach dem
     Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die
     Symbole stattdessen dem Block.
+39. Rechtsklick auf Block A → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
+    eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
+    Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
+    erst nach Abschluss des Downloads in A. Einstellungen → *Regeln nach Dateityp* → *Eigene Endungen* `.pdf`
+    auf Block C → neue PDFs landen in C. Vorhandene Block-Inhalte bewegen sich dabei nicht.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

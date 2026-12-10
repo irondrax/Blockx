@@ -38,6 +38,12 @@ namespace Blockx.Models
         /// </summary>
         public string? NewItemsTabId { get; set; }
 
+        /// <summary>
+        /// Regeln nach Dateityp für neue Desktop-Dateien (Bilder → Block „Bilder“ …). Was keiner Regel
+        /// entspricht, landet in <see cref="NewItemsTabId"/>.
+        /// </summary>
+        public List<TypeRule> TypeRules { get; set; } = new();
+
         /// <summary>Privatmodus: Dateien in Blöcken erscheinen als Platzhalter, bis die Maus über dem Block ist.</summary>
         public bool PrivacyMode { get; set; }
 

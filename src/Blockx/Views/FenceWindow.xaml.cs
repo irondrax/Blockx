@@ -2351,6 +2351,7 @@ namespace Blockx.Views
                 : "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
             ToolTipService.SetShowOnDisabled(newItems, true);
             menu.Items.Add(newItems);
+            menu.Items.Add(TypeRulesMenu(tab));
             menu.Items.Add(new Separator());
 
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
@@ -2467,6 +2468,40 @@ namespace Blockx.Views
             entry.IsCheckable = true;
             entry.IsChecked = Tab.SortDescending == descending;
             return entry;
+        }
+
+        /// <summary>Untermenü „Dateitypen hierher einsortieren“: Regeln nach Dateityp für neue Desktop-Dateien.</summary>
+        private MenuItem TypeRulesMenu(FenceTab tab)
+        {
+            var menu = new MenuItem { Header = "Dateitypen hierher einsortieren", IsEnabled = !tab.IsPortal };
+            menu.ToolTip = tab.IsPortal
+                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
+                : "Neue Dateien dieses Typs kommen automatisch in diesen Block. Bestehende Block-Inhalte bleiben, wie sie sind.";
+            ToolTipService.SetShowOnDisabled(menu, true);
+            if (tab.IsPortal)
+            {
+                menu.Items.Add(new MenuItem()); // damit der Pfeil erscheint
+                return menu;
+            }
+
+            var names = _app.NewItemsTargets().ToDictionary(t => t.Tab.Id, t => t.Name);
+            foreach (var (key, name) in FileTypes.Categories)
+            {
+                if (key == FileTypes.Custom)
+                    continue;
+                string category = key;
+                string? current = _app.TypeRuleTabId(category);
+                bool here = current == tab.Id;
+                var entry = MenuEntry(name, () => _app.SetTypeRuleTarget(category, here ? null : tab));
+                entry.IsCheckable = true;
+                entry.IsChecked = here;
+                if (!here && current != null && names.TryGetValue(current, out var other))
+                    entry.InputGestureText = "jetzt: " + other;
+                menu.Items.Add(entry);
+            }
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Eigene Endungen…", () => _app.OpenSettings(SettingsPage.General)));
+            return menu;
         }
 
         private static MenuItem MenuEntry(string header, Action action, bool enabled = true, string? gesture = null)

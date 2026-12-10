@@ -1,7 +1,12 @@
-**Neu in Blockx 1.6.12**
+**Neu in Blockx 1.6.13**
 
-**Auch beim ersten Verschieben keine Desktop-Symbole mehr zu sehen**
-- In 1.6.11 waren die Symbole beim ersten Verschieben eines Blocks noch einen Augenblick zu sehen. Blockx hatte sie zwar weggelegt, der Explorer hatte sie aber noch nicht neu gezeichnet, als sich der Block schon bewegte.
-- Jetzt räumt Blockx die Symbole schon beim Drücken der Maustaste auf der Titelleiste bzw. an der Kante weg, also bevor sich der Block überhaupt bewegt.
-- Außerdem wartet Blockx, bis der Explorer die Symbole tatsächlich vom Bildschirm genommen hat.
-- Ein bloßer Klick auf die Titelleiste legt die Symbole beim Loslassen wieder unsichtbar hinter den Block.
+**Regeln nach Dateityp**
+- Neue Dateien auf dem Desktop kommen jetzt je nach Typ in einen eigenen Block. Bilder landen dann z. B. in „Bilder“, PDFs und Office-Dateien in „Dokumente“, Downloads von Programmen in „Programme“.
+- Zur Auswahl stehen Bilder, Dokumente, Videos, Musik, Archive, Programme & Verknüpfungen und Ordner.
+- Unter „Eigene Endungen“ kannst du beliebige Endungen eintragen, z. B. `.stl; .blend`. Sie haben Vorrang vor den Gruppen.
+- So richtest du es ein:
+  - schnell: Rechtsklick auf einen Block → *Dateitypen hierher einsortieren*
+  - alles auf einen Blick: Einstellungen → *Allgemein* → *Regeln nach Dateityp*
+- Die Regeln gelten nur für neue Dateien. Was schon in einem Block liegt oder was du selbst in einen Block ziehst, bleibt, wo es ist.
+- Was keiner Regel entspricht, landet wie bisher im Block für neue Desktop-Dateien, falls einer gewählt ist.
+- Laufende Downloads (`.crdownload`, `.part` …) wartet Blockx ab. Erst wenn die Datei ihren endgültigen Namen hat, kommt sie in den passenden Block.

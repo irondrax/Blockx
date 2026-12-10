@@ -64,7 +64,11 @@ namespace Blockx.Views
 
             LoadGeneral();
             // Blöcke/Tabs können sich geändert haben, während das Fenster offen war
-            Activated += (_, _) => RefreshNewItemsTarget();
+            Activated += (_, _) =>
+            {
+                RefreshNewItemsTarget();
+                RefreshRules();
+            };
             LoadDesign(_current);
 
             // Nicht gespeicherte Vorschau verwerfen, wenn das Fenster geschlossen wird
@@ -131,6 +135,7 @@ namespace Blockx.Views
             ArrangeCombo.SelectedIndex = (int)_app.Settings.ArrangeIconsOnExit;
             AutoUpdateBox.IsChecked = _app.Settings.CheckForUpdates;
             LoadNewItemsTargets();
+            LoadRules();
         }
 
         /// <summary>Füllt die Auswahl für neue Desktop-Dateien: „Nicht einsortieren“ und alle normalen Blöcke/Tabs.</summary>
@@ -165,6 +170,110 @@ namespace Blockx.Views
         {
             if (_newItemsLoaded && SelectedNewItemsTabId == _newItemsLoadedId)
                 LoadNewItemsTargets();
+        }
+
+        // ---------------------------------------------------------------------
+        //  Regeln nach Dateityp
+        // ---------------------------------------------------------------------
+
+        private readonly List<(string Category, ComboBox Target, TextBox? Extensions)> _ruleRows = new();
+        private string? _rulesLoaded;
+
+        private static string RulesJson(IEnumerable<TypeRule> rules) => JsonSerializer.Serialize(FileTypes.Normalize(rules));
+
+        /// <summary>Die gespeicherten Regeln, soweit ihr Ziel-Tab noch existiert.</summary>
+        private List<TypeRule> SavedRules()
+        {
+            var ids = _app.NewItemsTargets().Select(t => t.Tab.Id).ToHashSet();
+            return FileTypes.Normalize(_app.Settings.TypeRules.Where(r => ids.Contains(r.TabId)));
+        }
+
+        /// <summary>Die Regeln, wie sie gerade im Fenster eingestellt sind.</summary>
+        private List<TypeRule> ReadRules()
+        {
+            var rules = new List<TypeRule>();
+            foreach (var (category, target, extensions) in _ruleRows)
+            {
+                if ((target.SelectedItem as ComboBoxItem)?.Tag is string tabId)
+                    rules.Add(new TypeRule { Category = category, TabId = tabId, Extensions = extensions?.Text });
+            }
+            return FileTypes.Normalize(rules);
+        }
+
+        private void BuildRuleRows()
+        {
+            foreach (var (key, name) in FileTypes.Categories)
+            {
+                TextBox? extensions = null;
+                FrameworkElement label;
+                if (key == FileTypes.Custom)
+                {
+                    extensions = new TextBox
+                    {
+                        Padding = new Thickness(4, 3, 4, 3),
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        ToolTip = "Dateiendungen, getrennt durch Semikolon, z. B. .stl; .blend; .gcode"
+                    };
+                    var panel = new StackPanel();
+                    panel.Children.Add(new TextBlock { Text = "Eigene Endungen (z. B. .stl; .blend):", Margin = new Thickness(0, 0, 0, 4) });
+                    panel.Children.Add(extensions);
+                    label = panel;
+                }
+                else
+                {
+                    label = new TextBlock { Text = name + ":", VerticalAlignment = VerticalAlignment.Center };
+                }
+
+                var target = new ComboBox { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+                int row = RulesGrid.RowDefinitions.Count;
+                RulesGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                label.Margin = new Thickness(0, row == 0 ? 0 : 8, 12, 0);
+                target.Margin = new Thickness(0, row == 0 ? 0 : 8, 0, 0);
+                Grid.SetRow(label, row);
+                Grid.SetRow(target, row);
+                Grid.SetColumn(target, 1);
+                RulesGrid.Children.Add(label);
+                RulesGrid.Children.Add(target);
+                _ruleRows.Add((key, target, extensions));
+            }
+        }
+
+        /// <summary>Füllt die Regeln mit den gespeicherten Werten und den aktuellen Blöcken.</summary>
+        private void LoadRules()
+        {
+            if (_ruleRows.Count == 0)
+                BuildRuleRows();
+
+            var saved = SavedRules();
+            var targets = _app.NewItemsTargets().ToList();
+            foreach (var (category, target, extensions) in _ruleRows)
+            {
+                var rule = saved.FirstOrDefault(r => r.Category == category);
+                target.Items.Clear();
+                target.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
+                foreach (var (tab, name) in targets)
+                {
+                    var item = new ComboBoxItem { Content = name, Tag = tab.Id };
+                    target.Items.Add(item);
+                    if (tab.Id == rule?.TabId)
+                        target.SelectedItem = item;
+                }
+                if (target.SelectedItem == null)
+                    target.SelectedIndex = 0;
+                if (extensions != null)
+                    extensions.Text = rule?.Extensions ?? "";
+            }
+            _rulesLoaded = RulesJson(ReadRules());
+        }
+
+        /// <summary>
+        /// Regeln wurden über das Block-Menü geändert oder Blöcke sind dazugekommen: nachziehen –
+        /// außer der Nutzer hat hier gerade selbst etwas geändert.
+        /// </summary>
+        public void RefreshRules()
+        {
+            if (_rulesLoaded != null && RulesJson(ReadRules()) == _rulesLoaded)
+                LoadRules();
         }
 
         // =====================================================================
@@ -256,6 +365,8 @@ namespace Blockx.Views
             var newItemsId = SelectedNewItemsTabId;
             _app.SetNewItemsTarget(_app.NewItemsTargets().Select(t => t.Tab).FirstOrDefault(t => t.Id == newItemsId));
             LoadNewItemsTargets();
+            _app.SetTypeRules(ReadRules());
+            LoadRules();
 
             bool autostart = AutostartBox.IsChecked == true;
             if (Autostart.IsEnabled != autostart)
@@ -287,6 +398,7 @@ namespace Blockx.Views
                 || settings.ArrangeIconsOnExit != arrange
                 || settings.CheckForUpdates != (AutoUpdateBox.IsChecked == true)
                 || _app.NewItemsTab?.Id != SelectedNewItemsTabId
+                || RulesJson(ReadRules()) != RulesJson(SavedRules())
                 || Autostart.IsEnabled != (AutostartBox.IsChecked == true);
         }
 

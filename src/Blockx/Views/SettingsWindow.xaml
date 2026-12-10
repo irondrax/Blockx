@@ -340,6 +340,20 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <TextBlock Text="Regeln nach Dateityp" Style="{StaticResource CardTitle}" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"
+                                       Text="Neue Dateien auf dem Desktop kommen je nach Typ in einen eigenen Block – z. B. Bilder in „Bilder“, PDFs in „Dokumente“. Was keiner Regel entspricht, landet im Block für neue Dateien (oben). Bestehende Block-Inhalte bleiben, wie sie sind. Schnell zuordnen: Rechtsklick auf einen Block → Dateitypen hierher einsortieren." />
+                            <Grid x:Name="RulesGrid">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MinWidth="190" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
                             <TextBlock Text="Privatsphäre" Style="{StaticResource CardTitle}" />
                             <CheckBox x:Name="PrivacyBox" Content="Privatmodus für alle Blöcke: Inhalte erst beim Darüberfahren mit der Maus zeigen" />
                             <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
