@@ -391,6 +391,7 @@ namespace Blockx.Views
                     // Der Nutzer hat den Block verschoben oder seine Größe geändert -> neue feste Position.
                     // (Ein bloßer Klick auf die Titelleiste ändert nichts.)
                     _userMoving = false;
+                    _app.EndBlockMove(this);
                     SchedulePrivacyUpdate();
                     if (NativeMethods.GetWindowRect(hwnd, out var endRect)
                         && (endRect.Left != _moveStartRect.Left || endRect.Top != _moveStartRect.Top
@@ -434,8 +435,11 @@ namespace Blockx.Views
         private void OnBoundsChanged()
         {
             UpdateGlass();
-            if (IsLoaded)
-                _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
+            if (!IsLoaded)
+                return;
+            if (_userMoving)
+                _app.OnBlockMoving(this); // Desktop-Symbole folgen sofort, nicht erst nach dem Loslassen
+            _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
         }
 
         /// <summary>Liegt der Block gerade vorübergehend woanders, weil sein Bildschirm fehlt?</summary>
@@ -807,6 +811,8 @@ namespace Blockx.Views
             if (IsMouseCaptured)
                 ReleaseMouseCapture();
             SchedulePrivacyUpdate();
+            if (wasActive)
+                _app.EndBlockMove(this);
 
             if (wasActive && commit && NativeMethods.GetWindowRect(_hwnd, out var end)
                 && (end.Left != _moveWindowStart.Left || end.Top != _moveWindowStart.Top))

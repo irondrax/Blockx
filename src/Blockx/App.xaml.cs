@@ -881,6 +881,70 @@ namespace Blockx
         //  Desktop-Symbole hinter die Blöcke legen
         // =====================================================================
 
+        // ---------------------------------------------------------------------
+        //  Symbole folgen dem Block, während er verschoben oder vergrößert wird
+        // ---------------------------------------------------------------------
+
+        private DispatcherTimer? _liveMoveTimer;
+
+        /// <summary>Blöcke, die gerade bewegt werden, mit ihren Symbolen (null = Mitziehen nicht möglich).</summary>
+        private readonly Dictionary<FenceWindow, List<string>?> _liveMoving = new();
+        private NativeMethods.POINT _liveSpacing;
+
+        /// <summary>Der Nutzer bewegt einen Block gerade (Verschieben oder Größe ändern).</summary>
+        public void OnBlockMoving(FenceWindow window)
+        {
+            if (!_liveMoving.ContainsKey(window))
+            {
+                var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
+                if (_liveMoving.Count == 0)
+                    _liveSpacing = DesktopFolderView.GetSpacing();
+                _liveMoving[window] = DesktopFolderView.BeginLiveMove(window, paths) ? paths : null;
+            }
+            if (_liveMoveTimer == null)
+            {
+                // höchstens etwa 20-mal je Sekunde – reicht fürs Auge und belastet den Explorer kaum
+                _liveMoveTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
+                _liveMoveTimer.Tick += (_, _) =>
+                {
+                    _liveMoveTimer.Stop();
+                    MoveIconsWithBlocks();
+                };
+            }
+            if (!_liveMoveTimer.IsEnabled)
+                _liveMoveTimer.Start();
+        }
+
+        private void MoveIconsWithBlocks()
+        {
+            foreach (var (window, paths) in _liveMoving)
+            {
+                if (paths == null || window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                    continue;
+                // dieselben Plätze wie beim normalen Anordnen (ApplyLayout) – nach dem Loslassen springt nichts
+                var slots = IconSlots.Behind(rect.Left, rect.Top, rect.Right, rect.Bottom, _liveSpacing.X, _liveSpacing.Y, paths.Count);
+                DesktopFolderView.LiveMoveTo(window, slots);
+            }
+        }
+
+        /// <summary>Der Nutzer hat den Block losgelassen: Symbole gleich endgültig (mit Nachprüfung) anordnen.</summary>
+        public void EndBlockMove(FenceWindow window)
+        {
+            if (!_liveMoving.Remove(window))
+                return; // nur geklickt, nicht bewegt
+            DesktopFolderView.EndLiveMove(window);
+            if (_liveMoving.Count == 0)
+                _liveMoveTimer?.Stop();
+            // nach der Nachricht, die das Verschieben beendet – nicht mitten in der Fensterbehandlung
+            Dispatcher.BeginInvoke(() =>
+            {
+                MoveIconsWithBlocks(); // letzter Schritt für noch bewegte Blöcke
+                _layoutTimer?.Stop();
+                _layoutRetries = 0;
+                ApplyLayout();
+            });
+        }
+
         /// <summary>Legt die Symbole aller Blöcke kurz verzögert neu hinter die Blöcke.</summary>
         public void ScheduleLayout()
         {

@@ -834,6 +834,125 @@ namespace Blockx.Services
         }
 
         // ------------------------------------------------------------------
+        //  Mitziehen, während ein Block verschoben wird
+        // ------------------------------------------------------------------
+        //  Beim Verschieben sollen die verdeckten Symbole dem Block sofort folgen, sonst liegen sie
+        //  an der alten Stelle kurz frei. Die Symbole werden dafür einmal zu Beginn gesucht und dann
+        //  bei jedem Schritt nur noch versetzt – ohne Nachprüfung, die folgt nach dem Loslassen.
+
+        private sealed class LiveMove
+        {
+            public IntPtr ListView;
+            public readonly List<IntPtr> Pidls = new();
+            public readonly List<int> PathIndex = new();   // Index in der Pfadliste je PIDL
+            public readonly List<string> Paths = new();
+        }
+
+        private static readonly Dictionary<object, LiveMove> _liveMoves = new();
+
+        /// <summary>Sucht die Symbole eines Blocks einmal heraus, damit sie beim Verschieben schnell folgen.</summary>
+        /// <returns>false, wenn das gerade nicht geht (z. B. während der Messung der Koordinaten).</returns>
+        internal static bool BeginLiveMove(object owner, IReadOnlyList<string> paths)
+        {
+            EndLiveMove(owner);
+            if (paths.Count == 0 || _calibrating)
+                return false;
+            var view = GetView();
+            if (view == null)
+                return false;
+            var listView = GetListView(view);
+            if (listView == IntPtr.Zero)
+                return false;
+
+            var wanted = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < paths.Count; i++)
+                wanted.TryAdd(paths[i], i);
+
+            var move = new LiveMove { ListView = listView };
+            try
+            {
+                if (view.ItemCount(SVGIO_ALLVIEW, out int count) < 0)
+                    return false;
+                for (int i = 0; i < count && move.Pidls.Count < wanted.Count; i++)
+                {
+                    if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
+                        continue;
+                    string? key = null;
+                    if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
+                        && !string.IsNullOrEmpty(path))
+                        key = path;
+                    else if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
+                             && ShellItems.IsVirtual(name))
+                        key = name;
+
+                    if (key != null && wanted.TryGetValue(key, out int index))
+                    {
+                        move.Pidls.Add(pidl);
+                        move.PathIndex.Add(index);
+                        move.Paths.Add(key);
+                    }
+                    else
+                    {
+                        Marshal.FreeCoTaskMem(pidl);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Mitziehen der Desktop-Symbole konnte nicht vorbereitet werden", ex);
+                foreach (var pidl in move.Pidls)
+                    Marshal.FreeCoTaskMem(pidl);
+                _view = null;
+                return false;
+            }
+
+            if (move.Pidls.Count == 0)
+                return false;
+            _liveMoves[owner] = move;
+            return true;
+        }
+
+        /// <summary>
+        /// Setzt die Symbole des Blocks an neue Bildschirmplätze (linke obere Ecke).
+        /// <paramref name="screenTopLefts"/> gehört Eintrag für Eintrag zur Pfadliste aus <see cref="BeginLiveMove"/>.
+        /// </summary>
+        internal static void LiveMoveTo(object owner, IReadOnlyList<(int X, int Y)> screenTopLefts)
+        {
+            if (!_liveMoves.TryGetValue(owner, out var move) || _calibrating)
+                return;
+            var view = GetView();
+            if (view == null)
+                return;
+            try
+            {
+                var points = new NativeMethods.POINT[move.Pidls.Count];
+                for (int k = 0; k < move.Pidls.Count; k++)
+                {
+                    var (x, y) = screenTopLefts[move.PathIndex[k]];
+                    points[k] = ToView(new NativeMethods.POINT { X = x, Y = y }, move.ListView);
+                    // eine ältere Nachprüfung darf die Symbole nicht an die alte Stelle zurückholen
+                    _recheck.Remove(move.Paths[k]);
+                }
+                view.SelectAndPositionItems((uint)points.Length, move.Pidls.ToArray(), points, SVSI_POSITIONITEM);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Desktop-Symbole konnten nicht mitgezogen werden", ex);
+                EndLiveMove(owner);
+                _view = null;
+            }
+        }
+
+        /// <summary>Verschieben beendet: gemerkte Symbole freigeben.</summary>
+        internal static void EndLiveMove(object owner)
+        {
+            if (!_liveMoves.Remove(owner, out var move))
+                return;
+            foreach (var pidl in move.Pidls)
+                Marshal.FreeCoTaskMem(pidl);
+        }
+
+        // ------------------------------------------------------------------
         //  Desktop-Ansicht holen
         // ------------------------------------------------------------------
 
