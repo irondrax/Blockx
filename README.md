@@ -196,6 +196,7 @@ src/Blockx/
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
+  Services/DesktopListView    Sichtbare Symbolliste des Explorers direkt prüfen und setzen
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
@@ -306,5 +307,7 @@ src/Blockx/
     Desktop-Symbole der Blöcke verdeckt hinter ihren Blöcken, auf beiden Monitoren. Eine Datei aus einem Block
     auf den Desktop ziehen → liegt dort, wo losgelassen. Einen Block auf den anderen Monitor schieben → seine
     Symbole wandern mit. Monitor ab- und wieder anstecken → die Symbole landen wieder hinter den Blöcken.
+    Auch Symbole, die schon lange auf dem Desktop liegen (z. B. Spiele-Verknüpfungen), verschwinden. Bleibt eines
+    sichtbar, steht in `error.log` eine Zeile mit Ziel, Ansicht, Symbolliste und gleichnamigen Symbolen.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
