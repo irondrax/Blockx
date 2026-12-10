@@ -173,17 +173,9 @@ namespace Blockx.Views
                 }
             };
             Closed += (_, _) => ReleaseResources();
-            MouseMove += (_, e) =>
-            {
-                ContinueMove();
-                UpdateLiquidLight(e.GetPosition(this));
-            };
+            MouseMove += (_, _) => ContinueMove();
             MouseEnter += (_, _) => UpdatePrivacy();
-            MouseLeave += (_, _) =>
-            {
-                SchedulePrivacyUpdate();
-                ResetLiquidLight();
-            };
+            MouseLeave += (_, _) => SchedulePrivacyUpdate();
             DragEnter += (_, _) =>
             {
                 _dragHover = true;
@@ -887,13 +879,6 @@ namespace Blockx.Views
             TitleBar.CornerRadius = new CornerRadius(inner, inner, 0, 0);
             DropHighlight.CornerRadius = new CornerRadius(inner);
 
-            // Liquid Glass: Lichtkanten und Glanz
-            LiquidLayers.Visibility = a.LiquidGlass ? Visibility.Visible : Visibility.Collapsed;
-            LiquidSheen.CornerRadius = new CornerRadius(inner);
-            LiquidRim.CornerRadius = new CornerRadius(inner);
-            LiquidGlow.CornerRadius = new CornerRadius(Math.Max(0, inner - 1));
-            ResetLiquidLight();
-
             // Titelleiste
             TitleBar.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(a.TitleBarOpacity * 200), 0, 0, 0));
             Frame.BorderThickness = new Thickness(a.BorderOpacity > 0 ? 1 : 0);
@@ -1103,8 +1088,6 @@ namespace Blockx.Views
 
         // Zuletzt gebaute Ausschnitte – beim reinen Verschieben ändern sie sich nicht
         private (double W, double H, double R) _glassClipKey = (-1, -1, -1);
-        private (double W, double H, double R, double Ring) _lensClipKey = (-1, -1, -1, -1);
-        private double _lightAngle = double.NaN;
 
         /// <summary>
         /// Hält die unscharfe Ebene als fertiges Bild vor: die teure Unschärfe wird nur neu berechnet,
@@ -1138,15 +1121,12 @@ namespace Blockx.Views
             double pad = radius;              // in DIP – damit die Ränder nicht ausfransen
             double padPx = pad * dpi;         // in physischen Pixeln
 
-            bool liquid = _appearance.LiquidGlass;
-            var image = liquid ? wallpaper.VibrantImage ?? wallpaper.Image : wallpaper.Image;
-
             bool blurred = radius > 0.5;
             GlassRect.Margin = new Thickness(-pad);
             GlassBlur.Radius = radius;
             GlassRect.Effect = blurred ? GlassBlur : null;
             SetBlurCache(GlassRect, blurred, dpi);
-            GlassBrush.ImageSource = image;
+            GlassBrush.ImageSource = wallpaper.Image;
             GlassBrush.Viewbox = wallpaper.ToImageRect(
                 rect.Left - padPx, rect.Top - padPx,
                 rect.Right - rect.Left + 2 * padPx, rect.Bottom - rect.Top + 2 * padPx);
@@ -1160,86 +1140,7 @@ namespace Blockx.Views
                 GlassHost.Clip = clip;
                 _glassClipKey = (w, h, r);
             }
-            UpdateLens(liquid, wallpaper, image, rect, radius, dpi, w, h, r);
             GlassHost.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>
-        /// Liquid Glass: Ring am Rand, in dem der Hintergrund gestaucht erscheint – wie Licht, das an der
-        /// gewölbten Glaskante gebrochen wird. Weniger unscharf als die Glasfläche.
-        /// </summary>
-        private void UpdateLens(bool liquid, WallpaperImage wallpaper, ImageSource? image, NativeMethods.RECT rect,
-            double radius, double dpi, double w, double h, double cornerRadius)
-        {
-            double ring = Math.Clamp(Math.Min(w, h) * 0.06, 6, 12);
-            if (!liquid || w < 4 * ring || h < 4 * ring)
-            {
-                LensHost.Visibility = Visibility.Collapsed;
-                SetBlurCache(LensRect, false, dpi);
-                return;
-            }
-
-            double lensRadius = Math.Max(1.5, radius * 0.35);
-            double squeeze = ring * 1.5;                 // so viel mehr Hintergrund zeigt der Ring (gestaucht)
-            double outerPx = (lensRadius + squeeze) * dpi;
-
-            LensRect.Margin = new Thickness(-lensRadius);
-            LensBlur.Radius = lensRadius;
-            SetBlurCache(LensRect, true, dpi);
-            LensBrush.ImageSource = image;
-            LensBrush.Viewbox = wallpaper.ToImageRect(
-                rect.Left - outerPx, rect.Top - outerPx,
-                rect.Right - rect.Left + 2 * outerPx, rect.Bottom - rect.Top + 2 * outerPx);
-
-            if (_lensClipKey != (w, h, cornerRadius, ring))
-            {
-                var outer = new RectangleGeometry(new Rect(0, 0, w, h), cornerRadius, cornerRadius);
-                double innerRadius = Math.Max(0, cornerRadius - ring);
-                var inner = new RectangleGeometry(new Rect(ring, ring, w - 2 * ring, h - 2 * ring), innerRadius, innerRadius);
-                var clip = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);
-                clip.Freeze();
-                LensHost.Clip = clip;
-                _lensClipKey = (w, h, cornerRadius, ring);
-            }
-            LensHost.Visibility = Visibility.Visible;
-        }
-
-        /// <summary>Liquid Glass: die hellste Lichtkante zeigt zur Maus.</summary>
-        private void UpdateLiquidLight(Point mouse)
-        {
-            if (!_appearance.LiquidGlass || ActualWidth < 1 || ActualHeight < 1)
-                return;
-            double dx = (mouse.X - ActualWidth / 2) / (ActualWidth / 2);
-            double dy = (mouse.Y - ActualHeight / 2) / (ActualHeight / 2);
-            double length = Math.Sqrt(dx * dx + dy * dy);
-            if (length < 0.15)
-                return; // in der Mitte keine Richtung – Licht bleibt, wo es ist
-            // Nur bei spürbar anderer Richtung (> 4°) neu zeichnen, nicht bei jedem Mauspixel
-            double angle = Math.Atan2(dy, dx);
-            if (!double.IsNaN(_lightAngle))
-            {
-                double diff = Math.Abs(angle - _lightAngle);
-                if (Math.Min(diff, 2 * Math.PI - diff) < 4 * Math.PI / 180)
-                    return;
-            }
-            _lightAngle = angle;
-            dx /= length;
-            dy /= length;
-            SetLight(new Point(0.5 + dx * 0.5, 0.5 + dy * 0.5), new Point(0.5 - dx * 0.5, 0.5 - dy * 0.5));
-        }
-
-        private void ResetLiquidLight()
-        {
-            _lightAngle = double.NaN;
-            SetLight(new Point(0, 0), new Point(1, 1));
-        }
-
-        private void SetLight(Point start, Point end)
-        {
-            RimBrush.StartPoint = start;
-            RimBrush.EndPoint = end;
-            GlowBrush.StartPoint = start;
-            GlowBrush.EndPoint = end;
         }
 
         public void UpdateTitle()

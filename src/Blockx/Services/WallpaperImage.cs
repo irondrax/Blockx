@@ -42,28 +42,6 @@ namespace Blockx.Services
         /// <summary>Das Bild (eingefroren, darf von allen Fenstern genutzt werden).</summary>
         public BitmapSource? Image { get; private set; }
 
-        private BitmapSource? _vibrant;
-
-        /// <summary>
-        /// Das Bild mit kräftigeren Farben (für den Liquid-Glass-Stil). Wird erst bei Bedarf und
-        /// einmal je Bildwechsel aus den zwischengespeicherten Pixeln erzeugt.
-        /// </summary>
-        public BitmapSource? VibrantImage
-        {
-            get
-            {
-                if (_vibrant != null)
-                    return _vibrant;
-                var pixels = _pixels;
-                if (pixels == null || _pixelWidth <= 0 || _pixelHeight <= 0)
-                    return Image;
-                var vibrant = BitmapSource.Create(_pixelWidth, _pixelHeight, 96, 96, PixelFormats.Pbgra32, null,
-                    Vibrance.Apply(pixels), _pixelWidth * 4);
-                vibrant.Freeze();
-                return _vibrant = vibrant;
-            }
-        }
-
         private byte[]? _pixels;
         private int _pixelWidth;
         private int _pixelHeight;
@@ -230,7 +208,6 @@ namespace Blockx.Services
             _pixelWidth = width;
             _pixelHeight = height;
 
-            _vibrant = null;
             Image = bitmap;
             _signature = signature;
             return true;

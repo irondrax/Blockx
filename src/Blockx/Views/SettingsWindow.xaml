@@ -200,16 +200,6 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Stil" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="LiquidGlassBox" Click="LiquidGlassBox_Click"
-                                      Content="Liquid Glass – klares Glas mit Lichtkanten und Lichtbrechung am Rand (wie iOS 26)" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
-                                       Text="Kräftigere Farben hinter dem Glas, eine helle Lichtkante, die der Maus folgt, und ein Rand, an dem der Hintergrund um die Kante fließt. Beim Einschalten werden passende Werte für Deckkraft, Glaseffekt, Ecken, Rahmen und Titelleiste gesetzt – danach ist alles frei einstellbar." />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
                             <TextBlock Text="Hintergrund" Style="{StaticResource CardTitle}" />
                             <Grid Margin="0,2">
                                 <Grid.ColumnDefinitions>

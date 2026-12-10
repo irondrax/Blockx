@@ -55,9 +55,6 @@ angezeigt und lässt sich scrollen.
   Snapshots mit einer kleinen Vorschau; ein Klick stellt das Layout wieder her. *Jetzt Snapshot erstellen*
   sichert sofort. Vor jedem Wiederherstellen entsteht automatisch ein Snapshot „Vor dem Wiederherstellen“,
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
-- **Liquid Glass**: Einstellungen → *Design* → *Stil* – klares Glas wie bei iOS 26: kräftigere Farben
-  hinter dem Glas, eine helle Lichtkante mit Glanz, die der Maus folgt, und ein Rand, an dem der Hintergrund
-  gestaucht um die Kante fließt. Beim Einschalten werden passende Werte gesetzt, danach ist alles frei einstellbar.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
 - **Privatmodus**: Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*. Statt der Dateien
@@ -283,42 +280,38 @@ src/Blockx/
     Am unteren Rand ziehen → der Block endet immer unter einer ganzen Symbolzeile (auch mit leeren Zeilen
     darunter). Neben einem anderen Block → er rastet am Nachbarn ein. Mit <kbd>Strg</kbd> frei. In der
     Listen‑ oder Detailansicht rastet nur die Höhe zeilenweise.
-25. Einstellungen → *Design* → *Liquid Glass* anhaken → die Blöcke werden zu klarem Glas mit heller Lichtkante,
-    Glanz oben und einem Rand, an dem der Hintergrund gestaucht erscheint. Maus über einen Block bewegen → die
-    Lichtkante wandert zur Maus. Block über einen bunten Bereich des Hintergrundbilds ziehen → Farben und Rand
-    folgen. *Abbrechen* → das alte Design ist zurück.
-26. Einen Block neben normale Desktopsymbole legen → die Beschriftungen haben dieselbe Schrift, Größe, Schärfe
+25. Einen Block neben normale Desktopsymbole legen → die Beschriftungen haben dieselbe Schrift, Größe, Schärfe
     und denselben Schatten.
-27. Einstellungen öffnen, einen Regler verschieben, Fenster mit dem X schließen → Rückfrage. *Ja* → Änderung
+26. Einstellungen öffnen, einen Regler verschieben, Fenster mit dem X schließen → Rückfrage. *Ja* → Änderung
     bleibt; *Nein* → altes Design ist zurück; *Abbrechen* → Fenster bleibt offen. Ohne Änderung → keine Rückfrage.
-28. Task-Manager → *Details* → Blockx: Arbeitsspeicher nach einigen Minuten Leerlauf ist kleiner als bei 1.6.2.
-29. Einstellungen → *Doppelklick auf freien Desktop* aus → Doppelklick auf den Desktop tut nichts; wieder an →
+27. Task-Manager → *Details* → Blockx: Arbeitsspeicher nach einigen Minuten Leerlauf ist kleiner als bei 1.6.2.
+28. Einstellungen → *Doppelklick auf freien Desktop* aus → Doppelklick auf den Desktop tut nichts; wieder an →
     Doppelklick blendet die Blöcke aus und ein.
-30. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
-31. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
-32. Rechtsklick auf einen Block → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
+29. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
+30. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
+31. Rechtsklick auf einen Block → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
     herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
     umbenennen → bleibt im Block. Rechtsklick auf den Desktop → Neu → Ordner → erscheint im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
     *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
-33. Auf freier Fläche im Block ziehen → blaues Auswahlrechteck, berührte Dateien und Ordner werden markiert;
+32. Auf freier Fläche im Block ziehen → blaues Auswahlrechteck, berührte Dateien und Ordner werden markiert;
     der Block bewegt sich nicht. Bis unter den Block ziehen → die Liste scrollt mit. Mit <kbd>Strg</kbd> ziehen
     → Auswahl umkehren. Markierte Dateien zusammen herausziehen oder mit <kbd>Entf</kbd> löschen.
-34. Papierkorb vom Desktop in einen Block ziehen → erscheint im Block, das Desktop-Symbol liegt verdeckt dahinter.
+33. Papierkorb vom Desktop in einen Block ziehen → erscheint im Block, das Desktop-Symbol liegt verdeckt dahinter.
     Doppelklick öffnet ihn. Eine Datei auf den Papierkorb im Block ziehen → wird gelöscht, Symbol wird „voll“.
     Rechtsklick → *Papierkorb leeren* → Symbol wird „leer“. Papierkorb auf den freien Desktop ziehen → liegt wieder dort.
-35. Zehn Dateien vom Desktop in einen Block ziehen → keines ihrer Desktop-Symbole bleibt neben oder unter dem
+34. Zehn Dateien vom Desktop in einen Block ziehen → keines ihrer Desktop-Symbole bleibt neben oder unter dem
     Block sichtbar, auch nicht nach dem Verschieben des Blocks.
-36. Mit zwei Monitoren (einer links vom Hauptbildschirm): Blockx starten → nach wenigen Sekunden liegen die
+35. Mit zwei Monitoren (einer links vom Hauptbildschirm): Blockx starten → nach wenigen Sekunden liegen die
     Desktop-Symbole der Blöcke verdeckt hinter ihren Blöcken, auf beiden Monitoren. Eine Datei aus einem Block
     auf den Desktop ziehen → liegt dort, wo losgelassen. Einen Block auf den anderen Monitor schieben → seine
     Symbole wandern mit. Monitor ab- und wieder anstecken → die Symbole landen wieder hinter den Blöcken.
     Auch Symbole, die schon lange auf dem Desktop liegen (z. B. Spiele-Verknüpfungen), verschwinden. Bleibt eines
     sichtbar, steht in `error.log` eine Zeile mit Ziel, Ansicht, Symbolliste und gleichnamigen Symbolen.
-37. Eine Datei löschen, dann aus dem Papierkorb-Fenster in einen Block ziehen → sie liegt unter ihrem
+36. Eine Datei löschen, dann aus dem Papierkorb-Fenster in einen Block ziehen → sie liegt unter ihrem
     ursprünglichen Namen (nicht `$R…`) im Block, im Papierkorb ist sie verschwunden.
-38. Mit installiertem und laufendem Stardock Fences Blockx starten → Hinweis „Stardock Fences ist aktiv“ im
+37. Mit installiertem und laufendem Stardock Fences Blockx starten → Hinweis „Stardock Fences ist aktiv“ im
     Infobereich, `error.log` nennt den Fundort. Nach Deinstallation von Fences und Neustart kein Hinweis mehr.
-39. Einen Block mit vielen Dateien langsam über den Desktop ziehen und an der Ecke vergrößern → an der alten
+38. Einen Block mit vielen Dateien langsam über den Desktop ziehen und an der Ecke vergrößern → an der alten
     Stelle werden keine Desktop-Symbole sichtbar, auch nicht kurz; nach dem Loslassen bleibt alles verdeckt.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

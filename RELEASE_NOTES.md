@@ -8,3 +8,8 @@
 **Desktop-Symbole folgen dem Block sofort**
 - Beim Verschieben eines Blocks lagen die verdeckten Desktop-Symbole bisher kurz frei, bis du den Block losgelassen hattest und Blockx sie nachgezogen hat. Jetzt wandern sie schon während des Ziehens mit, ebenso beim Ändern der Größe.
 - Nach dem Loslassen ordnet Blockx die Symbole sofort endgültig an und prüft sie nach, ohne die bisherige Wartezeit.
+
+**Liquid Glass entfernt**
+- Der Stil „Liquid Glass“ ist nicht mehr in den Einstellungen unter *Design* zu finden. Die Blöcke nutzen wieder durchgehend den normalen Glaseffekt.
+- Wer Liquid Glass eingeschaltet hatte, behält seine Werte für Deckkraft, Glaseffekt, Ecken, Rahmen und Titelleiste. Nur Lichtkante, Glanz und der Rand mit Lichtbrechung entfallen.
+- Blockx braucht dadurch etwas weniger Speicher, weil die farbverstärkte Kopie des Hintergrundbilds nicht mehr erzeugt wird.
