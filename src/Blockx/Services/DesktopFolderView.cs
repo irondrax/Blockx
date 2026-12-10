@@ -314,7 +314,7 @@ namespace Blockx.Services
                     // Einmal je Sitzung nachsehen, ob das Symbol auch auf dem Bildschirm dort liegt
                     _screenChecked = true;
                     if (DisplayName(items[0].Pidl) is { } name)
-                        CheckOnScreen(listView, name, items[0].ListIndex, items[0].Screen, spacing);
+                        CheckOnScreen(listView, name, items[0].ListIndex, list != null && items[0].ListIndex >= 0, items[0].Screen, spacing);
                 }
 
                 if (failed.Count > 0)
@@ -656,7 +656,9 @@ namespace Blockx.Services
         /// Prüft über die Bedienungshilfe (UI Automation), wo das Symbol wirklich auf dem Bildschirm liegt –
         /// über seinen Platz in der Symbolliste, damit ein gleichnamiges Symbol nicht verwechselt wird.
         /// </summary>
-        private static void CheckOnScreen(IntPtr listView, string name, int listIndex, NativeMethods.POINT target, NativeMethods.POINT spacing)
+        /// <param name="listVerified">Die Symbolliste selbst hat das Symbol am Ziel gemeldet.</param>
+        private static void CheckOnScreen(IntPtr listView, string name, int listIndex, bool listVerified,
+            NativeMethods.POINT target, NativeMethods.POINT spacing)
         {
             string dpi = DpiInfo(listView);
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
@@ -695,7 +697,7 @@ namespace Blockx.Services
                         string message = $"Desktop-Symbole landen nicht hinter den Blöcken: „{name}“ soll bei ({target.X}, {target.Y}) liegen, " +
                                          $"liegt aber bei ({rect.Left:0}, {rect.Top:0}). Gleichnamige Symbole: {same.Count}" +
                                          (others.Length > 0 ? $", die anderen bei {others}" : "") + $". Listenindex {listIndex}. {dpi}";
-                        dispatcher?.BeginInvoke(() => ScreenMismatch(generation, message));
+                        dispatcher?.BeginInvoke(() => ScreenMismatch(generation, message, listVerified));
                     }
                 }
                 catch (Exception ex)
@@ -705,10 +707,18 @@ namespace Blockx.Services
             });
         }
 
-        private static void ScreenMismatch(int generation, string message)
+        private static void ScreenMismatch(int generation, string message, bool listVerified)
         {
             if (generation != _calibrationGeneration)
                 return; // die Umrechnung wurde inzwischen neu gemessen
+            if (listVerified)
+            {
+                // Die Symbolliste meldet das Symbol am Ziel, angezeigt wird es woanders:
+                // ein anderes Programm hat sich in den Explorer eingehängt
+                message += DesktopRivals.Current is { } rival
+                    ? $" Die Symbolliste meldet das Symbol am Ziel – {rival.Name} ({rival.Evidence}) zeigt es aber an seinem eigenen Platz an."
+                    : " Die Symbolliste meldet das Symbol am Ziel – ein anderes Programm (z. B. Stardock Fences) zeigt es aber an seinem eigenen Platz an.";
+            }
             LastProblem = message;
             Log.Error(message);
             ScreenProblemFound?.Invoke();

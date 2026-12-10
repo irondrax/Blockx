@@ -153,6 +153,7 @@ namespace Blockx
 
             DesktopFolderView.ScreenProblemFound += WarnPlacementProblem;
             DesktopFolderView.Calibrated += ScheduleLayout;
+            DesktopRivals.DetectAsync(OnRivalDetected);
             _desktop = new DesktopFiles(Dispatcher);
             _desktop.Renamed += OnDesktopItemRenamed;
             _desktop.Deleted += _ => RestartTimer(_pruneTimer);
@@ -941,8 +942,27 @@ namespace Blockx
             _placementWarned = true;
             string text = DesktopFolderView.IsElevated()
                 ? "Blockx läuft als Administrator und kann deshalb die Desktop-Symbole nicht hinter die Blöcke legen. Starte Blockx bitte ohne Administratorrechte."
-                : $"Einige Desktop-Symbole ließen sich nicht hinter die Blöcke legen. Details: {Path.Combine(SettingsStore.DataDirectory, "error.log")}";
+                : DesktopRivals.Current is { } rival
+                    ? RivalText(rival)
+                    : $"Einige Desktop-Symbole ließen sich nicht hinter die Blöcke legen. Details: {Path.Combine(SettingsStore.DataDirectory, "error.log")}";
             _tray?.ShowNotification("Desktop-Symbole bleiben sichtbar", text);
+        }
+
+        private static string RivalText(DesktopRivals.Finding rival) =>
+            $"{rival.Name} ist {(rival.Running ? "aktiv" : "installiert")} und bestimmt selbst, wo die Desktop-Symbole angezeigt werden – " +
+            $"Blockx kann sie deshalb nicht verdecken. Deinstalliere {rival.Name} (Einstellungen → Apps → Installierte Apps) und starte Windows neu.";
+
+        /// <summary>Ein Programm wie Stardock Fences läuft: gleich beim Start Bescheid geben.</summary>
+        private void OnRivalDetected(DesktopRivals.Finding? rival)
+        {
+            if (rival == null)
+                return;
+            Log.Error($"{rival.Name} gefunden ({rival.Evidence}). Es steuert die Desktop-Symbole selbst und kann sie sichtbar halten.");
+            if (rival.Running && !_placementWarned)
+            {
+                _placementWarned = true;
+                _tray?.ShowNotification($"{rival.Name} ist aktiv", RivalText(rival));
+            }
         }
 
         /// <summary>Tray: Alle freien Desktop-Symbole ordentlich anordnen, Block-Symbole bleiben verdeckt.</summary>

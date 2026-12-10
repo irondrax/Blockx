@@ -141,6 +141,10 @@ Gut zu wissen:
   Dadurch bleiben auch die verdeckten Desktop‑Symbole hinter einem Block unsichtbar. Wechselt das
   Hintergrundbild (auch per Diashow), passt sich der Effekt automatisch an.
 - Tray → *Desktop‑Symbole ordentlich anordnen* räumt die freien Desktop‑Symbole auf.
+- **Nicht zusammen mit Stardock Fences nutzen.** Fences hängt sich in den Explorer ein und zeigt die
+  Symbole, die es kennt, an seinen eigenen Plätzen an – Blockx kann sie dann nicht verdecken.
+  Blockx erkennt Fences und weist beim Start darauf hin. Abhilfe: Fences deinstallieren
+  (Einstellungen → Apps → Installierte Apps) und Windows neu starten.
 - Wer Blockx 1.0 genutzt hat: Dateien aus den alten Block‑Ordnern (`%USERPROFILE%\Blockx\…`)
   werden beim ersten Start automatisch zurück auf den Desktop verschoben und bleiben ihrem Block
   zugeordnet.
@@ -197,6 +201,7 @@ src/Blockx/
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
   Services/DesktopListView    Sichtbare Symbolliste des Explorers direkt prüfen und setzen
+  Services/DesktopRivals      Erkennt Stardock Fences (steuert die Desktop-Symbole selbst)
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
@@ -311,5 +316,7 @@ src/Blockx/
     sichtbar, steht in `error.log` eine Zeile mit Ziel, Ansicht, Symbolliste und gleichnamigen Symbolen.
 37. Eine Datei löschen, dann aus dem Papierkorb-Fenster in einen Block ziehen → sie liegt unter ihrem
     ursprünglichen Namen (nicht `$R…`) im Block, im Papierkorb ist sie verschwunden.
+38. Mit installiertem und laufendem Stardock Fences Blockx starten → Hinweis „Stardock Fences ist aktiv“ im
+    Infobereich, `error.log` nennt den Fundort. Nach Deinstallation von Fences und Neustart kein Hinweis mehr.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
