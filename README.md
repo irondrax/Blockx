@@ -27,8 +27,8 @@ angezeigt und lässt sich scrollen.
   anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
   (Ordner stehen immer oben, Namen werden „natürlich“ sortiert: *Datei2* vor *Datei10*).
-- **Frei anordnen** (je Block bzw. Tab): Rechtsklick → *Ansicht* → *Symbole frei anordnen*. Symbole lassen
-  sich dann an jede Stelle im Block ziehen und bleiben dort im Raster liegen, auch mit Lücken.
+- **Eigene Reihenfolge**: Symbole im Block per Ziehen an eine andere Stelle legen – eine Marke zeigt, wo sie
+  landen, die anderen rücken nach. Der Block wechselt dabei auf *Sortieren nach → Eigene Reihenfolge*.
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
 - **Ordner-Blöcke** (wie die *Folder Portals* von Fences): Ein Ordner-Block zeigt live den Inhalt
   eines beliebigen Ordners – z. B. *Downloads*, *Dokumente* oder ein Netzlaufwerk. Der Ordner bleibt
@@ -203,8 +203,7 @@ src/Blockx/
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Models/TypeRule          Regel: neue Dateien eines Typs in einen Block
   Services/FileTypes       Dateityp-Gruppen (Bilder, Dokumente …) und Regel-Auswahl
-  Services/FreeLayout      Rasterplätze für frei angeordnete Symbole
-  Views/FreeGridPanel      Legt frei angeordnete Symbole in ihre Rasterzellen
+  Services/CustomOrder     Eigene Reihenfolge: Umsortieren und Einfügen per Ziehen
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
   Services/DesktopListView    Sichtbare Symbolliste des Explorers direkt prüfen und setzen
@@ -330,11 +329,11 @@ src/Blockx/
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
     erst nach Abschluss des Downloads in A. Einstellungen → *Regeln nach Dateityp* → *Eigene Endungen* `.pdf`
     auf Block C → neue PDFs landen in C. Vorhandene Block-Inhalte bewegen sich dabei nicht.
-40. Rechtsklick auf einen Block → *Ansicht* → *Symbole frei anordnen*. Ein Symbol in eine Lücke unten rechts
-    ziehen → es bleibt dort, die anderen rücken nicht nach. Drei Symbole markieren und zusammen verschieben →
-    Form bleibt erhalten. Auf ein belegtes Feld ziehen → es weicht auf den nächsten freien Platz aus. Block
-    schmaler und wieder breiter machen → die Symbole kehren an ihre Plätze zurück. Blockx neu starten → alles
-    liegt wie vorher. Eine Datei von außen hineinziehen → sie landet, wo man loslässt. In einem Ordner-Block
-    dasselbe; eine Datei umbenennen → sie behält ihren Platz. *Sortieren nach → Name* → einmal neu sortiert.
+40. In einem Block ein Symbol zwischen zwei andere ziehen → eine Marke zeigt die Stelle, das Symbol landet dort,
+    die anderen rücken ohne Lücke nach, *Sortieren nach* zeigt *Eigene Reihenfolge*. Drei markierte Symbole
+    zusammen verschieben, auch in der Ansicht *Liste*. Blockx neu starten → Reihenfolge bleibt. Neue Datei → kommt
+    ans Ende. Datei aus einem anderen Block an eine bestimmte Stelle ziehen → landet dort. In einem Ordner-Block
+    dasselbe; eine Datei umbenennen → sie behält ihren Platz. *Sortieren nach → Name* sortiert wieder,
+    *Eigene Reihenfolge* stellt die eigene Ordnung wieder her.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

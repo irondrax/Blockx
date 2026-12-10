@@ -24,7 +24,7 @@ namespace Blockx.Views
     /// Die Dateien bleiben im Desktop-Ordner; ihre echten Desktop-Symbole liegen verdeckt hinter dem Block.
     /// Ein Ordner-Block zeigt stattdessen live den Inhalt eines beliebigen Ordners an.
     /// </summary>
-    public partial class FenceWindow : Window, IFreeLayoutHost
+    public partial class FenceWindow : Window
     {
         private readonly App _app;
         private readonly ObservableCollection<FenceItem> _items = new();
@@ -62,8 +62,6 @@ namespace Blockx.Views
         // Drag & Drop aus dem Block heraus
         private Point _dragStart;
         private FenceItem? _pressedItem;
-        private FenceItem? _dragAnchor;          // gezogenes Element (frei anordnen: Bezugspunkt)
-        private Point _dragStartInPanel;         // Mausposition beim Drücken, in der freien Anordnung
         private bool _deferSelection;
         private bool _isDraggingOut;
 
@@ -160,6 +158,7 @@ namespace Blockx.Views
             DragLeave += (_, _) =>
             {
                 DropHighlight.Visibility = Visibility.Collapsed;
+                InsertMarker.Visibility = Visibility.Collapsed;
                 SetBinDropTarget(null);
             };
             Drop += OnDrop;
@@ -653,8 +652,7 @@ namespace Blockx.Views
         private void PrepareItemSnapping()
         {
             _itemGrid = null;
-            // Frei angeordnet: Zeilen hängen von den Plätzen ab, nicht von der Anzahl – kein Einrasten
-            if (!_app.Settings.SnapSizeToItems || ItemsList.Items.Count == 0 || IsFreeArranged)
+            if (!_app.Settings.SnapSizeToItems || ItemsList.Items.Count == 0)
                 return;
             var viewer = FindChild<ScrollViewer>(ItemsList);
             if (viewer == null || viewer.ViewportWidth <= 0 || viewer.ViewportHeight <= 0)
@@ -985,8 +983,6 @@ namespace Blockx.Views
             Resources["ItemFontSize"] = a.FontSize;
             Resources["ItemLineHeight"] = lineHeight;
             Resources["ItemTextMaxHeight"] = lineHeight * 2 + 1;
-            // Zelle der freien Anordnung: Symbol + zwei Textzeilen + Innen-/Außenabstand und Rahmen
-            Resources["FreeCellHeight"] = iconSize + 4 + lineHeight * 2 + 1 + 6 + 2 + 2;
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;
@@ -1022,29 +1018,21 @@ namespace Blockx.Views
                     ItemsList.View = null;
                     ItemsList.ItemTemplate = (DataTemplate)FindResource("FenceItemTemplate");
                     ItemsList.ItemContainerStyle = (Style)FindResource("FenceItemContainer");
-                    ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource(IsFreeArranged ? "FreeItemsPanel" : "WrapItemsPanel");
+                    ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("WrapItemsPanel");
                     ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Disabled);
                     break;
             }
         }
 
         // ---------------------------------------------------------------------
-        //  Symbole frei anordnen
+        //  Eigene Reihenfolge (per Ziehen im Block)
         // ---------------------------------------------------------------------
 
-        /// <summary>Werden die Symbole dieses Tabs gerade frei angeordnet?</summary>
-        private bool IsFreeArranged => Tab.FreeArrange && Tab.View == ViewMode.Icons;
+        /// <summary>In „Symbole“ und „Liste“ lässt sich per Ziehen umsortieren (Details sortiert per Spaltenkopf).</summary>
+        private bool CanReorder => Tab.View != ViewMode.Details;
 
-        private FreeGridPanel? FreePanel => IsFreeArranged ? FindChild<FreeGridPanel>(ItemsList) : null;
-
-        private void SetFreeArrange(bool free)
-        {
-            Tab.FreeArrange = free;
-            // Beim Einschalten von der jetzigen Reihenfolge ausgehen, nicht von alten Plätzen
-            Tab.Positions.Clear();
-            ApplyView();
-            _app.SaveSettings();
-        }
+        /// <summary>Bis wann im Ordner-Block nichts aus der Reihenfolge entfernt wird (Kopieren läuft evtl. noch).</summary>
+        private DateTime _keepOrderUntil;
 
         /// <summary>Gehört das Element zum gerade gezeigten Inhalt dieses Tabs?</summary>
         private bool IsShownHere(string path) =>
@@ -1052,89 +1040,136 @@ namespace Blockx.Views
                 ? _currentFolder != null && FileOps.IsSamePath(Path.GetDirectoryName(path.TrimEnd('\\', '/')), _currentFolder)
                 : Tab.Items.Contains(path, StringComparer.OrdinalIgnoreCase);
 
-        (int Col, int Row)? IFreeLayoutHost.StoredCell(object item) =>
-            item is FenceItem fenceItem && Tab.Positions.TryGetValue(fenceItem.Path, out var cell) ? (cell.Col, cell.Row) : null;
-
-        void IFreeLayoutHost.CellsAssigned(IReadOnlyList<(object Item, (int Col, int Row) Cell)> assigned)
+        /// <summary>Ersetzt die Reihenfolge des gezeigten Inhalts (in Ordner-Blöcken nur die des gezeigten Ordners).</summary>
+        private void SetShownOrder(IEnumerable<string> order)
         {
-            if (!IsFreeArranged)
+            var list = order.ToList();
+            var set = new HashSet<string>(list, StringComparer.OrdinalIgnoreCase);
+            Tab.CustomOrder = Tab.CustomOrder
+                .Where(p => !set.Contains(p) && !IsShownHere(p))
+                .Concat(list)
+                .ToList();
+        }
+
+        /// <summary>Pfade vergessen, die nicht mehr in diesem Tab sind.</summary>
+        private void PruneOrder(IReadOnlyCollection<FenceItem> listed)
+        {
+            if (Tab.CustomOrder.Count == 0)
                 return;
-            bool changed = false;
-            foreach (var (item, cell) in assigned)
+            int removed;
+            if (Tab.IsPortal)
             {
-                if (item is FenceItem fenceItem && IsShownHere(fenceItem.Path))
-                {
-                    Tab.Positions[fenceItem.Path] = new GridCell(cell.Col, cell.Row);
-                    changed = true;
-                }
+                if (DateTime.Now < _keepOrderUntil)
+                    return;
+                var present = new HashSet<string>(listed.Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
+                removed = Tab.CustomOrder.RemoveAll(p => IsShownHere(p) && !present.Contains(p));
             }
-            if (changed)
+            else
+            {
+                var items = new HashSet<string>(Tab.Items, StringComparer.OrdinalIgnoreCase);
+                removed = Tab.CustomOrder.RemoveAll(p => !items.Contains(p));
+            }
+            if (removed > 0)
                 _app.SaveSettingsDelayed();
         }
 
-        /// <summary>Plätze von Elementen vergessen, die nicht mehr in diesem Tab sind.</summary>
-        private void PrunePositions(IReadOnlyCollection<FenceItem> shown)
+        /// <summary>Umbenannt: Platz in der eigenen Reihenfolge mitnehmen.</summary>
+        public void RenameInOrder(string oldPath, string newPath)
         {
-            if (Tab.Positions.Count == 0)
-                return;
-            var present = new HashSet<string>(shown.Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
-            var stale = Tab.Positions.Keys
-                .Where(path => !present.Contains(path)
-                               && (!Tab.IsPortal || IsShownHere(path))) // in Ordner-Blöcken: nur im gezeigten Ordner
-                .ToList();
-            foreach (var path in stale)
-                Tab.Positions.Remove(path);
-            if (stale.Count > 0)
+            foreach (var tab in Config.Tabs)
+            {
+                int index = tab.CustomOrder.FindIndex(p => string.Equals(p, oldPath, StringComparison.OrdinalIgnoreCase));
+                if (index < 0)
+                    continue;
+                tab.CustomOrder[index] = newPath;
                 _app.SaveSettingsDelayed();
+            }
         }
 
         /// <summary>
-        /// Innerhalb des Blocks gezogen: die markierten Elemente an die neue Stelle legen. Alle übrigen
-        /// behalten ihren angezeigten Platz.
+        /// Einfügestelle unter einem Punkt (in Koordinaten der Liste) und das Rechteck der Marke dafür.
+        /// Symbole: in der Zeile unter dem Punkt vor oder hinter das nächste Symbol. Liste: über oder unter die Zeile.
         /// </summary>
-        private void MoveSelectedTo(Point dropInPanel)
+        private (int Index, Rect Marker)? InsertionAt(Point point)
         {
-            var panel = FreePanel;
-            var anchor = _dragAnchor;
-            if (panel == null || anchor == null || panel.ShownCell(anchor) is not { } anchorCell)
-                return;
-
-            var grab = _dragStartInPanel - panel.CellOrigin(anchorCell);
-            var target = panel.NearestCell(dropInPanel - grab);
-            int dCol = target.Col - anchorCell.Col, dRow = target.Row - anchorCell.Row;
-            if (dCol == 0 && dRow == 0)
-                return;
-
-            var moving = ItemsList.SelectedItems.Cast<FenceItem>().Where(i => panel.ShownCell(i) != null).ToList();
-            var others = _items.Where(i => !moving.Contains(i) && panel.ShownCell(i) != null).ToList();
-            var cells = FreeLayout.Move(others.Select(i => panel.ShownCell(i)!.Value), moving.Select(i => panel.ShownCell(i)!.Value).ToList(),
-                dCol, dRow, panel.Columns);
-
-            // Was man sieht, wird gespeichert – auch Symbole, die bei schmalem Block nachgerückt sind
-            foreach (var item in others)
+            var boxes = new List<(int Index, Rect Bounds)>();
+            for (int i = 0; i < _items.Count; i++)
             {
-                var cell = panel.ShownCell(item)!.Value;
-                Tab.Positions[item.Path] = new GridCell(cell.Col, cell.Row);
+                if (ItemsList.ItemContainerGenerator.ContainerFromIndex(i) is ListBoxItem container && container.IsVisible)
+                    boxes.Add((i, container.TransformToAncestor(ItemsList).TransformBounds(new Rect(container.RenderSize))));
             }
-            for (int i = 0; i < moving.Count; i++)
-                Tab.Positions[moving[i].Path] = new GridCell(cells[i].Col, cells[i].Row);
-            panel.InvalidateMeasure();
-            _app.SaveSettingsDelayed();
+            if (boxes.Count == 0)
+                return null;
+
+            const double thickness = 2;
+            if (Tab.View == ViewMode.List)
+            {
+                foreach (var (index, b) in boxes)
+                {
+                    if (point.Y < b.Top + b.Height / 2)
+                        return (index, new Rect(b.Left, b.Top - thickness / 2, b.Width, thickness));
+                }
+                var lastRow = boxes[^1];
+                return (lastRow.Index + 1, new Rect(lastRow.Bounds.Left, lastRow.Bounds.Bottom - thickness / 2, lastRow.Bounds.Width, thickness));
+            }
+
+            // Zeilen des Umbruchs: Elemente mit gleicher Oberkante
+            var rows = boxes.GroupBy(b => Math.Round(b.Bounds.Top)).OrderBy(g => g.Key).Select(g => g.OrderBy(b => b.Bounds.Left).ToList()).ToList();
+            var row = rows.LastOrDefault(r => r[0].Bounds.Top <= point.Y) ?? rows[0];
+            if (row == rows[^1] && point.Y > row.Max(b => b.Bounds.Bottom))
+            {
+                // unter der letzten Zeile: ans Ende
+                var last = boxes[^1];
+                return (last.Index + 1, new Rect(last.Bounds.Right - thickness / 2, last.Bounds.Top, thickness, last.Bounds.Height));
+            }
+            double height = row.Max(b => b.Bounds.Height);
+            foreach (var (index, b) in row)
+            {
+                if (point.X < b.Left + b.Width / 2)
+                    return (index, new Rect(b.Left - thickness / 2, b.Top, thickness, height));
+            }
+            var end = row[^1];
+            return (end.Index + 1, new Rect(end.Bounds.Right - thickness / 2, end.Bounds.Top, thickness, height));
         }
 
-        /// <summary>Neu abgelegte Dateien dort einordnen, wo sie losgelassen wurden.</summary>
-        private void PlaceDropped(IReadOnlyList<string> paths, Point? dropInPanel)
+        /// <summary>Zeigt die Einfügemarke (null = verstecken).</summary>
+        private void ShowInsertMarker(Rect? marker)
         {
-            var panel = FreePanel;
-            if (panel == null || dropInPanel is not { } point || paths.Count == 0)
+            if (marker is not { } r || r.IsEmpty)
+            {
+                InsertMarker.Visibility = Visibility.Collapsed;
                 return;
-            var set = new HashSet<string>(paths, StringComparer.OrdinalIgnoreCase);
-            var occupied = panel.Shown
-                .Where(kv => kv.Key is FenceItem item && !set.Contains(item.Path))
-                .Select(kv => kv.Value);
-            var cells = FreeLayout.PlaceNear(occupied, panel.CellAt(point), paths.Count, panel.Columns);
-            for (int i = 0; i < paths.Count; i++)
-                Tab.Positions[paths[i]] = new GridCell(cells[i].Col, cells[i].Row);
+            }
+            Canvas.SetLeft(InsertMarker, r.X);
+            Canvas.SetTop(InsertMarker, r.Y);
+            InsertMarker.Width = r.Width;
+            InsertMarker.Height = r.Height;
+            InsertMarker.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>Im Block gezogen: die markierten Elemente an die Einfügestelle legen.</summary>
+        private void ReorderSelected(int insertIndex)
+        {
+            var shown = _items.Select(i => i.Path).ToList();
+            var moving = ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path).ToList();
+            if (moving.Count == 0)
+                return;
+            var order = CustomOrder.Move(shown, moving, insertIndex);
+            if (Tab.SortBy == SortMode.Custom && order.SequenceEqual(shown, StringComparer.OrdinalIgnoreCase))
+                return;
+            SetShownOrder(order);
+            Tab.SortBy = SortMode.Custom;
+            _app.SaveSettings();
+            Refresh();
+        }
+
+        /// <summary>Von außen abgelegte Elemente an der Einfügestelle eintragen (nur bei eigener Reihenfolge).</summary>
+        private void InsertDropped(IReadOnlyList<string> paths, int? insertIndex)
+        {
+            if (insertIndex is not int index || paths.Count == 0 || Tab.SortBy != SortMode.Custom)
+                return;
+            SetShownOrder(CustomOrder.Insert(_items.Select(i => i.Path).ToList(), paths, index));
+            _keepOrderUntil = DateTime.Now.AddSeconds(30);
             _app.SaveSettingsDelayed();
         }
 
@@ -1441,8 +1476,10 @@ namespace Blockx.Views
                 emptyText = "Dateien hierher ziehen";
             }
 
-            var sorted = FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
-            PrunePositions(sorted);
+            var sorted = Tab.SortBy == SortMode.Custom
+                ? CustomOrder.Apply(FenceItem.Sort(list, SortMode.Name, false), i => i.Path, Tab.CustomOrder)
+                : FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
+            PruneOrder(list);
             if (onlyIfChanged && !_scrollToTop && EmptyHint.Text == emptyText && FenceItem.SameContent(_items, sorted))
                 return;
 
@@ -1554,7 +1591,7 @@ namespace Blockx.Views
                 watcher.Deleted += OnFolderChanged;
                 watcher.Changed += OnFolderChanged;
                 watcher.Renamed += OnFolderChanged;
-                watcher.Renamed += (_, e) => Dispatcher.InvokeAsync(() => MovePosition(e.OldFullPath, e.FullPath));
+                watcher.Renamed += (_, e) => Dispatcher.InvokeAsync(() => RenameInOrder(e.OldFullPath, e.FullPath));
                 watcher.Error += (_, _) => Dispatcher.InvokeAsync(() =>
                 {
                     StopWatching();
@@ -1576,19 +1613,6 @@ namespace Blockx.Views
         }
 
         private void OnFolderChanged(object sender, FileSystemEventArgs e) => Dispatcher.InvokeAsync(ScheduleRefresh);
-
-        /// <summary>Umbenannt: Platz in der freien Anordnung mitnehmen.</summary>
-        public void MovePosition(string oldPath, string newPath)
-        {
-            foreach (var tab in Config.Tabs)
-            {
-                if (tab.Positions.Remove(oldPath, out var cell))
-                {
-                    tab.Positions[newPath] = cell;
-                    _app.SaveSettingsDelayed();
-                }
-            }
-        }
 
         private void StopWatching()
         {
@@ -1794,10 +1818,10 @@ namespace Blockx.Views
                     ? DragDropEffects.Move
                     : DragDropEffects.None;
 
-            // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht) –
-            // außer die Symbole sind frei angeordnet: dann wird innerhalb des Blocks umgelegt
+            // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht)
+            // Innerhalb desselben Tabs: umsortieren (in „Symbole“ und „Liste“)
             if (IsMovingWithinBlock)
-                return IsFreeArranged && e.AllowedEffects.HasFlag(DragDropEffects.Move) ? DragDropEffects.Move : DragDropEffects.None;
+                return CanReorder && e.AllowedEffects.HasFlag(DragDropEffects.Move) ? DragDropEffects.Move : DragDropEffects.None;
             if (Tab.IsPortal)
             {
                 // Systemsymbole lassen sich nicht in einen Ordner kopieren
@@ -1871,12 +1895,17 @@ namespace Blockx.Views
             DropHighlight.Visibility = e.Effects == DragDropEffects.None || bin != null || IsMovingWithinBlock
                 ? Visibility.Collapsed
                 : Visibility.Visible;
+            // Einfügemarke: beim Umsortieren und beim Hineinziehen in einen Block mit eigener Reihenfolge
+            bool marker = e.Effects != DragDropEffects.None && bin == null && CanReorder
+                          && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom);
+            ShowInsertMarker(marker ? InsertionAt(e.GetPosition(ItemsList))?.Marker : null);
             e.Handled = true;
         }
 
         private void OnDrop(object sender, DragEventArgs e)
         {
             DropHighlight.Visibility = Visibility.Collapsed;
+            InsertMarker.Visibility = Visibility.Collapsed;
             SetBinDropTarget(null);
             var effect = GetDropEffect(e);
             bool onRecycleBin = RecycleBinUnder(e) != null;
@@ -1900,26 +1929,26 @@ namespace Blockx.Views
                 return;
             }
 
-            Point? dropPoint = FreePanel is { } panel ? e.GetPosition(panel) : null;
+            int? insertAt = CanReorder ? InsertionAt(e.GetPosition(ItemsList))?.Index : null;
             if (IsMovingWithinBlock)
             {
-                // Frei angeordnet: innerhalb des Blocks umgelegt
-                if (dropPoint is { } point)
-                    MoveSelectedTo(point);
+                // Im Block umsortiert
+                if (insertAt is int index)
+                    ReorderSelected(index);
                 return;
             }
 
             // Wir melden der Quelle „nichts passiert“ (Effects = None), damit z. B. der Desktop
             // die Datei nicht selbst verschiebt. Die eigentliche Arbeit folgt nach dem Drag-Vorgang.
             bool copy = effect == DragDropEffects.Copy;
-            Dispatcher.BeginInvoke(() => AcceptFiles(files, copy, dropPoint));
+            Dispatcher.BeginInvoke(() => AcceptFiles(files, copy, insertAt));
         }
 
         /// <summary>
         /// Wie bei Fences: Dateien, die schon auf dem Desktop liegen, werden nur dem Block zugeordnet.
         /// Dateien aus anderen Ordnern werden zuerst auf den Desktop verschoben (Strg = kopiert).
         /// </summary>
-        private void AcceptFiles(string[] files, bool copy, Point? dropPoint = null)
+        private void AcceptFiles(string[] files, bool copy, int? insertAt = null)
         {
             if (Tab.IsPortal)
             {
@@ -1928,7 +1957,7 @@ namespace Blockx.Views
                 {
                     var real = files.Where(f => !ShellItems.IsVirtual(f)).ToList();
                     var folder = _currentFolder;
-                    PlaceDropped(real.Select(f => Path.Combine(folder, FileOps.TargetName(f))).ToList(), dropPoint);
+                    InsertDropped(real.Select(f => Path.Combine(folder, FileOps.TargetName(f))).ToList(), insertAt);
                     FileOps.TransferInto(real, folder, copy);
                 }
                 ScheduleRefresh();
@@ -1955,7 +1984,7 @@ namespace Blockx.Views
                         toAssign.Add(target);
                 }
             }
-            PlaceDropped(toAssign, dropPoint);
+            InsertDropped(toAssign, insertAt);
             _app.Assign(toAssign, this);
         }
 
@@ -1967,8 +1996,6 @@ namespace Blockx.Views
         {
             _dragStart = e.GetPosition(this);
             _pressedItem = ItemFromSource(e.OriginalSource);
-            if (FreePanel is { } freePanel)
-                _dragStartInPanel = e.GetPosition(freePanel);
             _deferSelection = false;
 
             if (_pressedItem == null)
@@ -2035,7 +2062,6 @@ namespace Blockx.Views
 
             _isDraggingOut = true;
             _dragSourceTab = Config.ActiveTab;
-            _dragAnchor = pressed;
             try
             {
                 DragDrop.DoDragDrop(ItemsList, data, DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
@@ -2060,7 +2086,6 @@ namespace Blockx.Views
             {
                 _isDraggingOut = false;
                 _dragSourceTab = -1;
-                _dragAnchor = null;
                 SchedulePrivacyUpdate();
             }
             ScheduleRefresh();
@@ -2444,14 +2469,6 @@ namespace Blockx.Views
             view.Items.Add(ViewEntry("Liste", ViewMode.List));
             view.Items.Add(ViewEntry("Details", ViewMode.Details));
             view.Items.Add(new Separator());
-            var free = MenuEntry("Symbole frei anordnen", () => SetFreeArrange(!Tab.FreeArrange), Tab.View == ViewMode.Icons);
-            free.IsCheckable = true;
-            free.IsChecked = Tab.FreeArrange && Tab.View == ViewMode.Icons;
-            free.ToolTip = Tab.View == ViewMode.Icons
-                ? "Symbole an eine beliebige Stelle im Block ziehen – sie bleiben dort liegen, auch mit Lücken dazwischen."
-                : "Nur in der Ansicht „Symbole“.";
-            ToolTipService.SetShowOnDisabled(free, true);
-            view.Items.Add(free);
             var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader),
                 Tab.View == ViewMode.Details);
             header.IsCheckable = true;
@@ -2497,6 +2514,9 @@ namespace Blockx.Views
             sort.Items.Add(SortEntry("Typ", SortMode.Type));
             sort.Items.Add(SortEntry("Änderungsdatum", SortMode.Date));
             sort.Items.Add(SortEntry("Größe", SortMode.Size));
+            var custom = SortEntry("Eigene Reihenfolge", SortMode.Custom);
+            custom.ToolTip = "Symbole im Block an die gewünschte Stelle ziehen – die anderen rücken nach.";
+            sort.Items.Add(custom);
             sort.Items.Add(new Separator());
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
@@ -2611,11 +2631,12 @@ namespace Blockx.Views
         {
             var entry = MenuEntry(header, () =>
             {
+                // Eigene Reihenfolge: gespeicherte Ordnung, Neues in der jetzigen Reihenfolge dahinter
+                if (mode == SortMode.Custom && Tab.SortBy != SortMode.Custom)
+                    SetShownOrder(CustomOrder.Apply(_items.Select(i => i.Path).ToList(), p => p, Tab.CustomOrder));
                 Tab.SortBy = mode;
-                Tab.Positions.Clear(); // frei angeordnet: einmal neu sortiert auslegen
                 _app.SaveSettings();
                 Refresh();
-                FreePanel?.InvalidateMeasure();
             });
             entry.IsCheckable = true;
             entry.IsChecked = Tab.SortBy == mode;
@@ -2627,13 +2648,11 @@ namespace Blockx.Views
             var entry = MenuEntry(header, () =>
             {
                 Tab.SortDescending = descending;
-                Tab.Positions.Clear();
                 _app.SaveSettings();
                 Refresh();
-                FreePanel?.InvalidateMeasure();
-            });
+            }, Tab.SortBy != SortMode.Custom);
             entry.IsCheckable = true;
-            entry.IsChecked = Tab.SortDescending == descending;
+            entry.IsChecked = Tab.SortDescending == descending && Tab.SortBy != SortMode.Custom;
             return entry;
         }
 
