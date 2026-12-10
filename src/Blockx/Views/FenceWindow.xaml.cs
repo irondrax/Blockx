@@ -1883,10 +1883,11 @@ namespace Blockx.Views
             if (external.Count > 0)
             {
                 var desktop = DesktopFiles.UserDesktop;
+                // Zielnamen vorher bestimmen – aus dem Papierkorb Gezogenes heißt danach wieder wie früher
+                var targets = external.Select(source => Path.Combine(desktop, FileOps.TargetName(source))).ToList();
                 FileOps.TransferInto(external, desktop, copy);
-                foreach (var source in external)
+                foreach (var target in targets)
                 {
-                    var target = Path.Combine(desktop, Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar)));
                     if (DesktopFiles.Exists(target))
                         toAssign.Add(target);
                 }

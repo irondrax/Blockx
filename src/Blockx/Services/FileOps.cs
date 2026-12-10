@@ -12,6 +12,18 @@ namespace Blockx.Services
     /// </summary>
     public static class FileOps
     {
+        /// <summary>
+        /// Name, den ein Eintrag im Zielordner bekommt. Aus dem Papierkorb gezogene Dateien heißen intern
+        /// $R…; sie bekommen ihren ursprünglichen Namen zurück.
+        /// </summary>
+        public static string TargetName(string source)
+        {
+            var trimmed = source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (RecycleBinEntry.IsRecycledItem(trimmed) && RecycleBinEntry.OriginalName(trimmed) is { } original)
+                return original;
+            return Path.GetFileName(trimmed);
+        }
+
         /// <summary>Verschiebt (oder kopiert) Dateien/Ordner in den Zielordner.</summary>
         /// <returns>Anzahl der erfolgreich verarbeiteten Einträge.</returns>
         public static int TransferInto(IEnumerable<string> sources, string targetFolder, bool copy)
@@ -33,7 +45,8 @@ namespace Blockx.Services
                 if (Directory.Exists(source) && IsSubPathOf(targetFolder, source))
                     continue;
 
-                var destination = Path.Combine(targetFolder, Path.GetFileName(source));
+                bool fromRecycleBin = RecycleBinEntry.IsRecycledItem(source);
+                var destination = Path.Combine(targetFolder, TargetName(source));
                 try
                 {
                     if (Directory.Exists(source))
@@ -54,6 +67,9 @@ namespace Blockx.Services
                     {
                         continue;
                     }
+                    // wiederhergestellt: Eintrag im Papierkorb vollständig entfernen
+                    if (fromRecycleBin && !copy && !File.Exists(source) && !Directory.Exists(source))
+                        RecycleBinEntry.DeleteInfo(source);
                     done++;
                 }
                 catch (OperationCanceledException)

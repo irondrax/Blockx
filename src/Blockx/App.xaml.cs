@@ -124,6 +124,7 @@ namespace Blockx
 
             MigrateFromFolders();
             MigrateAppearance();
+            RestoreRecycledNames();
             CleanUpAssignments();
 
             Wallpaper = new WallpaperImage(Dispatcher);
@@ -613,6 +614,52 @@ namespace Blockx
         }
 
         /// <summary>Entfernt Einträge, die es nicht mehr gibt, und Doppelungen zwischen Blöcken.</summary>
+        /// <summary>
+        /// Ältere Versionen haben aus dem Papierkorb gezogene Dateien unter ihrem internen Namen ($R…)
+        /// auf den Desktop gelegt. Solche Dateien bekommen ihren ursprünglichen Namen zurück.
+        /// </summary>
+        private void RestoreRecycledNames()
+        {
+            string? sid = null;
+            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => !t.IsPortal))
+            {
+                for (int i = 0; i < tab.Items.Count; i++)
+                {
+                    var path = tab.Items[i];
+                    if (!RecycleBinEntry.HasInternalName(path) || !DesktopFiles.IsOnDesktop(path))
+                        continue;
+                    try
+                    {
+                        bool isFolder = Directory.Exists(path);
+                        if (!isFolder && !File.Exists(path))
+                            continue;
+                        sid ??= System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+                        var root = Path.GetPathRoot(path);
+                        if (sid == null || string.IsNullOrEmpty(root))
+                            return;
+                        // so hieß der Eintrag im Papierkorb – dort liegt noch seine Info-Datei
+                        var recycled = Path.Combine(root, "$Recycle.Bin", sid, Path.GetFileName(path));
+                        var original = RecycleBinEntry.OriginalName(recycled);
+                        if (original == null)
+                            continue;
+                        var target = Path.Combine(Path.GetDirectoryName(path)!, original);
+                        if (File.Exists(target) || Directory.Exists(target))
+                            continue; // Name schon vergeben – lieber nichts überschreiben
+                        if (isFolder)
+                            Directory.Move(path, target);
+                        else
+                            File.Move(path, target);
+                        tab.Items[i] = target;
+                        RecycleBinEntry.DeleteInfo(recycled);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error($"Ursprünglicher Name für {path} konnte nicht wiederhergestellt werden", ex);
+                    }
+                }
+            }
+        }
+
         private void CleanUpAssignments()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

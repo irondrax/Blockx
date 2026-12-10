@@ -309,5 +309,7 @@ src/Blockx/
     Symbole wandern mit. Monitor ab- und wieder anstecken → die Symbole landen wieder hinter den Blöcken.
     Auch Symbole, die schon lange auf dem Desktop liegen (z. B. Spiele-Verknüpfungen), verschwinden. Bleibt eines
     sichtbar, steht in `error.log` eine Zeile mit Ziel, Ansicht, Symbolliste und gleichnamigen Symbolen.
+37. Eine Datei löschen, dann aus dem Papierkorb-Fenster in einen Block ziehen → sie liegt unter ihrem
+    ursprünglichen Namen (nicht `$R…`) im Block, im Papierkorb ist sie verschwunden.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
