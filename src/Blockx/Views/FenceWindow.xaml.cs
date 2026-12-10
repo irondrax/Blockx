@@ -344,6 +344,7 @@ namespace Blockx.Views
             {
                 case NativeMethods.WM_ENTERSIZEMOVE:
                     _userMoving = true;
+                    _app.OnBlockMoving(this); // Symbole weg, bevor die Kante sich bewegt
                     NativeMethods.GetWindowRect(hwnd, out _moveStartRect);
                     PrepareSnapping();
                     PrepareItemSnapping();
@@ -747,6 +748,10 @@ namespace Blockx.Views
             _movePending = true;
             _moveActive = false;
             CaptureMouse();
+            // Desktop-Symbole schon beim Drücken der Maustaste wegräumen – bis der Block sich bewegt,
+            // hat der Explorer sie längst nicht mehr auf dem Bildschirm. Ein bloßer Klick legt sie
+            // beim Loslassen wieder hinter den Block (unsichtbar).
+            _app.OnBlockMoving(this);
         }
 
         private void ContinueMove()
@@ -805,8 +810,7 @@ namespace Blockx.Views
             if (IsMouseCaptured)
                 ReleaseMouseCapture();
             SchedulePrivacyUpdate();
-            if (wasActive)
-                _app.EndBlockMove(this);
+            _app.EndBlockMove(this); // auch nach einem bloßen Klick: Symbole zurück hinter den Block
 
             if (wasActive && commit && NativeMethods.GetWindowRect(_hwnd, out var end)
                 && (end.Left != _moveWindowStart.Left || end.Top != _moveWindowStart.Top))

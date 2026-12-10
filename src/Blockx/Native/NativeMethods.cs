@@ -418,6 +418,14 @@ namespace Blockx.Native
         public static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
 
         // ---------- Symbolliste des Explorers (prozessübergreifend) ----------
+        public const uint RDW_UPDATENOW = 0x0100;
+        public const uint RDW_ALLCHILDREN = 0x0080;
+        public const int WM_NULL = 0x0000;
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+
         public const int SM_XVIRTUALSCREEN = 76;
         public const int SM_YVIRTUALSCREEN = 77;
         public const int SM_CXVIRTUALSCREEN = 78;

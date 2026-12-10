@@ -990,7 +990,10 @@ namespace Blockx.Services
                 // in der sichtbaren Symbolliste nachsehen, ob sie wirklich außerhalb liegen
                 list = OpenList(move.ListView);
                 if (list == null)
+                {
+                    PaintNow(move.ListView);
                     return true; // nicht prüfbar – die Desktop-Ansicht hat die Plätze angenommen
+                }
                 var listOffset = _listOffset ?? WindowOffset(move.ListView);
                 int count = list.Count;
                 for (int k = 0; k < move.Pidls.Count; k++)
@@ -1008,6 +1011,7 @@ namespace Blockx.Services
                         return false;
                     }
                 }
+                PaintNow(move.ListView);
                 return true;
             }
             catch (Exception ex)
@@ -1020,6 +1024,20 @@ namespace Blockx.Services
             {
                 list?.Dispose();
             }
+        }
+
+        /// <summary>
+        /// Lässt den Explorer die Desktop-Symbole sofort neu zeichnen und wartet darauf. Sonst zeigt der
+        /// Bildschirm die weggelegten Symbole noch, bis der Explorer von selbst dazu kommt – beim ersten
+        /// Mal kann das einen Augenblick dauern, und der Block bewegt sich schon.
+        /// </summary>
+        private static void PaintNow(IntPtr listView)
+        {
+            // nur, wenn der Explorer antwortet – ein hängender Explorer darf Blockx nicht einfrieren
+            if (NativeMethods.SendMessageTimeout(listView, NativeMethods.WM_NULL, IntPtr.Zero, IntPtr.Zero,
+                    NativeMethods.SMTO_ABORTIFHUNG, 200, out _) == IntPtr.Zero)
+                return;
+            NativeMethods.RedrawWindow(listView, IntPtr.Zero, IntPtr.Zero, NativeMethods.RDW_UPDATENOW | NativeMethods.RDW_ALLCHILDREN);
         }
 
         /// <summary>Liegt ein Symbol (Listenkoordinaten) ganz rechts außerhalb aller Monitore?</summary>
