@@ -38,5 +38,24 @@ namespace Blockx.Services
             }
             return result;
         }
+
+        /// <summary>
+        /// Plätze rechts außerhalb des virtuellen Bildschirms (dort ist kein Monitor): Symbole liegen dort
+        /// unsichtbar, solange ein Block bewegt wird. Jedes Symbol bekommt einen eigenen Platz.
+        /// </summary>
+        public static List<(int X, int Y)> Offscreen(int virtualLeft, int virtualTop, int virtualRight, int virtualBottom,
+            int spacingX, int spacingY, int count)
+        {
+            var result = new List<(int X, int Y)>(Math.Max(0, count));
+            if (count <= 0)
+                return result;
+            spacingX = Math.Max(1, spacingX);
+            spacingY = Math.Max(1, spacingY);
+            int rows = Math.Max(1, Math.Max(0, virtualBottom - virtualTop) / spacingY);
+            int originX = virtualRight + 2 * spacingX;   // deutlich neben dem letzten Monitor
+            for (int i = 0; i < count; i++)
+                result.Add((originX + i / rows * spacingX, virtualTop + i % rows * spacingY));
+            return result;
+        }
     }
 }

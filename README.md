@@ -311,7 +311,9 @@ src/Blockx/
     ursprünglichen Namen (nicht `$R…`) im Block, im Papierkorb ist sie verschwunden.
 37. Mit installiertem und laufendem Stardock Fences Blockx starten → Hinweis „Stardock Fences ist aktiv“ im
     Infobereich, `error.log` nennt den Fundort. Nach Deinstallation von Fences und Neustart kein Hinweis mehr.
-38. Einen Block mit vielen Dateien langsam über den Desktop ziehen und an der Ecke vergrößern → an der alten
-    Stelle werden keine Desktop-Symbole sichtbar, auch nicht kurz; nach dem Loslassen bleibt alles verdeckt.
+38. Einen Block mit vielen Dateien langsam und schnell über den Desktop ziehen und an der Ecke vergrößern →
+    an der alten Stelle blitzt kein Desktop-Symbol auf, auch nicht für einen Bruchteil einer Sekunde; nach dem
+    Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die
+    Symbole stattdessen dem Block.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

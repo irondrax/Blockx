@@ -845,6 +845,7 @@ namespace Blockx.Services
             public IntPtr ListView;
             public readonly List<IntPtr> Pidls = new();
             public readonly List<int> PathIndex = new();   // Index in der Pfadliste je PIDL
+            public readonly List<int> ViewIndex = new();   // Index in der Desktop-Ansicht je PIDL
             public readonly List<string> Paths = new();
         }
 
@@ -889,6 +890,7 @@ namespace Blockx.Services
                     {
                         move.Pidls.Add(pidl);
                         move.PathIndex.Add(index);
+                        move.ViewIndex.Add(i);
                         move.Paths.Add(key);
                     }
                     else
@@ -942,6 +944,87 @@ namespace Blockx.Services
                 _view = null;
             }
         }
+
+        /// <summary>Der ganze virtuelle Bildschirm (alle Monitore) in physischen Pixeln.</summary>
+        private static NativeMethods.RECT VirtualScreen()
+        {
+            int left = NativeMethods.GetSystemMetrics(NativeMethods.SM_XVIRTUALSCREEN);
+            int top = NativeMethods.GetSystemMetrics(NativeMethods.SM_YVIRTUALSCREEN);
+            return new NativeMethods.RECT
+            {
+                Left = left,
+                Top = top,
+                Right = left + NativeMethods.GetSystemMetrics(NativeMethods.SM_CXVIRTUALSCREEN),
+                Bottom = top + NativeMethods.GetSystemMetrics(NativeMethods.SM_CYVIRTUALSCREEN)
+            };
+        }
+
+        /// <summary>
+        /// Nimmt die Symbole des Blocks für die Dauer der Bewegung aus dem sichtbaren Bereich: Sie liegen
+        /// rechts neben dem letzten Monitor. So kann an der Stelle, die der Block verlässt, nichts aufblitzen.
+        /// </summary>
+        /// <returns>false, wenn Windows die Plätze nicht annimmt – dann bleibt nur das Mitziehen.</returns>
+        internal static bool HideLiveMove(object owner)
+        {
+            if (!_liveMoves.TryGetValue(owner, out var move) || _calibrating)
+                return false;
+            var view = GetView();
+            if (view == null)
+                return false;
+
+            DesktopListView? list = null;
+            try
+            {
+                var screen = VirtualScreen();
+                var spacing = GetSpacing();
+                var slots = IconSlots.Offscreen(screen.Left, screen.Top, screen.Right, screen.Bottom, spacing.X, spacing.Y, move.Pidls.Count);
+                var points = new NativeMethods.POINT[move.Pidls.Count];
+                for (int k = 0; k < points.Length; k++)
+                {
+                    points[k] = ToView(new NativeMethods.POINT { X = slots[k].X, Y = slots[k].Y }, move.ListView);
+                    _recheck.Remove(move.Paths[k]);
+                    _deferred.Remove(move.Paths[k]);
+                }
+                view.SelectAndPositionItems((uint)points.Length, move.Pidls.ToArray(), points, SVSI_POSITIONITEM);
+
+                // in der sichtbaren Symbolliste nachsehen, ob sie wirklich außerhalb liegen
+                list = OpenList(move.ListView);
+                if (list == null)
+                    return true; // nicht prüfbar – die Desktop-Ansicht hat die Plätze angenommen
+                var listOffset = _listOffset ?? WindowOffset(move.ListView);
+                int count = list.Count;
+                for (int k = 0; k < move.Pidls.Count; k++)
+                {
+                    int index = ListIndexMap.Find(move.ViewIndex[k], DisplayName(move.Pidls[k]), count, list.GetText, list.AllNames);
+                    if (index < 0)
+                        continue;
+                    var target = new NativeMethods.POINT { X = slots[k].X - listOffset.X, Y = slots[k].Y - listOffset.Y };
+                    if (IsHidden(list.GetPosition(index), listOffset, screen))
+                        continue;
+                    list.SetPosition(index, target);
+                    if (!IsHidden(list.GetPosition(index), listOffset, screen))
+                    {
+                        LogOnce("hide-refused", $"Windows lässt Desktop-Symbole nicht außerhalb des Bildschirms ablegen – sie folgen dem Block beim Verschieben stattdessen. ({move.Paths[k]})");
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Desktop-Symbole konnten beim Verschieben nicht ausgeblendet werden", ex);
+                _view = null;
+                return false;
+            }
+            finally
+            {
+                list?.Dispose();
+            }
+        }
+
+        /// <summary>Liegt ein Symbol (Listenkoordinaten) ganz rechts außerhalb aller Monitore?</summary>
+        private static bool IsHidden(NativeMethods.POINT? listPos, (int X, int Y) listOffset, NativeMethods.RECT screen) =>
+            listPos is { } p && p.X + listOffset.X >= screen.Right;
 
         /// <summary>Verschieben beendet: gemerkte Symbole freigeben.</summary>
         internal static void EndLiveMove(object owner)

@@ -889,9 +889,16 @@ namespace Blockx
 
         /// <summary>Blöcke, die gerade bewegt werden, mit ihren Symbolen (null = Mitziehen nicht möglich).</summary>
         private readonly Dictionary<FenceWindow, List<string>?> _liveMoving = new();
+
+        /// <summary>Blöcke, deren Symbole während der Bewegung außerhalb aller Monitore liegen.</summary>
+        private readonly HashSet<FenceWindow> _hiddenMoving = new();
         private NativeMethods.POINT _liveSpacing;
 
-        /// <summary>Der Nutzer bewegt einen Block gerade (Verschieben oder Größe ändern).</summary>
+        /// <summary>
+        /// Der Nutzer bewegt einen Block gerade (Verschieben oder Größe ändern). Beim ersten Aufruf
+        /// verschwinden seine Desktop-Symbole außerhalb aller Monitore; nur wenn Windows das nicht
+        /// zulässt, folgen sie dem Block stattdessen.
+        /// </summary>
         public void OnBlockMoving(FenceWindow window)
         {
             if (!_liveMoving.ContainsKey(window))
@@ -899,8 +906,13 @@ namespace Blockx
                 var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
                 if (_liveMoving.Count == 0)
                     _liveSpacing = DesktopFolderView.GetSpacing();
-                _liveMoving[window] = DesktopFolderView.BeginLiveMove(window, paths) ? paths : null;
+                bool begun = DesktopFolderView.BeginLiveMove(window, paths);
+                _liveMoving[window] = begun ? paths : null;
+                if (begun && DesktopFolderView.HideLiveMove(window))
+                    _hiddenMoving.Add(window);
             }
+            if (_hiddenMoving.Contains(window))
+                return; // Symbole sind weg – nichts nachzuziehen
             if (_liveMoveTimer == null)
             {
                 // höchstens etwa 20-mal je Sekunde – reicht fürs Auge und belastet den Explorer kaum
@@ -919,7 +931,8 @@ namespace Blockx
         {
             foreach (var (window, paths) in _liveMoving)
             {
-                if (paths == null || window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                if (paths == null || _hiddenMoving.Contains(window) || window.Handle == IntPtr.Zero
+                    || !NativeMethods.GetWindowRect(window.Handle, out var rect))
                     continue;
                 // dieselben Plätze wie beim normalen Anordnen (ApplyLayout) – nach dem Loslassen springt nichts
                 var slots = IconSlots.Behind(rect.Left, rect.Top, rect.Right, rect.Bottom, _liveSpacing.X, _liveSpacing.Y, paths.Count);
@@ -932,6 +945,7 @@ namespace Blockx
         {
             if (!_liveMoving.Remove(window))
                 return; // nur geklickt, nicht bewegt
+            _hiddenMoving.Remove(window);
             DesktopFolderView.EndLiveMove(window);
             if (_liveMoving.Count == 0)
                 _liveMoveTimer?.Stop();
@@ -962,6 +976,8 @@ namespace Blockx
                 var placements = new List<(string, NativeMethods.POINT)>();
                 foreach (var window in _windows)
                 {
+                    if (_hiddenMoving.Contains(window))
+                        continue; // wird gerade bewegt – Symbole bleiben bis zum Loslassen außer Sicht
                     if (window.Handle == IntPtr.Zero || !NativeMethods.IsWindow(window.Handle)
                         || !NativeMethods.GetWindowRect(window.Handle, out var rect))
                         continue;

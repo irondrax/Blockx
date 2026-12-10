@@ -352,6 +352,7 @@ namespace Blockx.Views
                 case NativeMethods.WM_SIZING:
                     if (_userMoving && lParam != IntPtr.Zero)
                     {
+                        _app.OnBlockMoving(this); // vor der ersten Bewegung: Desktop-Symbole aus dem Weg
                         var proposed = Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
                         var before = proposed;
                         bool sizing = msg == NativeMethods.WM_SIZING;
@@ -780,6 +781,7 @@ namespace Blockx.Views
                 _moveActive = true;
                 _userMoving = true;
                 PrepareSnapping();
+                _app.OnBlockMoving(this); // Desktop-Symbole verschwinden, bevor sich der Block bewegt
             }
 
             var r = _moveWindowStart;
