@@ -222,6 +222,8 @@ namespace Blockx
 
             // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
+            // Abdeckung fürs Verschieben einmal anlegen – nicht erst mitten im Mausdruck
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, CreateCover);
 
             // Monitor angesteckt/abgesteckt: Blöcke an ihre Plätze bringen
             _monitorSignature = Monitors.Signature();
@@ -359,6 +361,7 @@ namespace Blockx
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
+            _cover?.Close();
             _tray?.Dispose();
 
             if (Settings.DesktopIconsHiddenByBlockx)
@@ -1131,9 +1134,7 @@ namespace Blockx
                 var image = Wallpaper?.RenderRegion(rect);
                 if (image == null)
                     return false;
-                _cover ??= new DesktopCover();
-                _cover.ShowAt(rect, image, TimeSpan.FromMilliseconds(1500));
-                return true;
+                return _cover?.ShowAt(rect, window.Handle, image, TimeSpan.FromMilliseconds(1500)) == true;
             }
             catch (Exception ex)
             {
@@ -1142,8 +1143,19 @@ namespace Blockx
             }
         }
 
-        /// <summary>Ein Block hat seine Ebene geändert: Abdeckung wieder unter alle Blöcke.</summary>
-        public void KeepCoverAtBottom() => _cover?.KeepAtBottom();
+        private void CreateCover()
+        {
+            try
+            {
+                var cover = new DesktopCover();
+                cover.Initialize();
+                _cover = cover;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Abdeckung fürs Verschieben konnte nicht angelegt werden", ex);
+            }
+        }
 
         /// <summary>Legt die Symbole aller Blöcke kurz verzögert neu hinter die Blöcke.</summary>
         public void ScheduleLayout()

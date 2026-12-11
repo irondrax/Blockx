@@ -1,6 +1,6 @@
-**Neu in Blockx 1.6.19**
+**Neu in Blockx 1.6.20**
 
-**Kein Aufblitzen der Symbole beim Verschieben**
-- Beim Verschieben oder Größe-Ändern eines Blocks blitzten seine Desktop-Symbole an der alten Stelle kurz auf. Blockx räumt sie zwar sofort weg, Windows zeichnete den Desktop aber manchmal erst einen Augenblick später neu.
-- Jetzt deckt Blockx die alte Stelle während der Bewegung mit genau dem passenden Ausschnitt deines Hintergrundbilds ab, bis Windows neu gezeichnet hat. Man sieht dort nur noch Hintergrund.
-- Die ersten drei Bewegungen je Sitzung werden in `error.log` protokolliert. Falls doch noch etwas aufblitzt, lässt sich damit die Ursache finden.
+**Kein Einfrieren mehr beim Verschieben**
+- In 1.6.19 konnte Blockx beim Verschieben eines Blocks einfrieren. Ursache war die neue Abdeckung gegen das Aufblitzen der Symbole: Sie und die Blöcke drängten sich gegenseitig immer wieder auf die unterste Ebene.
+- Die Abdeckung liegt jetzt direkt unter dem bewegten Block und reagiert nicht mehr auf die Ebenen der Blöcke. Damit kann sich nichts mehr gegenseitig anstoßen.
+- Die alte Stelle des Blocks zeigt beim Verschieben weiterhin nur den Hintergrund.

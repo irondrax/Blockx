@@ -347,7 +347,8 @@ installer/
     Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die
     Symbole stattdessen dem Block. Die alte Stelle zeigt dabei nahtlos den Hintergrund (auch bei *Füllen*,
     *Anpassen*, Diashow und einem zweiten Bildschirm links); `error.log` enthält für die ersten drei
-    Bewegungen eine Zeile „Verschieben: … Abdeckung: ja“.
+    Bewegungen eine Zeile „Verschieben: … Abdeckung: ja“. Mehrere Blöcke schnell nacheinander ziehen und
+    vergrößern → Blockx reagiert weiter und friert nicht ein.
 39. Rechtsklick auf Block A → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
     eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
