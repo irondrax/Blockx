@@ -1,6 +1,6 @@
-**Neu in Blockx 1.6.18**
+**Neu in Blockx 1.6.19**
 
-**Kleine Blöcke lassen sich weiter verkleinern**
-- Ein Block mit wenigen Symbolen, z. B. nur *Dieser PC* und *Papierkorb*, ließ sich bisher nicht auf eine einzige Symbolzeile verkleinern. Er blieb mindestens zwei Zeilen hoch und zwei Spalten breit, weil die Mindestgröße der Blöcke zu groß war.
-- Jetzt rastet ein Block beim Ziehen am Rand auch auf **eine** Zeile bzw. **eine** Spalte ein, mit und ohne Titelleiste.
-- Mit gedrückter Strg-Taste lässt sich ein Block ohne Einrasten noch kleiner ziehen.
+**Kein Aufblitzen der Symbole beim Verschieben**
+- Beim Verschieben oder Größe-Ändern eines Blocks blitzten seine Desktop-Symbole an der alten Stelle kurz auf. Blockx räumt sie zwar sofort weg, Windows zeichnete den Desktop aber manchmal erst einen Augenblick später neu.
+- Jetzt deckt Blockx die alte Stelle während der Bewegung mit genau dem passenden Ausschnitt deines Hintergrundbilds ab, bis Windows neu gezeichnet hat. Man sieht dort nur noch Hintergrund.
+- Die ersten drei Bewegungen je Sitzung werden in `error.log` protokolliert. Falls doch noch etwas aufblitzt, lässt sich damit die Ursache finden.

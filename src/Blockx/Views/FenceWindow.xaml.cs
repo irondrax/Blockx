@@ -375,6 +375,10 @@ namespace Blockx.Views
                     }
                     break;
                 case NativeMethods.WM_WINDOWPOSCHANGED:
+                    // Block ist (wieder) ganz nach unten gerückt: Abdeckung beim Verschieben muss darunter bleiben
+                    if (lParam != IntPtr.Zero
+                        && (Marshal.PtrToStructure<NativeMethods.WINDOWPOS>(lParam).flags & NativeMethods.SWP_NOZORDER) == 0)
+                        _app.KeepCoverAtBottom();
                     // Hat Windows den Block doch eingerastet (Win+Pfeil, Snap-Layouts)? -> zurück an seinen Platz
                     if (!_userMoving && !_restoringFromSnap && IsArrangedByWindows())
                     {

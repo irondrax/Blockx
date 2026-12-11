@@ -216,6 +216,7 @@ src/Blockx/
   App.xaml(.cs)            Start, Blöcke verwalten, Aus-/Einblenden, Explorer-Neustart abfangen
   Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
+  Views/DesktopCover.cs    Deckt beim Verschieben die alte Stelle mit dem Hintergrundbild ab
   Views/InputDialog        Namenseingabe
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
@@ -229,7 +230,7 @@ src/Blockx/
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
-  Services/WallpaperImage  Hintergrundbild für den Glaseffekt
+  Services/WallpaperImage  Hintergrundbild für den Glaseffekt und die Abdeckung beim Verschieben
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/TrayIcon        Symbol im Infobereich
   Services/Autostart       Start mit Windows
@@ -344,7 +345,9 @@ installer/
 38. Einen Block mit vielen Dateien langsam und schnell über den Desktop ziehen und an der Ecke vergrößern →
     an der alten Stelle blitzt kein Desktop-Symbol auf, auch nicht für einen Bruchteil einer Sekunde; nach dem
     Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die
-    Symbole stattdessen dem Block.
+    Symbole stattdessen dem Block. Die alte Stelle zeigt dabei nahtlos den Hintergrund (auch bei *Füllen*,
+    *Anpassen*, Diashow und einem zweiten Bildschirm links); `error.log` enthält für die ersten drei
+    Bewegungen eine Zeile „Verschieben: … Abdeckung: ja“.
 39. Rechtsklick auf Block A → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
     eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet

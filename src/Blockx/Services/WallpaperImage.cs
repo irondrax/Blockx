@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -166,36 +168,22 @@ namespace Blockx.Services
                 bottom = Math.Max(bottom, r.Bottom);
             }
             Origin = new NativeMethods.POINT { X = left, Y = top };
+            var scene = new Scene(position, background, monitors, left, top, right, bottom, signature);
 
             int width = Math.Max(1, (int)Math.Ceiling((right - left) * Scale));
             int height = Math.Max(1, (int)Math.Ceiling((bottom - top) * Scale));
 
+            // Viertelgroße Bilder je Bildschirm (bei „Span“ eins für alle)
+            var images = new List<LoadedImage?>();
+            if (position == WallpaperPosition.Span)
+                images.Add(LoadImage(FirstExisting(monitors), width));
+            else
+                foreach (var (r, path) in monitors)
+                    images.Add(LoadImage(ResolvePath(path), (int)Math.Ceiling((r.Right - r.Left) * Scale)));
+
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
-            {
-                dc.DrawRectangle(new SolidColorBrush(background), null, new Rect(0, 0, width, height));
-
-                if (position == WallpaperPosition.Span)
-                {
-                    var path = FirstExisting(monitors);
-                    var image = LoadImage(path, width);
-                    if (image != null)
-                        DrawImage(dc, image.Value, new Rect(0, 0, width, height), WallpaperPosition.Fill);
-                }
-                else
-                {
-                    foreach (var (r, path) in monitors)
-                    {
-                        var area = new Rect((r.Left - left) * Scale, (r.Top - top) * Scale, (r.Right - r.Left) * Scale, (r.Bottom - r.Top) * Scale);
-                        var image = LoadImage(ResolvePath(path), (int)Math.Ceiling(area.Width));
-                        if (image == null)
-                            continue;
-                        dc.PushClip(new RectangleGeometry(area));
-                        DrawImage(dc, image.Value, area, position);
-                        dc.Pop();
-                    }
-                }
-            }
+                Compose(dc, Scale, scene, images);
 
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
@@ -210,7 +198,115 @@ namespace Blockx.Services
 
             Image = bitmap;
             _signature = signature;
+            _scene = scene;
+            _quarterImages = images;
+            PrepareFullResolution(scene);
             return true;
+        }
+
+        // =====================================================================
+        //  Ausschnitt in voller Auflösung (Abdeckung beim Verschieben eines Blocks)
+        // =====================================================================
+
+        private sealed record Scene(WallpaperPosition Position, Color Background,
+            List<(NativeMethods.RECT Rect, string? Path)> Monitors, int Left, int Top, int Right, int Bottom, string Signature);
+
+        private Scene? _scene;
+        private List<LoadedImage?>? _quarterImages;
+        private List<LoadedImage?>? _fullImages;
+        private string? _fullSignature;
+
+        /// <summary>Lädt die Bilder in Bildschirmgröße im Hintergrund vor (eingefroren, für alle Threads).</summary>
+        private void PrepareFullResolution(Scene scene)
+        {
+            Task.Run(() =>
+            {
+                var images = new List<LoadedImage?>();
+                if (scene.Position == WallpaperPosition.Span)
+                {
+                    images.Add(LoadImageFor(FirstExisting(scene.Monitors), scene.Right - scene.Left, scene.Bottom - scene.Top));
+                }
+                else
+                {
+                    foreach (var (r, path) in scene.Monitors)
+                        images.Add(LoadImageFor(ResolvePath(path), r.Right - r.Left, r.Bottom - r.Top));
+                }
+                _dispatcher.BeginInvoke(() =>
+                {
+                    if (_scene?.Signature != scene.Signature)
+                        return; // inzwischen anderer Hintergrund
+                    _fullImages = images;
+                    _fullSignature = scene.Signature;
+                });
+            });
+        }
+
+        /// <summary>
+        /// Der Hintergrund eines Bildschirmbereichs (physische Pixel) in voller Auflösung – genau so, wie
+        /// der Desktop ihn ohne Symbole zeigt. null, solange die Bilder noch nicht geladen sind oder eines
+        /// fehlt (lieber keine Abdeckung als eine falsche).
+        /// </summary>
+        internal BitmapSource? RenderRegion(NativeMethods.RECT region)
+        {
+            var scene = _scene;
+            var full = _fullImages;
+            var quarter = _quarterImages;
+            if (scene == null || full == null || quarter == null || _fullSignature != scene.Signature)
+                return null;
+            int width = region.Right - region.Left;
+            int height = region.Bottom - region.Top;
+            if (width <= 0 || height <= 0 || (long)width * height > 40_000_000)
+                return null;
+            for (int i = 0; i < full.Count && i < quarter.Count; i++)
+            {
+                if (quarter[i] != null && full[i] == null)
+                    return null; // Bild in voller Größe nicht lesbar
+            }
+
+            try
+            {
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen())
+                {
+                    dc.PushTransform(new TranslateTransform(scene.Left - region.Left, scene.Top - region.Top));
+                    Compose(dc, 1.0, scene, full);
+                    dc.Pop();
+                }
+                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(visual);
+                bitmap.Freeze();
+                return bitmap;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Ausschnitt des Hintergrundbilds konnte nicht gezeichnet werden", ex);
+                return null;
+            }
+        }
+
+        /// <summary>Setzt den Hintergrund aller Bildschirme zusammen – im Maßstab <paramref name="scale"/>, Ursprung = linke obere Ecke.</summary>
+        private static void Compose(DrawingContext dc, double scale, Scene scene, IReadOnlyList<LoadedImage?> images)
+        {
+            double width = (scene.Right - scene.Left) * scale;
+            double height = (scene.Bottom - scene.Top) * scale;
+            dc.DrawRectangle(new SolidColorBrush(scene.Background), null, new Rect(0, 0, width, height));
+
+            if (scene.Position == WallpaperPosition.Span)
+            {
+                if (images.Count > 0 && images[0] is { } image)
+                    DrawImage(dc, image, new Rect(0, 0, width, height), WallpaperPosition.Fill, scale);
+                return;
+            }
+            for (int i = 0; i < scene.Monitors.Count && i < images.Count; i++)
+            {
+                if (images[i] is not { } image)
+                    continue;
+                var r = scene.Monitors[i].Rect;
+                var area = new Rect((r.Left - scene.Left) * scale, (r.Top - scene.Top) * scale, (r.Right - r.Left) * scale, (r.Bottom - r.Top) * scale);
+                dc.PushClip(new RectangleGeometry(area));
+                DrawImage(dc, image, area, scene.Position, scale);
+                dc.Pop();
+            }
         }
 
         /// <summary>Alles, wovon das Bild abhängt: Lage, Farbe, Bildschirme, Bilddateien samt Änderungszeit.</summary>
@@ -299,7 +395,39 @@ namespace Blockx.Services
         }
 
         /// <summary>Lädt ein Bild verkleinert; liefert auch die Originalgröße (für „Zentriert“).</summary>
-        private static (BitmapSource Bitmap, double OriginalWidth, double OriginalHeight)? LoadImage(string? path, int targetWidth)
+        private readonly record struct LoadedImage(BitmapSource Bitmap, double OriginalWidth, double OriginalHeight);
+
+        /// <summary>Lädt ein Bild so groß, dass es eine Fläche dieser Größe auch beim „Füllen“ scharf bedeckt.</summary>
+        private static LoadedImage? LoadImageFor(string? path, int areaWidth, int areaHeight)
+        {
+            if (path == null)
+                return null;
+            try
+            {
+                double originalWidth, originalHeight;
+                using (var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    var frame = BitmapDecoder.Create(probe, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+                    originalWidth = frame.PixelWidth;
+                    originalHeight = frame.PixelHeight;
+                }
+                if (originalWidth <= 0 || originalHeight <= 0)
+                    return null;
+                double needed = Math.Max(areaWidth / originalWidth, areaHeight / originalHeight);
+                int decodeWidth = (int)Math.Min(originalWidth, Math.Max(64, Math.Ceiling(originalWidth * needed)));
+                var loaded = LoadImage(path, decodeWidth, reserve: 1);
+                return loaded;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Hintergrundbild konnte nicht in voller Größe geladen werden: {path}", ex);
+                return null;
+            }
+        }
+
+        private static LoadedImage? LoadImage(string? path, int targetWidth) => LoadImage(path, targetWidth, reserve: 2);
+
+        private static LoadedImage? LoadImage(string? path, int targetWidth, double reserve)
         {
             if (path == null)
                 return null;
@@ -316,11 +444,11 @@ namespace Blockx.Services
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
                 image.StreamSource = stream;
-                // doppelte Zielbreite als Reserve für „Füllen“ (Bild wird beschnitten)
-                image.DecodePixelWidth = (int)Math.Min(originalWidth, Math.Max(64, targetWidth * 2));
+                // Reserve für „Füllen“ (Bild wird beschnitten): beim Viertelbild die doppelte Zielbreite
+                image.DecodePixelWidth = (int)Math.Min(originalWidth, Math.Max(64, targetWidth * reserve));
                 image.EndInit();
                 image.Freeze();
-                return (image, originalWidth, originalHeight);
+                return new LoadedImage(image, originalWidth, originalHeight);
             }
             catch (Exception ex)
             {
@@ -329,11 +457,10 @@ namespace Blockx.Services
             }
         }
 
-        private static void DrawImage(DrawingContext dc, (BitmapSource Bitmap, double OriginalWidth, double OriginalHeight) image,
-            Rect area, WallpaperPosition position)
+        private static void DrawImage(DrawingContext dc, LoadedImage image, Rect area, WallpaperPosition position, double scale)
         {
-            double iw = image.OriginalWidth * Scale;
-            double ih = image.OriginalHeight * Scale;
+            double iw = image.OriginalWidth * scale;
+            double ih = image.OriginalHeight * scale;
             if (iw <= 0 || ih <= 0)
                 return;
 

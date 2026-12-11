@@ -1033,6 +1033,10 @@ namespace Blockx
 
         /// <summary>Blöcke, deren Symbole während der Bewegung außerhalb aller Monitore liegen.</summary>
         private readonly HashSet<FenceWindow> _hiddenMoving = new();
+
+        /// <summary>Deckt die alte Stelle eines bewegten Blocks kurz mit dem Hintergrundbild ab.</summary>
+        private DesktopCover? _cover;
+        private int _moveDiagnostics;
         private NativeMethods.POINT _liveSpacing;
 
         /// <summary>
@@ -1044,13 +1048,25 @@ namespace Blockx
         {
             if (!_liveMoving.ContainsKey(window))
             {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
                 if (_liveMoving.Count == 0)
                     _liveSpacing = DesktopFolderView.GetSpacing();
                 bool begun = DesktopFolderView.BeginLiveMove(window, paths);
                 _liveMoving[window] = begun ? paths : null;
-                if (begun && DesktopFolderView.HideLiveMove(window))
+                bool hidden = begun && DesktopFolderView.HideLiveMove(window);
+                if (hidden)
                     _hiddenMoving.Add(window);
+                long hideMs = watch.ElapsedMilliseconds;
+                bool covered = paths.Count > 0 && CoverOldPlace(window);
+
+                // Die ersten Bewegungen je Sitzung protokollieren – falls doch etwas aufblitzt
+                if (_moveDiagnostics < 3)
+                {
+                    _moveDiagnostics++;
+                    Log.Error($"Verschieben: {paths.Count} Symbole {(hidden ? "außerhalb abgelegt" : begun ? "folgen dem Block" : "nicht bewegt (Ansicht nicht bereit)")} " +
+                              $"in {hideMs} ms, Abdeckung: {(covered ? "ja" : "nein")} ({watch.ElapsedMilliseconds} ms gesamt)");
+                }
             }
             if (_hiddenMoving.Contains(window))
                 return; // Symbole sind weg – nichts nachzuziehen
@@ -1084,6 +1100,7 @@ namespace Blockx
         /// <summary>Der Nutzer hat den Block losgelassen: Symbole gleich endgültig (mit Nachprüfung) anordnen.</summary>
         public void EndBlockMove(FenceWindow window)
         {
+            _cover?.HideAfter(TimeSpan.FromMilliseconds(400));
             if (!_liveMoving.Remove(window))
                 return; // nur geklickt, nicht bewegt
             _hiddenMoving.Remove(window);
@@ -1099,6 +1116,34 @@ namespace Blockx
                 ApplyLayout();
             });
         }
+
+        /// <summary>
+        /// Legt über die jetzige Stelle des Blocks (noch verdeckt) den passenden Ausschnitt des Hintergrundbilds.
+        /// Gibt der Block die Stelle frei, sieht man dort Hintergrund – auch wenn der Explorer die weggeräumten
+        /// Symbole noch nicht neu gezeichnet hat.
+        /// </summary>
+        private bool CoverOldPlace(FenceWindow window)
+        {
+            try
+            {
+                if (window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                    return false;
+                var image = Wallpaper?.RenderRegion(rect);
+                if (image == null)
+                    return false;
+                _cover ??= new DesktopCover();
+                _cover.ShowAt(rect, image, TimeSpan.FromMilliseconds(1500));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Abdeckung beim Verschieben fehlgeschlagen", ex);
+                return false;
+            }
+        }
+
+        /// <summary>Ein Block hat seine Ebene geändert: Abdeckung wieder unter alle Blöcke.</summary>
+        public void KeepCoverAtBottom() => _cover?.KeepAtBottom();
 
         /// <summary>Legt die Symbole aller Blöcke kurz verzögert neu hinter die Blöcke.</summary>
         public void ScheduleLayout()
