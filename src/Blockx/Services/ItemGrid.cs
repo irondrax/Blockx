@@ -23,6 +23,10 @@ namespace Blockx.Services
         /// <summary>Höhe jedes Elements (mit Außenabstand) in Anzeigereihenfolge.</summary>
         public IReadOnlyList<double> ItemHeights { get; init; } = Array.Empty<double>();
 
+        /// <summary>
+        /// Mindestgröße des Fensters. Sie ist bewusst klein (90 × 60), damit ein Block mit wenigen Symbolen
+        /// auf eine einzige Spalte bzw. Zeile einrasten kann.
+        /// </summary>
         public double MinWidth { get; init; }
         public double MinHeight { get; init; }
 

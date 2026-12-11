@@ -366,5 +366,8 @@ installer/
     „1 aus anderen Blöcken“. *Ja* → Bilder in A, PDFs in B (auch die aus C), `.mp3` bleibt lose. Nochmal
     auslösen → „Alles ist schon … einsortiert“. Einstellungen → Layouts → Snapshot „Vor dem Einsortieren nach
     Regeln“ wiederherstellen → alter Zustand.
+43. Block mit nur *Dieser PC* und *Papierkorb*: unten und rechts kleiner ziehen → rastet auf eine Zeile mit zwei
+    Symbolen ein, weiter auf eine Spalte; ebenso mit eingeblendeter Titelleiste. Mit Strg frei bis auf die
+    Mindestgröße. Größere Blöcke rasten wie bisher ein.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
