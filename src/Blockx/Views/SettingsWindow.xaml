@@ -349,6 +349,10 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0" TextWrapping="Wrap"
+                                       Text="Auch vorhandene Dateien aufräumen: Alle Dateien auf dem Desktop – lose und in anderen Blöcken – kommen nach diesen Regeln in ihren Block. Vorher fragt Blockx nach und legt einen Snapshot zum Rückgängigmachen an." />
+                            <Button Content="Jetzt auf den Desktop anwenden…" HorizontalAlignment="Left"
+                                    Padding="12,5" Margin="0,8,0,0" Click="ApplyRulesNow_Click" />
                         </StackPanel>
                     </Border>
 

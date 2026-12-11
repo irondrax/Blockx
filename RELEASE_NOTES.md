@@ -1,13 +1,11 @@
-**Neu in Blockx 1.6.16**
+**Neu in Blockx 1.6.17**
 
-**Blockx als Installationsdatei**
-- Zusätzlich zur einzelnen `Blockx.exe` gibt es jetzt die Installationsdatei **`Blockx-Setup.exe`**.
-- Sie installiert Blockx für deinen Benutzer nach `%LOCALAPPDATA%\Programs\Blockx`, ohne Administratorrechte.
-- Sie legt einen Eintrag im Startmenü an und startet Blockx auf Wunsch mit Windows. Eine Desktop-Verknüpfung ist optional.
-- Deinstallieren geht wie bei jedem Programm: Einstellungen → Apps → Installierte Apps → Blockx. Dabei fragt Blockx, ob auch deine Blöcke und Einstellungen gelöscht werden sollen. Deine Dateien auf dem Desktop bleiben in jedem Fall erhalten.
-- Automatische Updates funktionieren auch in der installierten Version. Die Versionsnummer unter Apps zieht dabei mit.
-- Wer bisher die einzelne `Blockx.exe` genutzt hat:
-  - Blockx über das Tray beenden und das Setup ausführen. Blöcke und Einstellungen bleiben erhalten, sie liegen in `%APPDATA%\Blockx`.
-  - Der Autostart zeigt danach auf die installierte Version.
-  - Die alte `Blockx.exe` kannst du anschließend löschen.
-- Windows SmartScreen kann beim ersten Start des Setups warnen, weil es nicht signiert ist. Dann *Weitere Informationen* → *Trotzdem ausführen* wählen.
+**Bestehende Dateien nach Regeln einsortieren**
+- Die Regeln nach Dateityp lassen sich jetzt auch auf Dateien anwenden, die schon auf dem Desktop liegen. Bilder kommen dann z. B. in deinen Bilder-Block und Dokumente in den Dokumente-Block.
+- Erfasst werden alle Dateien und Ordner auf dem Desktop: lose ebenso wie solche, die in einem anderen Block liegen. Dateien ohne passende Regel bleiben, wo sie sind.
+- Auslösen kannst du das an drei Stellen:
+  - Tray-Menü → *Desktop jetzt nach Regeln einsortieren…*
+  - Rechtsklick auf einen Block → *Dateitypen hierher einsortieren* → *Desktop jetzt nach Regeln einsortieren…*
+  - Einstellungen → *Allgemein* → *Regeln nach Dateityp* → *Jetzt auf den Desktop anwenden…*
+- Vorher zeigt Blockx, wie viele Dateien in welchen Block wandern, und fragt nach.
+- Zusätzlich speichert Blockx einen Snapshot. Über Einstellungen → *Layouts* → „Vor dem Einsortieren nach Regeln“ machst du alles mit einem Klick rückgängig.

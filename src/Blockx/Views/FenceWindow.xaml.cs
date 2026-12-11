@@ -2687,6 +2687,8 @@ namespace Blockx.Views
             }
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Eigene Endungen…", () => _app.OpenSettings(SettingsPage.General)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Desktop jetzt nach Regeln einsortieren…", _app.SortDesktopByRules));
             return menu;
         }
 

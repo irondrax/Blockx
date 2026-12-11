@@ -36,6 +36,7 @@ namespace Blockx.Services
             _privacyItem = new ToolStripMenuItem("Privatmodus", null, (_, _) => _app.SetPrivacyMode(!_app.Settings.PrivacyMode));
             menu.Items.Add(_privacyItem);
             menu.Items.Add(new ToolStripMenuItem("Desktop-Symbole ordentlich anordnen", null, (_, _) => _app.ArrangeLooseIcons()));
+            menu.Items.Add(new ToolStripMenuItem("Desktop jetzt nach Regeln einsortieren…", null, (_, _) => _app.SortDesktopByRules()));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Nach Updates suchen…", null, (_, _) => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true)));
             menu.Items.Add(new ToolStripMenuItem("Beenden", null, (_, _) => _app.ExitApp()));

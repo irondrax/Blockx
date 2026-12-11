@@ -22,7 +22,9 @@ angezeigt und lässt sich scrollen.
 - **Regeln nach Dateityp**: Neue Desktop-Dateien kommen je nach Typ in einen eigenen Block (Bilder, Dokumente,
   Videos, Musik, Archive, Programme & Verknüpfungen, Ordner oder eigene Endungen wie `.stl; .blend`).
   Rechtsklick auf einen Block → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
-  *Regeln nach Dateityp*. Gilt nur für neue Dateien; was keiner Regel entspricht, landet im Block für neue Dateien.
+  *Regeln nach Dateityp*. Gilt automatisch für neue Dateien; was keiner Regel entspricht, landet im Block für
+  neue Dateien. Vorhandene Dateien (lose und in anderen Blöcken) per Tray → *Desktop jetzt nach Regeln
+  einsortieren…* – mit Rückfrage und Snapshot zum Rückgängigmachen.
 - **Herausziehen** auf den Desktop (das Symbol erscheint dort, wo du loslässt), in einen
   anderen Block oder in einen Explorer-Ordner. Oder Rechtsklick → *Aus Block entfernen*.
 - **Sortieren** nach Name, Typ, Änderungsdatum oder Größe – auf- oder absteigend
@@ -359,5 +361,10 @@ installer/
     ist *Mit Windows starten* abgehakt. Setup bei laufendem Blockx erneut starten → Hinweis, Blockx zu beenden.
     Einstellungen → Apps → Blockx → Deinstallieren → Frage nach Blöcken/Einstellungen; danach kein
     Autostart-Eintrag mehr, Desktop-Dateien unverändert.
+42. Regeln *Bilder* → Block A, *Dokumente* → Block B. Lose Bilder und PDFs auf dem Desktop, eine PDF in Block C,
+    eine `.mp3` lose. Tray → *Desktop jetzt nach Regeln einsortieren…* → Rückfrage nennt die Anzahl je Block und
+    „1 aus anderen Blöcken“. *Ja* → Bilder in A, PDFs in B (auch die aus C), `.mp3` bleibt lose. Nochmal
+    auslösen → „Alles ist schon … einsortiert“. Einstellungen → Layouts → Snapshot „Vor dem Einsortieren nach
+    Regeln“ wiederherstellen → alter Zustand.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

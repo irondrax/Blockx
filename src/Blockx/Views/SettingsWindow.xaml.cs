@@ -762,6 +762,14 @@ namespace Blockx.Views
 
         private void ArrangeNow_Click(object sender, RoutedEventArgs e) => _app.ArrangeLooseIcons();
 
+        /// <summary>Regeln wie eingestellt übernehmen und auf alle Desktop-Dateien anwenden.</summary>
+        private void ApplyRulesNow_Click(object sender, RoutedEventArgs e)
+        {
+            _app.SetTypeRules(ReadRules());
+            LoadRules();
+            _app.SortDesktopByRules();
+        }
+
         private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
         {
             try

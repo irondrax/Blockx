@@ -13,7 +13,8 @@ namespace Blockx.Services
     {
         Daily,
         Manual,
-        BeforeRestore
+        BeforeRestore,
+        BeforeRules
     }
 
     /// <summary>Ein gespeichertes Layout: alle Blöcke mit Position, Tabs, Dateien, Ansicht und Sortierung.</summary>
@@ -40,6 +41,7 @@ namespace Blockx.Services
         {
             SnapshotKind.Manual => "Manuell erstellt",
             SnapshotKind.BeforeRestore => "Vor dem Wiederherstellen",
+            SnapshotKind.BeforeRules => "Vor dem Einsortieren nach Regeln",
             _ => "Täglicher Snapshot"
         };
     }

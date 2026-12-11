@@ -120,6 +120,29 @@ namespace Blockx.Services
         }
 
         /// <summary>
+        /// Was „Desktop jetzt nach Regeln einsortieren“ tun würde: je Element mit passender Regel der Ziel-Tab,
+        /// sofern es nicht schon dort liegt. Regeln mit ungültigem Ziel (gelöscht, Ordner-Block) zählen nicht.
+        /// </summary>
+        /// <param name="items">Desktop-Elemente samt dem Tab, in dem sie gerade liegen (null = lose).</param>
+        public static List<(string Path, string TabId)> PlanResort(
+            IEnumerable<(string Path, bool IsDirectory, string? CurrentTabId)> items,
+            IReadOnlyList<TypeRule> rules,
+            ISet<string> validTabIds)
+        {
+            var usable = rules.Where(r => validTabIds.Contains(r.TabId)).ToList();
+            var plan = new List<(string Path, string TabId)>();
+            if (usable.Count == 0)
+                return plan;
+            foreach (var (path, isDirectory, current) in items)
+            {
+                var rule = Match(path, isDirectory, usable);
+                if (rule != null && rule.TabId != current)
+                    plan.Add((path, rule.TabId));
+            }
+            return plan;
+        }
+
+        /// <summary>
         /// Räumt Regeln auf: ohne Ziel oder ohne Endungen fallen weg, je Gruppe gilt nur eine Regel,
         /// Reihenfolge wie in <see cref="Categories"/>, Endungen einheitlich geschrieben.
         /// </summary>

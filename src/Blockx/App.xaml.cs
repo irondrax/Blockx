@@ -806,8 +806,93 @@ namespace Blockx
         }
 
         // ---------------------------------------------------------------------
-        //  Regeln nach Dateityp (nur für neue Desktop-Dateien)
+        //  Regeln nach Dateityp
         // ---------------------------------------------------------------------
+
+        /// <summary>
+        /// Sortiert alle Dateien und Ordner auf dem Desktop nach den Typ-Regeln ein – lose wie solche in anderen
+        /// Blöcken. Fragt vorher nach und legt einen Snapshot an, mit dem sich alles zurückholen lässt.
+        /// </summary>
+        public void SortDesktopByRules()
+        {
+            var targets = NewItemsTargets().ToList();
+            var validIds = targets.Select(t => t.Tab.Id).ToHashSet();
+            if (!Settings.TypeRules.Any(r => validIds.Contains(r.TabId)))
+            {
+                var answer = MessageBox.Show(
+                    "Es sind noch keine Regeln nach Dateityp eingerichtet.\n\n" +
+                    "Lege fest, welcher Block z. B. Bilder oder Dokumente bekommt: Einstellungen → Allgemein → Regeln nach Dateityp " +
+                    "oder Rechtsklick auf einen Block → Dateitypen hierher einsortieren.\n\nEinstellungen jetzt öffnen?",
+                    "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                if (answer == MessageBoxResult.Yes)
+                    OpenSettings(SettingsPage.General);
+                return;
+            }
+
+            // In welchem Tab liegt jede Desktop-Datei gerade?
+            var currentTab = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => !t.IsPortal))
+            {
+                foreach (var path in tab.Items)
+                    currentTab.TryAdd(path, tab.Id);
+            }
+
+            var entries = new List<(string Path, bool IsDirectory, string? CurrentTabId)>();
+            foreach (var folder in DesktopFiles.Folders)
+            {
+                try
+                {
+                    foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+                    {
+                        if (IsHiddenOrSystem(path))
+                            continue;
+                        entries.Add((path, Directory.Exists(path), currentTab.TryGetValue(path, out var id) ? id : null));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Desktop-Ordner konnte nicht gelesen werden: {folder}", ex);
+                }
+            }
+
+            var plan = FileTypes.PlanResort(entries, Settings.TypeRules, validIds);
+            if (plan.Count == 0)
+            {
+                MessageBox.Show("Alles ist schon nach deinen Regeln einsortiert.", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var names = targets.ToDictionary(t => t.Tab.Id, t => t.Name);
+            int fromBlocks = plan.Count(p => currentTab.ContainsKey(p.Path));
+            var lines = plan.GroupBy(p => p.TabId)
+                .OrderByDescending(g => g.Count())
+                .Select(g => $"   {g.Count()} → „{names.GetValueOrDefault(g.Key, "?")}“");
+            string text =
+                $"{plan.Count} {(plan.Count == 1 ? "Datei wird" : "Dateien werden")} nach deinen Regeln einsortiert:\n\n" +
+                string.Join("\n", lines) +
+                (fromBlocks > 0 ? $"\n\nDavon {(fromBlocks == 1 ? "kommt 1" : $"kommen {fromBlocks}")} aus anderen Blöcken." : "") +
+                "\n\nDateien ohne passende Regel bleiben, wo sie sind. Rückgängig machen: Einstellungen → Layouts → " +
+                "Snapshot „Vor dem Einsortieren nach Regeln“.\n\nJetzt einsortieren?";
+            if (MessageBox.Show(text, "Blockx – nach Regeln einsortieren", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                Snapshots.Create(Settings.Fences, SnapshotKind.BeforeRules, DateTime.Now, skipIfUnchanged: false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Snapshot vor dem Einsortieren fehlgeschlagen", ex);
+            }
+
+            foreach (var group in plan.GroupBy(p => p.TabId))
+            {
+                if (FindTarget(group.Key) is var (window, tab))
+                    Assign(group.Select(p => p.Path).ToList(), window, tab);
+            }
+        }
 
         /// <summary>Der Tab, in den neue Dateien dieser Gruppe kommen (null = keine Regel).</summary>
         public string? TypeRuleTabId(string category) =>
