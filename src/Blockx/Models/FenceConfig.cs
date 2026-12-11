@@ -67,7 +67,7 @@ namespace Blockx.Models
         public List<string> Items { get; set; } = new();
 
         /// <summary>
-        /// Ordner-Tab (wie die „Folder Portals“ von Fences): zeigt den Inhalt dieses Ordners live an.
+        /// Ordner-Tab: zeigt den Inhalt dieses Ordners live an.
         /// null = Desktop-Dateien.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

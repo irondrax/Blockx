@@ -1950,7 +1950,7 @@ namespace Blockx.Views
         }
 
         /// <summary>
-        /// Wie bei Fences: Dateien, die schon auf dem Desktop liegen, werden nur dem Block zugeordnet.
+        /// Dateien, die schon auf dem Desktop liegen, werden nur dem Block zugeordnet.
         /// Dateien aus anderen Ordnern werden zuerst auf den Desktop verschoben (Strg = kopiert).
         /// </summary>
         private void AcceptFiles(string[] files, bool copy, int? insertAt = null)
@@ -2522,7 +2522,7 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
 
-            // Wie „Alle neuen Symbole gehe zu …“ bei Fences: neue Desktop-Dateien landen in diesem Tab
+            // Neue Desktop-Dateien landen automatisch in diesem Tab
             var tab = Tab;
             bool isTarget = _app.IsNewItemsTarget(tab);
             var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren",

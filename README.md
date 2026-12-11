@@ -1,22 +1,26 @@
 # Blockx
 
-Blockx räumt den Windows‑11‑Desktop auf – ähnlich wie *Fences*: Du legst halbtransparente
+Blockx räumt den Windows‑11‑Desktop auf: Du legst halbtransparente
 **Blöcke** auf den Desktop und ziehst Dateien und Ordner hinein. Der Inhalt wird sortiert
 angezeigt und lässt sich scrollen.
+
+![Desktop mit mehreren Blockx-Blöcken: Programme, Dokumente, Bilder, Musik und ein Ordner-Block für Downloads](docs/images/desktop.jpg)
+
+<sub>Abbildungen nachgestellt.</sub>
 
 ## Funktionen
 
 - **Blöcke anlegen** über das Tray‑Symbol oder per Rechtsklick in einen Block → *Neuer Block…*
-- **Dateien bleiben auf dem Desktop – wie bei Fences.** Ein Block merkt sich nur, welche
+- **Dateien bleiben auf dem Desktop.** Ein Block merkt sich nur, welche
   Desktop-Dateien er anzeigt. Es gibt keine Unterordner und nichts wird versteckt; im Explorer
   siehst du unter „Desktop“ weiterhin alle Dateien ganz normal.
 - **Dateien hineinziehen**: Desktop-Dateien werden nur dem Block zugeordnet. Dateien aus anderen
-  Ordnern werden – wie bei Fences – auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
+  Ordnern werden auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
   und dem Block zugeordnet.
 - **Papierkorb & Systemsymbole**: Papierkorb, *Dieser PC*, *Netzwerk* & Co. lassen sich wie Dateien in einen
   Block ziehen. Doppelklick öffnet sie; Dateien auf den Papierkorb im Block ziehen löscht sie; Rechtsklick →
   *Papierkorb leeren*. Das Symbol zeigt leer/voll wie auf dem Desktop.
-- **Neue Dateien automatisch einsortieren** (wie *Alle neuen Symbole gehe zu …* bei Fences): Rechtsklick
+- **Neue Dateien automatisch einsortieren**: Rechtsklick
   auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
 - **Regeln nach Dateityp**: Neue Desktop-Dateien kommen je nach Typ in einen eigenen Block (Bilder, Dokumente,
@@ -32,19 +36,21 @@ angezeigt und lässt sich scrollen.
 - **Eigene Reihenfolge**: Symbole im Block per Ziehen an eine andere Stelle legen – eine Marke zeigt, wo sie
   landen, die anderen rücken nach. Der Block wechselt dabei auf *Sortieren nach → Eigene Reihenfolge*.
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
-- **Ordner-Blöcke** (wie die *Folder Portals* von Fences): Ein Ordner-Block zeigt live den Inhalt
+- **Ordner-Blöcke**: Ein Ordner-Block zeigt live den Inhalt
   eines beliebigen Ordners – z. B. *Downloads*, *Dokumente* oder ein Netzlaufwerk. Der Ordner bleibt
   dabei, wo er ist. Anlegen über Tray oder Block-Menü → *Neuer Ordner-Block…* oder Rechtsklick auf
   einen Ordner → *Als Ordner-Block anzeigen*. Doppelklick auf einen Unterordner öffnet ihn direkt im
   Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
   der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
   werden in den Ordner verschoben (anderes Laufwerk oder <kbd>Strg</kbd>: kopiert).
-- **Tabs** (wie in den neuen Fences-Versionen): Ein Block kann mehrere Tabs haben – jeder mit eigenem
+- **Tabs**: Ein Block kann mehrere Tabs haben – jeder mit eigenem
   Inhalt (Desktop-Dateien oder ein Ordner), eigener Sortierung und Ansicht. Die Reiter stehen in der
   Titelleiste, ein Klick wechselt den Tab. Zieht man Dateien über einen Reiter, öffnet sich dieser Tab
   und man lässt sie einfach im Block los. Block-Menü → *Tabs*: neuer Tab, neuer Ordner-Tab,
   Reihenfolge ändern, Tab als eigenen Block lösen, Tab entfernen oder einen ganzen Block als Tab(s)
   in einen anderen Block einfügen. Die Desktop-Symbole aller Tabs bleiben verdeckt hinter dem Block.
+
+  ![Block mit drei Tabs; ein Symbol wird per Ziehen an eine andere Stelle gelegt, eine Marke zeigt den Einfügeplatz](docs/images/tabs.png)
 - **Magnetisch andocken**: Beim Verschieben und beim Ändern der Größe rasten Blöcke an anderen Blöcken
   (daneben, darüber, darunter, Kanten bündig) und an den Bildschirmrändern ein – mit einem einstellbaren
   Abstand, damit sie sich nie berühren. Jeder Block bleibt einzeln verschiebbar; mit gedrückter
@@ -69,6 +75,8 @@ angezeigt und lässt sich scrollen.
   zeigen die Blöcke neutrale Platzhalter (keine Namen, Symbole oder Tooltips). Erst wenn die Maus über
   einem Block ist, erscheinen seine Dateien – verlässt sie ihn, sind sie sofort wieder verdeckt. Jeder Block
   lässt sich abweichend einstellen: Rechtsklick → *Privatmodus* → *An* / *Aus*.
+
+  ![Privatmodus: links nur neutrale Platzhalter, rechts zeigt der Block unter der Maus seinen Inhalt](docs/images/privatmodus.png)
 - **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
   Bildschirm-Pixeln, auch bei Monitoren mit unterschiedlicher Skalierung). Ist ein Monitor nicht
   verfügbar (abgesteckt, ausgeschaltet, beim Anmelden noch nicht bereit), rücken seine Blöcke
@@ -78,6 +86,8 @@ angezeigt und lässt sich scrollen.
 - **Darstellungsstil je Tab**: *Symbole*, *Liste* oder *Details* (mit Spalten Name,
   Änderungsdatum, Typ, Größe; Klick auf einen Spaltenkopf sortiert, die Kopfzeile lässt sich
   ausblenden). Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
+
+  ![Derselbe Block in den Ansichten Symbole, Liste und Details](docs/images/ansichten.png)
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
   Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
   Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
@@ -130,7 +140,7 @@ angezeigt und lässt sich scrollen.
 
 Damit eine Datei nicht doppelt zu sehen ist (im Block *und* als normales Desktop‑Symbol),
 legt Blockx das echte Desktop‑Symbol **verdeckt hinter den Block**. Dazu schaltet Blockx beim
-Desktop *Symbole automatisch anordnen* und *Am Raster ausrichten* aus – genau wie Fences.
+Desktop *Symbole automatisch anordnen* und *Am Raster ausrichten* aus.
 Jedes Symbol bekommt dabei einen eigenen Platz in einem Raster hinter dem Block – neuere
 Windows-Versionen schieben übereinanderliegende Desktop-Symbole sonst auf freie Plätze daneben.
 Wird ein Block verschoben, wandern die verdeckten Symbole mit.
@@ -146,9 +156,9 @@ Gut zu wissen:
   Dadurch bleiben auch die verdeckten Desktop‑Symbole hinter einem Block unsichtbar. Wechselt das
   Hintergrundbild (auch per Diashow), passt sich der Effekt automatisch an.
 - Tray → *Desktop‑Symbole ordentlich anordnen* räumt die freien Desktop‑Symbole auf.
-- **Nicht zusammen mit Stardock Fences nutzen.** Fences hängt sich in den Explorer ein und zeigt die
-  Symbole, die es kennt, an seinen eigenen Plätzen an – Blockx kann sie dann nicht verdecken.
-  Blockx erkennt Fences und weist beim Start darauf hin. Abhilfe: Fences deinstallieren
+- **Nicht zusammen mit anderen Desktop-Organizern nutzen**, die sich in den Explorer einhängen und die
+  Desktop-Symbole selbst anzeigen – Blockx kann deren Symbole dann nicht verdecken. Blockx erkennt solche
+  Programme und weist beim Start darauf hin. Abhilfe: das andere Programm deinstallieren
   (Einstellungen → Apps → Installierte Apps) und Windows neu starten.
 - Wer Blockx 1.0 genutzt hat: Dateien aus den alten Block‑Ordnern (`%USERPROFILE%\Blockx\…`)
   werden beim ersten Start automatisch zurück auf den Desktop verschoben und bleiben ihrem Block
@@ -226,7 +236,7 @@ src/Blockx/
   Services/DesktopFiles    Desktop-Ordner kennen und überwachen (Umbenennen, Löschen …)
   Services/DesktopFolderView  Echte Desktop-Symbole verschieben (IFolderView2), Koordinaten nachmessen
   Services/DesktopListView    Sichtbare Symbolliste des Explorers direkt prüfen und setzen
-  Services/DesktopRivals      Erkennt Stardock Fences (steuert die Desktop-Symbole selbst)
+  Services/DesktopRivals      Erkennt andere Desktop-Organizer, die die Desktop-Symbole selbst steuern
   Services/DesktopHook     Erkennt Doppelklicks auf den freien Desktop
   Services/DesktopIcons    Desktop-Symbole aus-/einblenden
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
@@ -341,8 +351,8 @@ installer/
     sichtbar, steht in `error.log` eine Zeile mit Ziel, Ansicht, Symbolliste und gleichnamigen Symbolen.
 36. Eine Datei löschen, dann aus dem Papierkorb-Fenster in einen Block ziehen → sie liegt unter ihrem
     ursprünglichen Namen (nicht `$R…`) im Block, im Papierkorb ist sie verschwunden.
-37. Mit installiertem und laufendem Stardock Fences Blockx starten → Hinweis „Stardock Fences ist aktiv“ im
-    Infobereich, `error.log` nennt den Fundort. Nach Deinstallation von Fences und Neustart kein Hinweis mehr.
+37. Mit einem anderen Desktop-Organizer, der sich in den Explorer einhängt, Blockx starten → Hinweis im
+    Infobereich, `error.log` nennt den Fundort. Nach dessen Deinstallation und Neustart kein Hinweis mehr.
 38. Einen Block mit vielen Dateien langsam und schnell über den Desktop ziehen und an der Ecke vergrößern →
     an der alten Stelle blitzt kein Desktop-Symbol auf, auch nicht für einen Bruchteil einer Sekunde; nach dem
     Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die

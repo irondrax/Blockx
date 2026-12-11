@@ -28,7 +28,7 @@ namespace Blockx
     }
 
     /// <summary>
-    /// Blockx funktioniert wie Stardock Fences: Die Dateien bleiben ganz normal im Desktop-Ordner.
+    /// Grundprinzip von Blockx: Die Dateien bleiben ganz normal im Desktop-Ordner.
     /// Ein Block merkt sich nur, welche Desktop-Dateien er anzeigt, und schiebt deren echte
     /// Desktop-Symbole hinter sich, damit sie nicht doppelt zu sehen sind.
     /// </summary>
@@ -1231,7 +1231,7 @@ namespace Blockx
             $"{rival.Name} ist {(rival.Running ? "aktiv" : "installiert")} und bestimmt selbst, wo die Desktop-Symbole angezeigt werden – " +
             $"Blockx kann sie deshalb nicht verdecken. Deinstalliere {rival.Name} (Einstellungen → Apps → Installierte Apps) und starte Windows neu.";
 
-        /// <summary>Ein Programm wie Stardock Fences läuft: gleich beim Start Bescheid geben.</summary>
+        /// <summary>Ein anderer Desktop-Organizer läuft: gleich beim Start Bescheid geben.</summary>
         private void OnRivalDetected(DesktopRivals.Finding? rival)
         {
             if (rival == null)
@@ -1405,7 +1405,7 @@ namespace Blockx
             OpenWindow(CreateFence(name));
         }
 
-        // ---------- Ordner-Blöcke (wie „Folder Portals“ in Fences) ----------
+        // ---------- Ordner-Blöcke (zeigen einen beliebigen Ordner live an) ----------
 
         /// <summary>Fragt nach einem Ordner und zeigt ihn als neuen Ordner-Block an.</summary>
         public void CreatePortalInteractive()

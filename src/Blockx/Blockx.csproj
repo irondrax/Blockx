@@ -15,7 +15,7 @@
     <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
     <Version>1.6.21</Version>
     <Product>Blockx</Product>
-    <Description>Ordnet den Windows-Desktop in Blöcken – ähnlich wie Fences.</Description>
+    <Description>Ordnet den Windows-Desktop in Blöcken.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- nur deutsche/englische Sprachpakete der Frameworks mitliefern -->
