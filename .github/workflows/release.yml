@@ -1,7 +1,8 @@
 name: Release
 
 # Veröffentlicht die Version, die in src/Blockx/Blockx.csproj (<Version>) steht,
-# als GitHub-Release mit der Blockx.exe und den Notizen aus RELEASE_NOTES.md.
+# als GitHub-Release mit der Blockx.exe, der Installationsdatei Blockx-Setup.exe
+# und den Notizen aus RELEASE_NOTES.md.
 # Wird nur von Hand gestartet: Actions → Release → Run workflow.
 on:
   workflow_dispatch:
@@ -55,13 +56,17 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -o publish
 
+      - name: Installationsdatei erstellen (Blockx-Setup.exe)
+        shell: pwsh
+        run: ./installer/build-installer.ps1 -Version "${{ steps.version.outputs.version }}" -SourceExe publish/Blockx.exe -OutputDir publish
+
       - name: GitHub-Release veröffentlichen
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: >
-          gh release create "v$VERSION" publish/Blockx.exe
+          gh release create "v$VERSION" publish/Blockx.exe publish/Blockx-Setup.exe
           --repo "$GITHUB_REPOSITORY"
           --target "$GITHUB_SHA"
           --title "Blockx $VERSION"

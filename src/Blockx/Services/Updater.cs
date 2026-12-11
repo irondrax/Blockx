@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 
 namespace Blockx.Services
 {
@@ -24,6 +25,12 @@ namespace Blockx.Services
         private const string Owner = "irondrax";
         private const string Repository = "Blockx";
         private const string AssetName = "Blockx.exe";
+
+        /// <summary>
+        /// AppId der Installationsdatei (installer/Blockx.iss) – beide müssen gleich bleiben. Inno Setup legt den
+        /// Eintrag unter Apps als „{AppId}_is1“ an.
+        /// </summary>
+        private const string InstallerUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A61F2CCC-BF21-411B-AE7C-0F3F0304C5E5}_is1";
         private const string AfterUpdateArgument = "--after-update";
 
         public static string ReleasesPage => $"https://github.com/{Owner}/{Repository}/releases";
@@ -178,6 +185,28 @@ namespace Blockx.Services
             {
                 TryDelete(newFile);
                 throw;
+            }
+
+            UpdateInstalledVersion(folder, update.Version);
+        }
+
+        /// <summary>
+        /// Mit der Installationsdatei installiert? Dann unter Windows → Apps die neue Version anzeigen.
+        /// </summary>
+        private static void UpdateInstalledVersion(string folder, Version version)
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(InstallerUninstallKey, writable: true);
+                if (key?.GetValue("InstallLocation") is not string location)
+                    return;
+                if (!string.Equals(Path.GetFullPath(location).TrimEnd('\\'), Path.GetFullPath(folder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                    return;
+                key.SetValue("DisplayVersion", version.ToString(3));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Version unter Apps konnte nicht aktualisiert werden", ex);
             }
         }
 

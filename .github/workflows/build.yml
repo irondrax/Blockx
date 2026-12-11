@@ -1,6 +1,6 @@
 name: Build
 
-# Jeder Push baut eine Blockx.exe als Artefakt (zum Testen).
+# Jeder Push baut eine Blockx.exe und die Installationsdatei Blockx-Setup.exe als Artefakte (zum Testen).
 # Veröffentlicht wird über den Workflow „Release“ (Actions → Release → Run workflow).
 on:
   push:
@@ -34,7 +34,18 @@ jobs:
         shell: pwsh
         run: '"Blockx.exe: {0:N1} MB" -f ((Get-Item publish/Blockx.exe).Length / 1MB)'
 
+      - name: Installationsdatei erstellen (Blockx-Setup.exe)
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path src/Blockx/Blockx.csproj -Pattern '<Version>(.*)</Version>').Matches[0].Groups[1].Value.Trim()
+          ./installer/build-installer.ps1 -Version $version -SourceExe publish/Blockx.exe -OutputDir setup
+
       - uses: actions/upload-artifact@v4
         with:
           name: Blockx-win-x64
           path: publish/Blockx.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blockx-Setup
+          path: setup/Blockx-Setup.exe

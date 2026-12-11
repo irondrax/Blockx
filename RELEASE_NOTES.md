@@ -1,12 +1,13 @@
-**Neu in Blockx 1.6.15**
+**Neu in Blockx 1.6.16**
 
-**Reihenfolge der Symbole per Ziehen ändern**
-- Symbole lassen sich jetzt innerhalb eines Blocks an eine andere Stelle ziehen. Eine Marke zeigt, wo sie landen.
-- Das Raster bleibt dabei lückenlos, die anderen Symbole rücken nach.
-- Mehrere markierte Symbole wandern gemeinsam und behalten ihre Reihenfolge.
-- Das geht in den Ansichten *Symbole* und *Liste*, in normalen Blöcken und in Ordner-Blöcken.
-- Der Block wechselt dabei auf *Sortieren nach → Eigene Reihenfolge*. *Name*, *Typ* usw. sortieren wieder automatisch. Mit *Eigene Reihenfolge* kommt deine Ordnung zurück.
-- Neue Dateien kommen ans Ende.
-- Dateien, die du von außen in einen Block mit eigener Reihenfolge ziehst, landen an der Marke.
-- Umbenannte Dateien behalten ihren Platz.
-- Die freie Anordnung mit Lücken aus 1.6.14 ist dadurch ersetzt. Dort gespeicherte Plätze werden nicht mehr verwendet.
+**Blockx als Installationsdatei**
+- Zusätzlich zur einzelnen `Blockx.exe` gibt es jetzt die Installationsdatei **`Blockx-Setup.exe`**.
+- Sie installiert Blockx für deinen Benutzer nach `%LOCALAPPDATA%\Programs\Blockx`, ohne Administratorrechte.
+- Sie legt einen Eintrag im Startmenü an und startet Blockx auf Wunsch mit Windows. Eine Desktop-Verknüpfung ist optional.
+- Deinstallieren geht wie bei jedem Programm: Einstellungen → Apps → Installierte Apps → Blockx. Dabei fragt Blockx, ob auch deine Blöcke und Einstellungen gelöscht werden sollen. Deine Dateien auf dem Desktop bleiben in jedem Fall erhalten.
+- Automatische Updates funktionieren auch in der installierten Version. Die Versionsnummer unter Apps zieht dabei mit.
+- Wer bisher die einzelne `Blockx.exe` genutzt hat:
+  - Blockx über das Tray beenden und das Setup ausführen. Blöcke und Einstellungen bleiben erhalten, sie liegen in `%APPDATA%\Blockx`.
+  - Der Autostart zeigt danach auf die installierte Version.
+  - Die alte `Blockx.exe` kannst du anschließend löschen.
+- Windows SmartScreen kann beim ersten Start des Setups warnen, weil es nicht signiert ist. Dann *Weitere Informationen* → *Trotzdem ausführen* wählen.

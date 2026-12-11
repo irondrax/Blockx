@@ -152,11 +152,26 @@ Gut zu wissen:
   werden beim ersten Start automatisch zurück auf den Desktop verschoben und bleiben ihrem Block
   zugeordnet.
 
-## Herunterladen
+## Herunterladen und installieren
 
-Bei jedem Push baut GitHub Actions automatisch eine fertige `Blockx.exe`
-(eine einzelne Datei, keine .NET‑Installation nötig):
-Repository → **Actions** → neuester Lauf von *Build* → Artefakt **Blockx-win-x64**.
+**Installationsdatei (empfohlen):**
+[`Blockx-Setup.exe`](https://github.com/irondrax/Blockx/releases/latest/download/Blockx-Setup.exe)
+aus dem neuesten Release.
+- Installiert für den eigenen Benutzer nach `%LOCALAPPDATA%\Programs\Blockx`, ohne Administratorrechte.
+- Legt einen Startmenü-Eintrag an, auf Wunsch auch Autostart und eine Desktop-Verknüpfung.
+- Deinstallieren: Einstellungen → Apps → Installierte Apps → Blockx. Die Dateien auf dem Desktop bleiben
+  erhalten. Blöcke und Einstellungen (`%APPDATA%\Blockx`) werden nur auf Nachfrage gelöscht.
+- Das Setup ist nicht signiert. Warnt Windows SmartScreen, *Weitere Informationen* → *Trotzdem ausführen*
+  wählen.
+
+**Ohne Installation:** die einzelne
+[`Blockx.exe`](https://github.com/irondrax/Blockx/releases/latest/download/Blockx.exe) an einen
+beliebigen Ort legen und starten. Keine .NET‑Installation nötig.
+
+Beide Varianten aktualisieren sich über den eingebauten Updater.
+
+**Zum Testen:** Bei jedem Push baut GitHub Actions beide Dateien. Sie liegen unter Repository → **Actions** →
+neuester Lauf von *Build* → Artefakte **Blockx-win-x64** und **Blockx-Setup**.
 
 ## Neue Version veröffentlichen
 
@@ -168,7 +183,8 @@ Vorbereitet wird ein Release im Code:
   unter „Neuerungen“
 
 Veröffentlicht wird mit einem Klick: Repository → **Actions** → **Release** → **Run workflow**.
-GitHub Actions baut dann die `Blockx.exe`, legt den Tag `v<Version>` und das Release an. Nach etwa
+GitHub Actions baut dann die `Blockx.exe` und die Installationsdatei `Blockx-Setup.exe` (mit
+[Inno Setup](https://jrsoftware.org/isinfo.php), Skript `installer/Blockx.iss`), legt den Tag `v<Version>` und das Release an. Nach etwa
 3–4 Minuten bietet der Updater die neue Version an. Ist die Version schon veröffentlicht, bricht der
 Workflow mit einem Hinweis ab.
 
@@ -220,6 +236,9 @@ src/Blockx/
   Services/LayoutSnapshots Tägliche und manuelle Layout-Snapshots
   Services/Monitors        Bildschirme, Skalierung, Ausweichen bei fehlendem Monitor
   Native/NativeMethods.cs  Windows-API-Aufrufe
+installer/
+  Blockx.iss               Installationsdatei (Inno Setup): Startmenü, Autostart, Deinstallation
+  build-installer.ps1      Baut Blockx-Setup.exe in den GitHub-Workflows
 ```
 
 ## Test-Checkliste (Windows 11)
@@ -335,5 +354,10 @@ src/Blockx/
     ans Ende. Datei aus einem anderen Block an eine bestimmte Stelle ziehen → landet dort. In einem Ordner-Block
     dasselbe; eine Datei umbenennen → sie behält ihren Platz. *Sortieren nach → Name* sortiert wieder,
     *Eigene Reihenfolge* stellt die eigene Ordnung wieder her.
+41. `Blockx-Setup.exe` ausführen → keine Administrator-Abfrage, Assistent auf Deutsch. Installiert nach
+    `%LOCALAPPDATA%\Programs\Blockx`, Startmenü-Eintrag *Blockx*, Blockx startet am Ende. In den Einstellungen
+    ist *Mit Windows starten* abgehakt. Setup bei laufendem Blockx erneut starten → Hinweis, Blockx zu beenden.
+    Einstellungen → Apps → Blockx → Deinstallieren → Frage nach Blöcken/Einstellungen; danach kein
+    Autostart-Eintrag mehr, Desktop-Dateien unverändert.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
