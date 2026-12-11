@@ -1,6 +1,12 @@
-**Neu in Blockx 1.6.20**
+**Neu in Blockx 1.6.21**
 
-**Kein Einfrieren mehr beim Verschieben**
-- In 1.6.19 konnte Blockx beim Verschieben eines Blocks einfrieren. Ursache war die neue Abdeckung gegen das Aufblitzen der Symbole: Sie und die Blöcke drängten sich gegenseitig immer wieder auf die unterste Ebene.
-- Die Abdeckung liegt jetzt direkt unter dem bewegten Block und reagiert nicht mehr auf die Ebenen der Blöcke. Damit kann sich nichts mehr gegenseitig anstoßen.
-- Die alte Stelle des Blocks zeigt beim Verschieben weiterhin nur den Hintergrund.
+**Fehler behoben**
+- **Aufblitzen nach Explorer-Neustart:** Startete Windows den Explorer neu (z. B. nach einem Update oder Absturz), blitzten die Symbole beim Verschieben eines Blocks wieder kurz auf, bis Blockx neu gestartet wurde. Die Abdeckung wird jetzt automatisch neu angelegt.
+- **Kein Hängen mehr bei getrenntem Netzlaufwerk:** Zeigte ein Ordner-Block einen Ordner auf einem ausgeschalteten NAS oder getrennten Netzlaufwerk, hing Blockx alle paar Sekunden. Netzlaufwerke werden jetzt im Hintergrund geprüft.
+- **Gleichnamige Dateien beim Hineinziehen:** Zog man eine Datei in einen Block, deren Name auf dem Desktop schon vorkam, und wählte „nicht ersetzen“, landete trotzdem die alte Desktop-Datei im Block. Jetzt kommen nur Dateien in den Block, die wirklich übertragen wurden.
+- **Snapshot vor dem Einsortieren:** Der Snapshot „Vor dem Einsortieren nach Regeln“ hat jetzt einen eigenen Dateinamen und kann den Snapshot „Vor dem Wiederherstellen“ nicht mehr überschreiben.
+
+**Kleine Verbesserungen**
+- Die Einstellungen werden sicherer gespeichert. Nach einem Stromausfall bleibt keine leere Einstellungsdatei zurück.
+- Wird das Fehlerprotokoll zu groß, wird es als `error.old.log` aufbewahrt statt gelöscht.
+- Weniger unnötige Arbeit im Hintergrund, z. B. bei der täglichen Layout-Sicherung. Die Diagnosezeilen „Verschieben: …“ im Protokoll entfallen.

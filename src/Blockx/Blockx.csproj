@@ -10,8 +10,10 @@
     <AssemblyName>Blockx</AssemblyName>
     <RootNamespace>Blockx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinForms (nur fürs Tray-Symbol) möchte die DPI-Einstellung per API statt im Manifest – für WPF ist das Manifest richtig -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
-    <Version>1.6.20</Version>
+    <Version>1.6.21</Version>
     <Product>Blockx</Product>
     <Description>Ordnet den Windows-Desktop in Blöcken – ähnlich wie Fences.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->

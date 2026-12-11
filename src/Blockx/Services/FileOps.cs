@@ -25,11 +25,14 @@ namespace Blockx.Services
         }
 
         /// <summary>Verschiebt (oder kopiert) Dateien/Ordner in den Zielordner.</summary>
-        /// <returns>Anzahl der erfolgreich verarbeiteten Einträge.</returns>
-        public static int TransferInto(IEnumerable<string> sources, string targetFolder, bool copy)
+        /// <returns>
+        /// Die Zielpfade, die wirklich übertragen wurden – nicht die, bei denen der Nutzer „nicht ersetzen“
+        /// gewählt hat (dort liegt weiterhin die alte, gleichnamige Datei).
+        /// </returns>
+        public static List<string> TransferInto(IEnumerable<string> sources, string targetFolder, bool copy)
         {
             Directory.CreateDirectory(targetFolder);
-            int done = 0;
+            var done = new List<string>();
 
             foreach (var raw in sources)
             {
@@ -47,6 +50,8 @@ namespace Blockx.Services
 
                 bool fromRecycleBin = RecycleBinEntry.IsRecycledItem(source);
                 var destination = Path.Combine(targetFolder, TargetName(source));
+                bool existedBefore = File.Exists(destination) || Directory.Exists(destination);
+                var sourceStamp = Stamp(source);
                 try
                 {
                     if (Directory.Exists(source))
@@ -70,7 +75,8 @@ namespace Blockx.Services
                     // wiederhergestellt: Eintrag im Papierkorb vollständig entfernen
                     if (fromRecycleBin && !copy && !File.Exists(source) && !Directory.Exists(source))
                         RecycleBinEntry.DeleteInfo(source);
-                    done++;
+                    if (WasTransferred(source, destination, copy, existedBefore, sourceStamp))
+                        done.Add(destination);
                 }
                 catch (OperationCanceledException)
                 {
@@ -82,6 +88,38 @@ namespace Blockx.Services
                 }
             }
             return done;
+        }
+
+        /// <summary>Größe und Änderungszeit einer Datei (null bei Ordnern oder wenn sie fehlt).</summary>
+        internal static (long Length, DateTime Modified)? Stamp(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                return info.Exists ? (info.Length, info.LastWriteTimeUtc) : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Liegt nach dem Übertragen wirklich die Quelle am Ziel? Gab es dort vorher schon etwas Gleichnamiges,
+        /// hat der Nutzer vielleicht „nicht ersetzen“ gewählt: Verschoben ist dann die Quelle noch da, kopiert
+        /// unterscheiden sich Größe oder Änderungszeit (Kopieren übernimmt beides).
+        /// </summary>
+        internal static bool WasTransferred(string source, string destination, bool copy, bool existedBefore,
+            (long Length, DateTime Modified)? sourceStamp)
+        {
+            if (!File.Exists(destination) && !Directory.Exists(destination))
+                return false;
+            if (!existedBefore)
+                return true;
+            if (!copy)
+                return !File.Exists(source) && !Directory.Exists(source);
+            // kopiert: Ordner lassen sich nicht sicher vergleichen -> als übertragen werten (Windows hat zusammengeführt)
+            return sourceStamp == null || Stamp(destination) == sourceStamp;
         }
 
         /// <summary>Verschiebt Dateien/Ordner in den Papierkorb.</summary>

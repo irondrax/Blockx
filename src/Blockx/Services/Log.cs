@@ -6,14 +6,28 @@ namespace Blockx.Services
     /// <summary>Minimales Fehlerprotokoll unter %APPDATA%\Blockx\error.log.</summary>
     public static class Log
     {
+        private const long MaxSize = 1_000_000;
+
+        /// <summary>
+        /// Ist das Protokoll zu groß, wird es zu error.old.log (ein älteres wird ersetzt) – die letzten Meldungen
+        /// bleiben so erhalten, insgesamt höchstens etwa doppelt so viel Platz.
+        /// </summary>
+        internal static void Rotate(string file, long maxSize)
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists || info.Length <= maxSize)
+                return;
+            var old = Path.Combine(info.DirectoryName ?? "", Path.GetFileNameWithoutExtension(file) + ".old" + info.Extension);
+            File.Move(file, old, overwrite: true);
+        }
+
         public static void Error(string message, Exception? ex = null)
         {
             try
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
                 var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
-                if (File.Exists(file) && new FileInfo(file).Length > 1_000_000)
-                    File.Delete(file);
+                Rotate(file, MaxSize);
                 File.AppendAllText(file, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}{ex}{Environment.NewLine}");
             }
             catch

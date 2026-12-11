@@ -65,10 +65,7 @@ namespace Blockx.Views
                       & ~NativeMethods.WS_EX_APPWINDOW;
             NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE, new IntPtr(exStyle));
 
-            // Wie die Blöcke: dem Desktop (Progman) zugeordnet – liegt damit über den Desktop-Symbolen
-            IntPtr progman = NativeMethods.FindWindow("Progman", null);
-            if (progman != IntPtr.Zero)
-                NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWLP_HWNDPARENT, progman);
+            AttachToDesktop();
 
             try
             {
@@ -79,6 +76,22 @@ namespace Blockx.Views
             {
                 // nicht wichtig
             }
+        }
+
+        /// <summary>Gibt es das Fenster noch? Mit dem Explorer (Progman) wird es zerstört.</summary>
+        public bool IsAlive => _hwnd != IntPtr.Zero && NativeMethods.IsWindow(_hwnd);
+
+        /// <summary>
+        /// Wie die Blöcke: dem Desktop (Progman) zugeordnet – liegt damit über den Desktop-Symbolen.
+        /// Nach einem Neustart des Explorers erneut aufrufen.
+        /// </summary>
+        public void AttachToDesktop()
+        {
+            if (_hwnd == IntPtr.Zero)
+                return;
+            IntPtr progman = NativeMethods.FindWindow("Progman", null);
+            if (progman != IntPtr.Zero)
+                NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWLP_HWNDPARENT, progman);
         }
 
         /// <summary>Einmal beim Start: Fenster anlegen und geparkt anzeigen.</summary>
@@ -96,12 +109,13 @@ namespace Blockx.Views
         /// </summary>
         public bool ShowAt(NativeMethods.RECT rect, IntPtr below, BitmapSource image, TimeSpan maxDuration)
         {
-            if (_hwnd == IntPtr.Zero || _placing || below == IntPtr.Zero)
+            if (_placing || below == IntPtr.Zero || !IsAlive)
                 return false;
             int width = rect.Right - rect.Left;
             int height = rect.Bottom - rect.Top;
             if (width <= 0 || height <= 0)
                 return false;
+            bool placed = false;
             _placing = true;
             try
             {
@@ -110,7 +124,9 @@ namespace Blockx.Views
                 // Zweimal, falls Windows beim Wechsel auf einen Bildschirm mit anderer Skalierung die Größe anpasst
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
-                    NativeMethods.SetWindowPos(_hwnd, below, rect.Left, rect.Top, width, height, NativeMethods.SWP_NOACTIVATE);
+                    if (!NativeMethods.SetWindowPos(_hwnd, below, rect.Left, rect.Top, width, height, NativeMethods.SWP_NOACTIVATE))
+                        break;
+                    placed = true;
                     if (NativeMethods.GetWindowRect(_hwnd, out var actual)
                         && actual.Left == rect.Left && actual.Top == rect.Top && actual.Right == rect.Right && actual.Bottom == rect.Bottom)
                         break;
@@ -120,8 +136,8 @@ namespace Blockx.Views
             {
                 _placing = false;
             }
-            HideAfter(maxDuration);
-            return true;
+            HideAfter(placed ? maxDuration : TimeSpan.Zero);
+            return placed;
         }
 
         /// <summary>Blendet die Abdeckung nach dieser Zeit aus (setzt eine laufende Frist neu).</summary>

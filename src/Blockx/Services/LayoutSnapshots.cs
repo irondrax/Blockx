@@ -114,6 +114,7 @@ namespace Blockx.Services
             {
                 SnapshotKind.Daily => DailyFileName(now),
                 SnapshotKind.Manual => $"{now:yyyy-MM-dd_HHmmss}_manuell.json",
+                SnapshotKind.BeforeRules => $"{now:yyyy-MM-dd_HHmmss}_vor-regeln.json",
                 _ => $"{now:yyyy-MM-dd_HHmmss}_vor-wiederherstellen.json"
             };
             var path = Path.Combine(_directory, name);

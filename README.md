@@ -232,6 +232,7 @@ src/Blockx/
   Services/ShellIcons      Symbole/Vorschaubilder wie im Explorer
   Services/WallpaperImage  Hintergrundbild für den Glaseffekt und die Abdeckung beim Verschieben
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
+  Services/FolderProbe     Prüft Ordner auf Netzlaufwerken im Hintergrund (kein Hängen bei getrenntem NAS)
   Services/TrayIcon        Symbol im Infobereich
   Services/Autostart       Start mit Windows
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
@@ -346,9 +347,9 @@ installer/
     an der alten Stelle blitzt kein Desktop-Symbol auf, auch nicht für einen Bruchteil einer Sekunde; nach dem
     Loslassen bleibt alles verdeckt. Steht in `error.log` „nicht außerhalb des Bildschirms ablegen“, folgen die
     Symbole stattdessen dem Block. Die alte Stelle zeigt dabei nahtlos den Hintergrund (auch bei *Füllen*,
-    *Anpassen*, Diashow und einem zweiten Bildschirm links); `error.log` enthält für die ersten drei
-    Bewegungen eine Zeile „Verschieben: … Abdeckung: ja“. Mehrere Blöcke schnell nacheinander ziehen und
-    vergrößern → Blockx reagiert weiter und friert nicht ein.
+    *Anpassen*, Diashow und einem zweiten Bildschirm links). Mehrere Blöcke schnell nacheinander ziehen und
+    vergrößern → Blockx reagiert weiter und friert nicht ein. Im Task-Manager „Windows-Explorer“ neu starten,
+    danach erneut ziehen → weiterhin kein Aufblitzen.
 39. Rechtsklick auf Block A → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
     eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
@@ -373,5 +374,11 @@ installer/
 43. Block mit nur *Dieser PC* und *Papierkorb*: unten und rechts kleiner ziehen → rastet auf eine Zeile mit zwei
     Symbolen ein, weiter auf eine Spalte; ebenso mit eingeblendeter Titelleiste. Mit Strg frei bis auf die
     Mindestgröße. Größere Blöcke rasten wie bisher ein.
+44. Ordner-Block auf einen Ordner eines Netzlaufwerks (NAS oder `\\server\freigabe`), dann das Netzwerk trennen
+    bzw. das NAS ausschalten → Blockx bleibt bedienbar (Blöcke verschieben, Menüs öffnen), der Block zeigt
+    „Ordner nicht gefunden“. Nach dem Verbinden erscheint der Inhalt nach wenigen Sekunden wieder.
+45. Auf dem Desktop liegt `Test.txt`. Eine andere `Test.txt` aus einem anderen Ordner in einen Block ziehen und im
+    Windows-Dialog „nicht ersetzen“ wählen → die vorhandene Desktop-Datei bleibt, wo sie war, und landet nicht im
+    Block. Mit „Ersetzen“ kommt die neue Datei in den Block.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

@@ -752,7 +752,7 @@ namespace Blockx.Views
         {
             try
             {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
             }
             catch (Exception ex)
             {
@@ -775,7 +775,7 @@ namespace Blockx.Views
             try
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
-                Process.Start("explorer.exe", $"\"{SettingsStore.DataDirectory}\"");
+                Process.Start("explorer.exe", $"\"{SettingsStore.DataDirectory}\"")?.Dispose();
             }
             catch (Exception ex)
             {
@@ -794,7 +794,7 @@ namespace Blockx.Views
             }
             try
             {
-                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true })?.Dispose();
             }
             catch (Exception ex)
             {

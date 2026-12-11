@@ -1460,14 +1460,19 @@ namespace Blockx.Views
             if (Tab.IsPortal)
             {
                 // Unterordner verschwunden? -> zurück zum Ordner des Blocks
-                if (IsInSubfolder && !Directory.Exists(_currentFolder))
+                if (IsInSubfolder && FolderProbe.Exists(_currentFolder!, Dispatcher, ScheduleRefresh) == false)
                 {
                     _currentFolder = Tab.PortalPath;
                     UpdateTitle();
                 }
 
-                list = ReadFolder(_currentFolder!, out bool exists);
-                emptyText = exists ? "Dieser Ordner ist leer" : $"Ordner nicht gefunden:\n{_currentFolder}";
+                // Netzlaufwerke werden im Hintergrund geprüft – ein ausgeschaltetes NAS darf Blockx nicht anhalten
+                bool? reachable = FolderProbe.Exists(_currentFolder!, Dispatcher, ScheduleRefresh);
+                bool exists = false;
+                list = reachable == true ? ReadFolder(_currentFolder!, out exists) : new List<FenceItem>();
+                emptyText = exists ? "Dieser Ordner ist leer"
+                    : reachable == null ? "Ordner wird geöffnet …"
+                    : $"Ordner nicht gefunden:\n{_currentFolder}";
                 UpdateWatcher(exists);
             }
             else
@@ -1957,8 +1962,10 @@ namespace Blockx.Views
                 {
                     var real = files.Where(f => !ShellItems.IsVirtual(f)).ToList();
                     var folder = _currentFolder;
-                    InsertDropped(real.Select(f => Path.Combine(folder, FileOps.TargetName(f))).ToList(), insertAt);
-                    FileOps.TransferInto(real, folder, copy);
+                    // schon im Ordner (nur an eine andere Stelle gezogen) oder wirklich hineinübertragen
+                    var placed = real.Where(f => FileOps.IsSamePath(Path.GetDirectoryName(f.TrimEnd(Path.DirectorySeparatorChar)), folder)).ToList();
+                    placed.AddRange(FileOps.TransferInto(real, folder, copy));
+                    InsertDropped(placed, insertAt);
                 }
                 ScheduleRefresh();
                 return;
@@ -1974,15 +1981,8 @@ namespace Blockx.Views
 
             if (external.Count > 0)
             {
-                var desktop = DesktopFiles.UserDesktop;
-                // Zielnamen vorher bestimmen – aus dem Papierkorb Gezogenes heißt danach wieder wie früher
-                var targets = external.Select(source => Path.Combine(desktop, FileOps.TargetName(source))).ToList();
-                FileOps.TransferInto(external, desktop, copy);
-                foreach (var target in targets)
-                {
-                    if (DesktopFiles.Exists(target))
-                        toAssign.Add(target);
-                }
+                // nur, was wirklich auf den Desktop kam – nicht eine gleichnamige Datei, die der Nutzer behalten hat
+                toAssign.AddRange(FileOps.TransferInto(external, DesktopFiles.UserDesktop, copy));
             }
             InsertDropped(toAssign, insertAt);
             _app.Assign(toAssign, this);
@@ -2305,7 +2305,7 @@ namespace Blockx.Views
                 {
                     UseShellExecute = true,
                     WorkingDirectory = Path.GetDirectoryName(item.Path) ?? ""
-                });
+                })?.Dispose();
             }
             catch (Exception ex)
             {
@@ -2318,7 +2318,7 @@ namespace Blockx.Views
         {
             try
             {
-                Process.Start("explorer.exe", $"/select,\"{item.Path}\"");
+                Process.Start("explorer.exe", $"/select,\"{item.Path}\"")?.Dispose();
             }
             catch (Exception ex)
             {
@@ -2710,7 +2710,7 @@ namespace Blockx.Views
             }
             try
             {
-                Process.Start("explorer.exe", $"\"{folder}\"");
+                Process.Start("explorer.exe", $"\"{folder}\"")?.Dispose();
             }
             catch (Exception ex)
             {

@@ -12,9 +12,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
 
@@ -40,12 +40,12 @@ jobs:
           $version = (Select-String -Path src/Blockx/Blockx.csproj -Pattern '<Version>(.*)</Version>').Matches[0].Groups[1].Value.Trim()
           ./installer/build-installer.ps1 -Version $version -SourceExe publish/Blockx.exe -OutputDir setup
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Blockx-win-x64
           path: publish/Blockx.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Blockx-Setup
           path: setup/Blockx-Setup.exe

@@ -240,7 +240,7 @@ namespace Blockx.Services
                 UseShellExecute = false,
                 Arguments = $"{AfterUpdateArgument} {Environment.ProcessId}",
                 WorkingDirectory = Path.GetDirectoryName(ExecutablePath) ?? ""
-            });
+            })?.Dispose();
         }
 
         // =====================================================================

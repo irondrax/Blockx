@@ -62,6 +62,7 @@ namespace Blockx
         private IntPtr _progman;
         private int _layoutRetries;
         private bool _errorShown;
+        private DateTime _snapshotCheckedDay;
 
         public AppSettings Settings { get; private set; } = new();
 
@@ -618,7 +619,6 @@ namespace Blockx
             }
         }
 
-        /// <summary>Entfernt Einträge, die es nicht mehr gibt, und Doppelungen zwischen Blöcken.</summary>
         /// <summary>
         /// Ältere Versionen haben aus dem Papierkorb gezogene Dateien unter ihrem internen Namen ($R…)
         /// auf den Desktop gelegt. Solche Dateien bekommen ihren ursprünglichen Namen zurück.
@@ -665,6 +665,7 @@ namespace Blockx
             }
         }
 
+        /// <summary>Entfernt Einträge, die es nicht mehr gibt, und Doppelungen zwischen Blöcken.</summary>
         private void CleanUpAssignments()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1039,7 +1040,6 @@ namespace Blockx
 
         /// <summary>Deckt die alte Stelle eines bewegten Blocks kurz mit dem Hintergrundbild ab.</summary>
         private DesktopCover? _cover;
-        private int _moveDiagnostics;
         private NativeMethods.POINT _liveSpacing;
 
         /// <summary>
@@ -1051,25 +1051,15 @@ namespace Blockx
         {
             if (!_liveMoving.ContainsKey(window))
             {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
                 var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
                 if (_liveMoving.Count == 0)
                     _liveSpacing = DesktopFolderView.GetSpacing();
                 bool begun = DesktopFolderView.BeginLiveMove(window, paths);
                 _liveMoving[window] = begun ? paths : null;
-                bool hidden = begun && DesktopFolderView.HideLiveMove(window);
-                if (hidden)
+                if (begun && DesktopFolderView.HideLiveMove(window))
                     _hiddenMoving.Add(window);
-                long hideMs = watch.ElapsedMilliseconds;
-                bool covered = paths.Count > 0 && CoverOldPlace(window);
-
-                // Die ersten Bewegungen je Sitzung protokollieren – falls doch etwas aufblitzt
-                if (_moveDiagnostics < 3)
-                {
-                    _moveDiagnostics++;
-                    Log.Error($"Verschieben: {paths.Count} Symbole {(hidden ? "außerhalb abgelegt" : begun ? "folgen dem Block" : "nicht bewegt (Ansicht nicht bereit)")} " +
-                              $"in {hideMs} ms, Abdeckung: {(covered ? "ja" : "nein")} ({watch.ElapsedMilliseconds} ms gesamt)");
-                }
+                if (paths.Count > 0)
+                    CoverOldPlace(window);
             }
             if (_hiddenMoving.Contains(window))
                 return; // Symbole sind weg – nichts nachzuziehen
@@ -1125,26 +1115,37 @@ namespace Blockx
         /// Gibt der Block die Stelle frei, sieht man dort Hintergrund – auch wenn der Explorer die weggeräumten
         /// Symbole noch nicht neu gezeichnet hat.
         /// </summary>
-        private bool CoverOldPlace(FenceWindow window)
+        private void CoverOldPlace(FenceWindow window)
         {
             try
             {
-                if (window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
-                    return false;
-                var image = Wallpaper?.RenderRegion(rect);
-                if (image == null)
-                    return false;
-                return _cover?.ShowAt(rect, window.Handle, image, TimeSpan.FromMilliseconds(1500)) == true;
+                if (_cover is not { IsAlive: true } cover
+                    || window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                    return;
+                if (Wallpaper?.RenderRegion(rect) is { } image)
+                    cover.ShowAt(rect, window.Handle, image, TimeSpan.FromMilliseconds(1500));
             }
             catch (Exception ex)
             {
                 Log.Error("Abdeckung beim Verschieben fehlgeschlagen", ex);
-                return false;
             }
         }
 
         private void CreateCover()
         {
+            if (_cover != null)
+            {
+                // Mit dem alten Explorer zerstört: altes WPF-Fenster freigeben
+                try
+                {
+                    _cover.Close();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Alte Abdeckung konnte nicht geschlossen werden", ex);
+                }
+                _cover = null;
+            }
             try
             {
                 var cover = new DesktopCover();
@@ -1288,10 +1289,14 @@ namespace Blockx
 
         private void CreateDailySnapshot()
         {
+            // Unverändertes Layout ergibt keinen Snapshot – dann nicht stündlich alle Snapshots neu einlesen
+            if (_snapshotCheckedDay == DateTime.Today)
+                return;
             try
             {
                 if (!Snapshots.HasDaily(DateTime.Today))
                     Snapshots.Create(Settings.Fences, SnapshotKind.Daily, DateTime.Now, skipIfUnchanged: true);
+                _snapshotCheckedDay = DateTime.Today;
             }
             catch (Exception ex)
             {
@@ -1714,6 +1719,12 @@ namespace Blockx
                     window.AttachToDesktop();
                 }
             }
+
+            // Abdeckung fürs Verschieben: mit dem alten Explorer zerstört -> neu anlegen, sonst neu zuordnen
+            if (_cover != null && !_cover.IsAlive)
+                CreateCover();
+            else if (desktopChanged)
+                _cover?.AttachToDesktop();
 
             // Hat jemand „Symbole automatisch anordnen“ wieder eingeschaltet? -> Symbole zurücklegen
             if (DesktopFolderView.EnsureFreePositioning() || desktopChanged)

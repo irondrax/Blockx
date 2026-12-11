@@ -53,7 +53,13 @@ namespace Blockx.Services
             {
                 Directory.CreateDirectory(DataDirectory);
                 var tmp = SettingsFile + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(settings, Options));
+                using (var stream = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    JsonSerializer.Serialize(stream, settings, Options);
+                    // erst wirklich auf der Platte, dann umbenennen – sonst bleibt nach einem Stromausfall
+                    // womöglich eine leere settings.json zurück
+                    stream.Flush(flushToDisk: true);
+                }
                 File.Move(tmp, SettingsFile, overwrite: true);
             }
             catch (Exception ex)
