@@ -27,14 +27,26 @@
 
   <!-- Die Windows-Desktop-Laufzeit bringt WinForms immer mit (etwa 23 MB). Blockx braucht es nicht
        (Infobereich-Symbol über die Windows-API) -> nicht in die exe packen: kleiner, schneller geladen.
-       Kein WPF-Teil, den Blockx nutzt, verweist darauf (nur PresentationUI/XPS, VisualBasic, System.Drawing-Fassade). -->
-  <Target Name="BlockxRemoveWinForms" AfterTargets="ResolveRuntimePackAssets">
+       Kein WPF-Teil, den Blockx nutzt, verweist darauf (nur PresentationUI/XPS, VisualBasic, System.Drawing-Fassade).
+       Zwei Schritte: aus der deps.json nehmen, und erst nach dem Vorübersetzen (ReadyToRun braucht sie noch als
+       Verweis) aus dem Bundle. -->
+  <PropertyGroup>
+    <_BlockxWinFormsPattern>^(System\.Windows\.Forms(\..+)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic\.Forms|WindowsFormsIntegration)(\.resources)?$</_BlockxWinFormsPattern>
+  </PropertyGroup>
+  <Target Name="BlockxRemoveWinFormsFromDeps" AfterTargets="ResolveRuntimePackAssets">
     <ItemGroup>
       <_BlockxWinFormsAsset Include="@(RuntimePackAsset)"
-          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(System\.Windows\.Forms(\..+)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic\.Forms|WindowsFormsIntegration)(\.resources)?$'))" />
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(_BlockxWinFormsPattern)'))" />
       <RuntimePackAsset Remove="@(_BlockxWinFormsAsset)" />
     </ItemGroup>
-    <Message Importance="high" Text="Blockx: @(_BlockxWinFormsAsset->Count()) WinForms-Dateien nicht mitgeliefert" />
+  </Target>
+  <Target Name="BlockxRemoveWinFormsFromBundle" AfterTargets="_ComputeFilesToBundle">
+    <ItemGroup>
+      <_BlockxWinFormsFile Include="@(_FilesToBundle)"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '$(_BlockxWinFormsPattern)'))" />
+      <_FilesToBundle Remove="@(_BlockxWinFormsFile)" />
+    </ItemGroup>
+    <Message Importance="high" Text="Blockx: @(_BlockxWinFormsFile->Count()) WinForms-Dateien nicht in der exe" />
   </Target>
 
   <ItemGroup>
