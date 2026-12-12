@@ -97,7 +97,7 @@ angezeigt und lässt sich scrollen.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
 - Blöcke bleiben bei **Win + D** („Desktop anzeigen“) und bei der **Fenster-Vorschau der Taskleiste**
   (Aero Peek) sichtbar und liegen immer unter allen anderen Fenstern.
-- **Tray‑Symbol** mit Menü; Linksklick blendet ebenfalls aus/ein.
+- **Tray‑Symbol** mit Menü im Windows-Stil; Linksklick blendet ebenfalls aus/ein.
 - **Autostart** mit Windows (in den Einstellungen unter *Allgemein*). Blockx startet über eine geplante Aufgabe
   direkt nach der Anmeldung, ohne die Verzögerung, mit der Windows normale Autostart-Programme startet.
 - **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
@@ -244,7 +244,7 @@ src/Blockx/
   Services/WallpaperImage  Hintergrundbild für den Glaseffekt und die Abdeckung beim Verschieben
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/FolderProbe     Prüft Ordner auf Netzlaufwerken im Hintergrund (kein Hängen bei getrenntem NAS)
-  Services/TrayIcon        Symbol im Infobereich
+  Services/TrayIcon        Symbol und Menü im Infobereich (Windows-API, ohne WinForms)
   Services/Autostart       Start mit Windows (geplante Aufgabe bei der Anmeldung, sonst Run-Eintrag)
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
@@ -394,11 +394,18 @@ installer/
 46. Autostart eingeschaltet, abmelden und wieder anmelden → Blockx erscheint kurz nach dem Desktop, nicht erst
     nach einer Wartezeit. In der Aufgabenplanung (`taskschd.msc`) gibt es die Aufgabe *Blockx* (Trigger „Bei
     Anmeldung“), im Task-Manager unter *Autostart-Apps* keinen Eintrag *Blockx* mehr. In `error.log` steht eine
-    Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“. In den Einstellungen *Blockx mit Windows
+    Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“ mit den einzelnen Schritten (Laden,
+    Einstellungen, Blöcke anlegen, Inhalte lesen, Zeichnen, danach Infobereich). In den Einstellungen *Blockx mit Windows
     starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das
     Startmenü ein zweites Mal starten → Hinweis „Blockx läuft bereits“.
 47. In Block A ein Symbol markieren, dann auf eine freie Stelle des Desktops klicken → Markierung in A verschwindet.
     Wieder markieren, dann in Block B ein Symbol anklicken → nur noch das Symbol in B ist markiert. Mit
     Rechtsklick auf ein markiertes Symbol das Menü öffnen → Markierung bleibt, solange das Menü offen ist.
+48. Infobereich-Symbol: scharf, auch bei 150 % Skalierung; Tooltip „Blockx“. Linksklick blendet die Blöcke aus und
+    wieder ein. Rechtsklick → Menü im Windows-Stil, *Einstellungen…* fett, *Privatmodus* mit Häkchen, wenn aktiv,
+    *Alle Blöcke ein-/ausblenden* passend beschriftet; jeder Eintrag tut, was er soll; Klick daneben oder
+    <kbd>Esc</kbd> schließt das Menü. Task-Manager → *Windows-Explorer* → *Neu starten* → das Symbol ist danach
+    wieder da. Benachrichtigung (z. B. Einstellungen → Updates → nach einem Update „Blockx wurde aktualisiert“)
+    erscheint; Klick auf eine Update-Benachrichtigung öffnet die Seite *Updates*. Nach *Beenden* ist das Symbol weg.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

@@ -1,12 +1,10 @@
-**Neu in Blockx 1.6.22**
+**Neu in Blockx 1.6.23**
 
-**Schnellerer Start nach der Anmeldung**
-- Blockx startet jetzt über eine geplante Aufgabe direkt nach der Anmeldung. Bisher hat Windows Blockx wie alle Autostart-Programme absichtlich verzögert gestartet, oft erst nach vielen Sekunden.
-- Bestehende Installationen werden beim ersten Start automatisch umgestellt. Lässt Windows die Aufgabe nicht zu, startet Blockx wie bisher.
-- Die Blöcke erscheinen zuerst. Der Glaseffekt mit dem Hintergrundbild folgt einen Moment später, und Reste eines Updates werden im Hintergrund aufgeräumt.
-- Das Fehlerprotokoll (`%APPDATA%\Blockx\error.log`) notiert nach einem Autostart, wie lange der Start gedauert hat.
+**Noch schnellerer Start**
+- Die Blöcke erscheinen jetzt zuerst. Infobereich-Symbol, Maus-Hook, Update-Prüfung und die anderen Hintergrunddienste starten erst danach.
+- Das Infobereich-Symbol braucht kein WinForms mehr. Dadurch ist die Programmdatei rund 23 MB kleiner und wird beim Anmelden schneller geladen.
+- Das Fehlerprotokoll (`%APPDATA%\Blockx\error.log`) schlüsselt die Startzeit nach einem Autostart genauer auf: Laden von Windows/.NET, Einstellungen, Blöcke anlegen, Inhalte lesen, Zeichnen und der Rest danach.
 
-**Fehler behoben**
-- **Markierung bleibt nicht mehr hängen:** Ein markiertes Symbol in einem Block blieb markiert, wenn man auf den Desktop oder in einen anderen Block klickte. Jetzt hebt Blockx die Markierung auf, wie bei den Desktop-Symbolen.
-
-**Hinweis:** Der Autostart steht jetzt in der Aufgabenplanung (Aufgabe *Blockx*) und nicht mehr im Task-Manager unter *Autostart-Apps*. Ein- und ausschalten geht wie gewohnt in den Blockx-Einstellungen unter *Allgemein*.
+**Infobereich**
+- Das Menü am Infobereich-Symbol ist jetzt ein natives Windows-Menü und sieht aus wie bei anderen Programmen.
+- Startet Blockx so früh, dass die Taskleiste noch nicht bereit ist, erscheint das Symbol automatisch, sobald sie da ist.

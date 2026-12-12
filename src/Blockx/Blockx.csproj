@@ -4,16 +4,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Blockx</AssemblyName>
     <RootNamespace>Blockx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- WinForms (nur fürs Tray-Symbol) möchte die DPI-Einstellung per API statt im Manifest – für WPF ist das Manifest richtig -->
-    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
-    <Version>1.6.22</Version>
+    <Version>1.6.23</Version>
     <Product>Blockx</Product>
     <Description>Ordnet den Windows-Desktop in Blöcken.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->
@@ -28,8 +25,20 @@
     <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
+  <!-- Die Windows-Desktop-Laufzeit bringt WinForms immer mit (etwa 23 MB). Blockx braucht es nicht
+       (Infobereich-Symbol über die Windows-API) -> nicht in die exe packen: kleiner, schneller geladen.
+       Kein WPF-Teil, den Blockx nutzt, verweist darauf (nur PresentationUI/XPS, VisualBasic, System.Drawing-Fassade). -->
+  <Target Name="BlockxRemoveWinForms" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <_BlockxWinFormsAsset Include="@(RuntimePackAsset)"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(System\.Windows\.Forms(\..+)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic\.Forms|WindowsFormsIntegration)(\.resources)?$'))" />
+      <RuntimePackAsset Remove="@(_BlockxWinFormsAsset)" />
+    </ItemGroup>
+    <Message Importance="high" Text="Blockx: @(_BlockxWinFormsAsset->Count()) WinForms-Dateien nicht mitgeliefert" />
+  </Target>
+
   <ItemGroup>
-    <!-- Programmsymbol: für Fenster (Taskleiste, Titelleiste) und Tray -->
+    <!-- Programmsymbol: für Fenster (Taskleiste, Titelleiste) und Infobereich -->
     <Resource Include="Assets\Blockx.ico" />
   </ItemGroup>
 

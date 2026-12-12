@@ -95,6 +95,9 @@ namespace Blockx.Views
         private readonly Dictionary<string, string> _tabFolders = new();
         private int _dragSourceTab = -1;
 
+        /// <summary>Gesamtzeit (Stopwatch-Ticks), die das erste Einlesen der Blöcke gedauert hat – für die Startzeit im Protokoll.</summary>
+        internal static long LoadedRefreshTicks;
+
         public FenceWindow(App app, FenceConfig config)
         {
             _app = app;
@@ -140,8 +143,10 @@ namespace Blockx.Views
             SourceInitialized += OnSourceInitialized;
             Loaded += (_, _) =>
             {
+                long start = Stopwatch.GetTimestamp();
                 Refresh();
                 UpdateGlass();
+                LoadedRefreshTicks += Stopwatch.GetTimestamp() - start;
             };
             DpiChanged += (_, _) => UpdateGlass();
             LocationChanged += (_, _) => OnBoundsChanged();

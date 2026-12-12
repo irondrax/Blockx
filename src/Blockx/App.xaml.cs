@@ -93,6 +93,7 @@ namespace Blockx
         {
             base.OnStartup(e);
             long startTick = Environment.TickCount64;
+            var clock = Stopwatch.StartNew();
 
             // Vom Installer: nur Autostart ein- oder ausschalten, ohne Oberfläche
             if (Autostart.HandleCommandLine(e.Args))
@@ -150,13 +151,14 @@ namespace Blockx
             if (Settings.Fences.Count == 0)
                 CreateFence("Blockx");
             SaveSettings();
+            var settingsTime = clock.Elapsed;
 
             foreach (var config in Settings.Fences.ToList())
                 OpenWindow(config);
 
-            // Sobald die Blöcke gezeichnet sind: Startzeit ins Protokoll (nur beim Autostart)
+            // Startzeit ins Protokoll (nur beim Autostart), sobald alle Blöcke gezeichnet sind
             if (autostarted)
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => LogStartupTime(startTick));
+                _startupReport = new StartupReport(startTick, settingsTime, clock.Elapsed - settingsTime, _windows, Dispatcher);
 
             _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _layoutTimer.Tick += (_, _) =>
@@ -174,7 +176,6 @@ namespace Blockx
 
             DesktopFolderView.ScreenProblemFound += WarnPlacementProblem;
             DesktopFolderView.Calibrated += ScheduleLayout;
-            DesktopRivals.DetectAsync(OnRivalDetected);
             _desktop = new DesktopFiles(Dispatcher);
             _desktop.Renamed += OnDesktopItemRenamed;
             _desktop.Deleted += _ => RestartTimer(_pruneTimer);
@@ -216,9 +217,27 @@ namespace Blockx
                     window.UpdateGlass();
             };
 
+            // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
+            // Abdeckung fürs Verschieben einmal anlegen – nicht erst mitten im Mausdruck
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, CreateCover);
+
+            // Alles Weitere erst, wenn die Blöcke gezeichnet und gefüllt sind – die Blöcke sollen zuerst erscheinen
+            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () => FinishStartup(justUpdated));
+        }
+
+        /// <summary>Zweiter Teil des Starts: Infobereich, Timer, Maus-Hook, Watchdog und Hintergrundprüfungen.</summary>
+        private void FinishStartup(bool justUpdated)
+        {
+            if (IsShuttingDown)
+                return;
+            var clock = Stopwatch.StartNew();
+
             _tray = new TrayIcon(this);
             if (justUpdated)
                 _tray.ShowNotification("Blockx wurde aktualisiert", $"Jetzt läuft Version {Updater.CurrentVersion.ToString(3)}.");
+            // Andere Desktop-Organizer suchen (im Hintergrund) – meldet sich über den Infobereich
+            DesktopRivals.DetectAsync(OnRivalDetected);
 
             // Regelmäßig (höchstens einmal am Tag) nach Updates suchen – erste Prüfung kurz nach dem Start
             _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
@@ -239,11 +258,6 @@ namespace Blockx
             _snapshotTimer.Start();
 
             UpdateDesktopHook();
-
-            // Symbole der Blöcke hinter die Blöcke legen, sobald alles angezeigt wird
-            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, ScheduleLayout);
-            // Abdeckung fürs Verschieben einmal anlegen – nicht erst mitten im Mausdruck
-            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, CreateCover);
 
             // Monitor angesteckt/abgesteckt: Blöcke an ihre Plätze bringen
             _monitorSignature = Monitors.Signature();
@@ -270,47 +284,136 @@ namespace Blockx
             ScheduleMemoryTrim(TimeSpan.FromSeconds(30));
             UpdateRecycleBinWatch();
 
+            _startupReport?.SetRest(clock.Elapsed);
+
             // Alten, von Windows verzögerten Autostart auf die Aufgabenplanung umstellen
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Task.Run(Autostart.Migrate));
         }
 
-        /// <summary>
-        /// Schreibt, wie lange der Start gedauert hat: seit der Anmeldung (Start des Explorers),
-        /// seit dem Prozessstart (Laden der exe) und in Blockx selbst (bis die Blöcke gezeichnet sind).
-        /// </summary>
-        private static void LogStartupTime(long startTick)
-        {
-            try
-            {
-                var now = DateTime.Now;
-                double own = (Environment.TickCount64 - startTick) / 1000.0;
-                using var self = Process.GetCurrentProcess();
-                double process = (now - self.StartTime).TotalSeconds;
+        /// <summary>Zeitpunkt, zu dem verwalteter Code beginnt – trennt „.NET lädt“ von „Blockx startet“.</summary>
+        private static readonly long ManagedStartTick;
 
-                string logon = "";
-                var explorers = Process.GetProcessesByName("explorer");
+        static App()
+        {
+            ManagedStartTick = Environment.TickCount64;
+        }
+
+        private StartupReport? _startupReport;
+
+        /// <summary>
+        /// Misst nach einem Autostart, wie lange der Start gedauert hat, und schreibt es als eine Zeile ins Protokoll:
+        /// seit der Anmeldung (Start des Explorers), Laden von Windows/.NET, die Schritte in Blockx bis alle
+        /// Blöcke gezeichnet sind, und der Rest des Starts danach.
+        /// </summary>
+        private sealed class StartupReport
+        {
+            private readonly long _startTick;
+            private readonly TimeSpan _settings;
+            private readonly TimeSpan _windows;
+            private readonly long _refreshAtStart;
+            private int _pending;
+            private long _visibleTick;
+            private DateTime _visibleTime;
+            private TimeSpan? _rest;
+            private bool _written;
+            private readonly DispatcherTimer _fallback;
+
+            public StartupReport(long startTick, TimeSpan settings, TimeSpan windows, IReadOnlyList<FenceWindow> blocks, Dispatcher dispatcher)
+            {
+                _startTick = startTick;
+                _settings = settings;
+                _windows = windows;
+                _refreshAtStart = FenceWindow.LoadedRefreshTicks;
+                _pending = blocks.Count;
+                foreach (var block in blocks)
+                    block.ContentRendered += OnRendered;
+
+                // Falls ein Block nie gezeichnet wird: trotzdem nach 15 s protokollieren
+                _fallback = new DispatcherTimer(TimeSpan.FromSeconds(15), DispatcherPriority.Background, (_, _) =>
+                {
+                    if (_visibleTick == 0)
+                        MarkVisible();
+                    _rest ??= TimeSpan.Zero;
+                    Write();
+                }, dispatcher);
+                _fallback.Start();
+                if (_pending == 0)
+                    MarkVisible();
+            }
+
+            private void OnRendered(object? sender, EventArgs e)
+            {
+                if (sender is FenceWindow block)
+                    block.ContentRendered -= OnRendered;
+                if (--_pending == 0 && _visibleTick == 0)
+                    MarkVisible();
+            }
+
+            private void MarkVisible()
+            {
+                _visibleTick = Environment.TickCount64;
+                _visibleTime = DateTime.Now;
+                Write();
+            }
+
+            public void SetRest(TimeSpan rest)
+            {
+                _rest = rest;
+                Write();
+            }
+
+            private void Write()
+            {
+                if (_written || _visibleTick == 0 || _rest == null)
+                    return;
+                _written = true;
+                _fallback.Stop();
                 try
                 {
-                    var times = explorers.Select(p =>
-                    {
-                        try { return (DateTime?)p.StartTime; }
-                        catch { return null; }
-                    }).Where(t => t != null).ToList();
-                    if (times.Count > 0)
-                        logon = FormattableString.Invariant($"{(now - times.Min()!.Value).TotalSeconds:0.0} s nach dem Start des Explorers, ");
-                }
-                finally
-                {
-                    foreach (var p in explorers)
-                        p.Dispose();
-                }
+                    static string S(double seconds) => FormattableString.Invariant($"{Math.Max(0, seconds):0.0} s");
 
-                Log.Info(FormattableString.Invariant(
-                    $"Autostart: Blöcke sichtbar {logon}{process:0.0} s nach dem Prozessstart (davon Blockx selbst {own:0.0} s, Laden des Programms {Math.Max(0, process - own):0.0} s)"));
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Startzeit konnte nicht ermittelt werden", ex);
+                    double total = (_visibleTick - _startTick) / 1000.0;
+                    double refresh = (FenceWindow.LoadedRefreshTicks - _refreshAtStart) / (double)Stopwatch.Frequency;
+                    double drawing = total - _settings.TotalSeconds - _windows.TotalSeconds - refresh;
+                    double mainToStartup = (_startTick - ManagedStartTick) / 1000.0;
+
+                    string process = "";
+                    string dotnet = "";
+                    using (var self = Process.GetCurrentProcess())
+                    {
+                        double age = (_visibleTime - self.StartTime).TotalSeconds;
+                        process = $"{S(age)} nach dem Prozessstart";
+                        dotnet = S(age - (_visibleTick - ManagedStartTick) / 1000.0);
+                    }
+
+                    string logon = "";
+                    var explorers = Process.GetProcessesByName("explorer");
+                    try
+                    {
+                        var times = explorers.Select(p =>
+                        {
+                            try { return (DateTime?)p.StartTime; }
+                            catch { return null; }
+                        }).Where(t => t != null).ToList();
+                        if (times.Count > 0)
+                            logon = $"{S((_visibleTime - times.Min()!.Value).TotalSeconds)} nach dem Start des Explorers, ";
+                    }
+                    finally
+                    {
+                        foreach (var p in explorers)
+                            p.Dispose();
+                    }
+
+                    Log.Info($"Autostart: Blöcke sichtbar {logon}{process}. " +
+                             $"Laden: Windows/.NET {dotnet}, bis zum Start von Blockx {S(mainToStartup)}. " +
+                             $"Blockx: Einstellungen {S(_settings.TotalSeconds)}, Blöcke anlegen {S(_windows.TotalSeconds)}, " +
+                             $"Inhalte lesen {S(refresh)}, Zeichnen {S(drawing)} (zusammen {S(total)}). " +
+                             $"Danach Infobereich und Hintergrunddienste {S(_rest.Value.TotalSeconds)}.");
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Startzeit konnte nicht ermittelt werden", ex);
+                }
             }
         }
 
