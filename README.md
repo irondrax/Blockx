@@ -98,7 +98,8 @@ angezeigt und lässt sich scrollen.
 - Blöcke bleiben bei **Win + D** („Desktop anzeigen“) und bei der **Fenster-Vorschau der Taskleiste**
   (Aero Peek) sichtbar und liegen immer unter allen anderen Fenstern.
 - **Tray‑Symbol** mit Menü; Linksklick blendet ebenfalls aus/ein.
-- **Autostart** mit Windows (in den Einstellungen unter *Allgemein*).
+- **Autostart** mit Windows (in den Einstellungen unter *Allgemein*). Blockx startet über eine geplante Aufgabe
+  direkt nach der Anmeldung, ohne die Verzögerung, mit der Windows normale Autostart-Programme startet.
 - **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
   Benachrichtigung. In den Einstellungen unter *Updates* (oder Tray → *Nach Updates suchen…*) siehst du
   die Neuerungen und installierst das Update mit einem Klick – Blockx startet danach von selbst neu.
@@ -244,7 +245,7 @@ src/Blockx/
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/FolderProbe     Prüft Ordner auf Netzlaufwerken im Hintergrund (kein Hängen bei getrenntem NAS)
   Services/TrayIcon        Symbol im Infobereich
-  Services/Autostart       Start mit Windows
+  Services/Autostart       Start mit Windows (geplante Aufgabe bei der Anmeldung, sonst Run-Eintrag)
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
   Services/LayoutSnapshots Tägliche und manuelle Layout-Snapshots
@@ -374,8 +375,8 @@ installer/
 41. `Blockx-Setup.exe` ausführen → keine Administrator-Abfrage, Assistent auf Deutsch. Installiert nach
     `%LOCALAPPDATA%\Programs\Blockx`, Startmenü-Eintrag *Blockx*, Blockx startet am Ende. In den Einstellungen
     ist *Mit Windows starten* abgehakt. Setup bei laufendem Blockx erneut starten → Hinweis, Blockx zu beenden.
-    Einstellungen → Apps → Blockx → Deinstallieren → Frage nach Blöcken/Einstellungen; danach kein
-    Autostart-Eintrag mehr, Desktop-Dateien unverändert.
+    Einstellungen → Apps → Blockx → Deinstallieren → Frage nach Blöcken/Einstellungen; danach keine
+    Aufgabe *Blockx* in der Aufgabenplanung und kein Autostart-Eintrag mehr, Desktop-Dateien unverändert.
 42. Regeln *Bilder* → Block A, *Dokumente* → Block B. Lose Bilder und PDFs auf dem Desktop, eine PDF in Block C,
     eine `.mp3` lose. Tray → *Desktop jetzt nach Regeln einsortieren…* → Rückfrage nennt die Anzahl je Block und
     „1 aus anderen Blöcken“. *Ja* → Bilder in A, PDFs in B (auch die aus C), `.mp3` bleibt lose. Nochmal
@@ -390,5 +391,11 @@ installer/
 45. Auf dem Desktop liegt `Test.txt`. Eine andere `Test.txt` aus einem anderen Ordner in einen Block ziehen und im
     Windows-Dialog „nicht ersetzen“ wählen → die vorhandene Desktop-Datei bleibt, wo sie war, und landet nicht im
     Block. Mit „Ersetzen“ kommt die neue Datei in den Block.
+46. Autostart eingeschaltet, abmelden und wieder anmelden → Blockx erscheint kurz nach dem Desktop, nicht erst
+    nach einer Wartezeit. In der Aufgabenplanung (`taskschd.msc`) gibt es die Aufgabe *Blockx* (Trigger „Bei
+    Anmeldung“), im Task-Manager unter *Autostart-Apps* keinen Eintrag *Blockx* mehr. In `error.log` steht eine
+    Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“. In den Einstellungen *Blockx mit Windows
+    starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das
+    Startmenü ein zweites Mal starten → Hinweis „Blockx läuft bereits“.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

@@ -92,17 +92,32 @@ namespace Blockx
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            long startTick = Environment.TickCount64;
+
+            // Vom Installer: nur Autostart ein- oder ausschalten, ohne Oberfläche
+            if (Autostart.HandleCommandLine(e.Args))
+            {
+                Shutdown();
+                return;
+            }
+            bool autostarted = e.Args.Contains(Autostart.AutostartArgument, StringComparer.OrdinalIgnoreCase);
 
             // Nach einem Update: auf das Ende der alten Version warten, Reste aufräumen
             bool justUpdated = Updater.HandleStartupArguments(e.Args);
             if (!justUpdated)
-                Updater.CleanUpOldFiles();
+                Task.Run(Updater.CleanUpOldFiles); // wartet ggf. auf eine gesperrte .old-Datei – nicht beim Start
 
             _singleInstance = new Mutex(true, @"Local\Blockx.SingleInstance", out bool isFirst);
             if (!isFirst)
             {
                 _singleInstance.Dispose();
                 _singleInstance = null;
+                // Doppelt gestartet durch den Autostart (z. B. Aufgabe und alter Run-Eintrag): still beenden
+                if (autostarted)
+                {
+                    Shutdown();
+                    return;
+                }
                 MessageBox.Show("Blockx läuft bereits.\nDas Symbol findest du im Infobereich der Taskleiste.", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
@@ -138,6 +153,10 @@ namespace Blockx
 
             foreach (var config in Settings.Fences.ToList())
                 OpenWindow(config);
+
+            // Sobald die Blöcke gezeichnet sind: Startzeit ins Protokoll (nur beim Autostart)
+            if (autostarted)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => LogStartupTime(startTick));
 
             _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _layoutTimer.Tick += (_, _) =>
@@ -250,6 +269,49 @@ namespace Blockx
             // Speicher, den nur der Start gebraucht hat, an Windows zurückgeben
             ScheduleMemoryTrim(TimeSpan.FromSeconds(30));
             UpdateRecycleBinWatch();
+
+            // Alten, von Windows verzögerten Autostart auf die Aufgabenplanung umstellen
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Task.Run(Autostart.Migrate));
+        }
+
+        /// <summary>
+        /// Schreibt, wie lange der Start gedauert hat: seit der Anmeldung (Start des Explorers),
+        /// seit dem Prozessstart (Laden der exe) und in Blockx selbst (bis die Blöcke gezeichnet sind).
+        /// </summary>
+        private static void LogStartupTime(long startTick)
+        {
+            try
+            {
+                var now = DateTime.Now;
+                double own = (Environment.TickCount64 - startTick) / 1000.0;
+                using var self = Process.GetCurrentProcess();
+                double process = (now - self.StartTime).TotalSeconds;
+
+                string logon = "";
+                var explorers = Process.GetProcessesByName("explorer");
+                try
+                {
+                    var times = explorers.Select(p =>
+                    {
+                        try { return (DateTime?)p.StartTime; }
+                        catch { return null; }
+                    }).Where(t => t != null).ToList();
+                    if (times.Count > 0)
+                        logon = FormattableString.Invariant($"{(now - times.Min()!.Value).TotalSeconds:0.0} s nach dem Start des Explorers, ");
+                }
+                finally
+                {
+                    foreach (var p in explorers)
+                        p.Dispose();
+                }
+
+                Log.Info(FormattableString.Invariant(
+                    $"Autostart: Blöcke sichtbar {logon}{process:0.0} s nach dem Prozessstart (davon Blockx selbst {own:0.0} s, Laden des Programms {Math.Max(0, process - own):0.0} s)"));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Startzeit konnte nicht ermittelt werden", ex);
+            }
         }
 
         // =====================================================================

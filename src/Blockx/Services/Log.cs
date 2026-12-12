@@ -21,14 +21,20 @@ namespace Blockx.Services
             File.Move(file, old, overwrite: true);
         }
 
-        public static void Error(string message, Exception? ex = null)
+        public static void Error(string message, Exception? ex = null) =>
+            Write($"{message}{Environment.NewLine}{ex}");
+
+        /// <summary>Hinweis ohne Fehler (z. B. die Startzeit) – eine Zeile.</summary>
+        public static void Info(string message) => Write(message);
+
+        private static void Write(string text)
         {
             try
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
                 var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
                 Rotate(file, MaxSize);
-                File.AppendAllText(file, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}{ex}{Environment.NewLine}");
+                File.AppendAllText(file, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}{Environment.NewLine}");
             }
             catch
             {

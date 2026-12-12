@@ -38,7 +38,9 @@ namespace Blockx.Services
 
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
-            Reload();
+            // Erst nach dem ersten Anzeigen der Blöcke laden – das Dekodieren soll den Start nicht aufhalten.
+            // Danach meldet Changed das Bild, die Blöcke zeichnen dann ihren Glaseffekt.
+            dispatcher.BeginInvoke(DispatcherPriority.Background, Reload);
         }
 
         /// <summary>Das Bild (eingefroren, darf von allen Fenstern genutzt werden).</summary>

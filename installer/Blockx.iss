@@ -60,11 +60,10 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "Blockx.exe"; Flags: ignorev
 Name: "{autoprograms}\Blockx"; Filename: "{app}\Blockx.exe"
 Name: "{autodesktop}\Blockx"; Filename: "{app}\Blockx.exe"; Tasks: desktopicon
 
-[Registry]
-; Genau so, wie Blockx selbst den Autostart einträgt (Pfad in Anführungszeichen, siehe Services/Autostart.cs)
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Blockx"; ValueData: """{app}\Blockx.exe"""; Tasks: autostart; Flags: uninsdeletevalue
-
 [Run]
+; Autostart richtet Blockx selbst ein (geplante Aufgabe bei der Anmeldung, sonst Run-Eintrag – siehe
+; src/Blockx/Services/Autostart.cs). Läuft ohne Fenster und beendet sich sofort wieder.
+Filename: "{app}\Blockx.exe"; Parameters: "--enable-autostart"; Tasks: autostart; Flags: runhidden waituntilterminated
 Filename: "{app}\Blockx.exe"; Description: "Blockx jetzt starten"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
@@ -79,10 +78,12 @@ const
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Value, DataDir: string;
+  ResultCode: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
     { Autostart entfernen – auch wenn er erst später in den Blockx-Einstellungen eingeschaltet wurde }
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "Blockx" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if RegQueryStringValue(HKCU, RunKey, 'Blockx', Value)
        and (Pos(Lowercase(ExpandConstant('{app}')), Lowercase(Value)) > 0) then
       RegDeleteValue(HKCU, RunKey, 'Blockx');

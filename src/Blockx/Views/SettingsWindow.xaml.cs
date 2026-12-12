@@ -123,9 +123,36 @@ namespace Blockx.Views
             UpdateFromControls();
         }
 
+        /// <summary>Gespeicherter Autostart-Zustand (null = wird noch abgefragt).</summary>
+        private bool? _autostartSaved;
+
+        /// <summary>Fragt die Aufgabenplanung im Hintergrund – das Fenster wartet nicht darauf.</summary>
+        private async void LoadAutostart()
+        {
+            if (_autostartSaved is bool known)
+            {
+                AutostartBox.IsChecked = known;
+                return;
+            }
+            AutostartBox.IsEnabled = false;
+            bool enabled;
+            try
+            {
+                enabled = await Task.Run(() => Autostart.IsEnabled);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Autostart-Zustand konnte nicht gelesen werden", ex);
+                enabled = false;
+            }
+            _autostartSaved = enabled;
+            AutostartBox.IsChecked = enabled;
+            AutostartBox.IsEnabled = true;
+        }
+
         private void LoadGeneral()
         {
-            AutostartBox.IsChecked = Autostart.IsEnabled;
+            LoadAutostart();
             DoubleClickBox.IsChecked = _app.Settings.HideOnDesktopDoubleClick;
             SnapBox.IsChecked = _app.Settings.SnapBlocks;
             SnapSizeBox.IsChecked = _app.Settings.SnapSizeToItems;
@@ -369,8 +396,11 @@ namespace Blockx.Views
             LoadRules();
 
             bool autostart = AutostartBox.IsChecked == true;
-            if (Autostart.IsEnabled != autostart)
-                Autostart.SetEnabled(autostart);
+            if (_autostartSaved is bool saved && saved != autostart)
+            {
+                _autostartSaved = autostart;
+                Task.Run(() => Autostart.SetEnabled(autostart));
+            }
 
             _app.SaveSettings();
             _app.ApplyAppearanceToAll();
@@ -399,7 +429,7 @@ namespace Blockx.Views
                 || settings.CheckForUpdates != (AutoUpdateBox.IsChecked == true)
                 || _app.NewItemsTab?.Id != SelectedNewItemsTabId
                 || RulesJson(ReadRules()) != RulesJson(SavedRules())
-                || Autostart.IsEnabled != (AutostartBox.IsChecked == true);
+                || (_autostartSaved is bool saved && saved != (AutostartBox.IsChecked == true));
         }
 
         private void Ok_Click(object sender, RoutedEventArgs e)

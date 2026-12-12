@@ -1,12 +1,9 @@
-**Neu in Blockx 1.6.21**
+**Neu in Blockx 1.6.22**
 
-**Fehler behoben**
-- **Aufblitzen nach Explorer-Neustart:** Startete Windows den Explorer neu (z. B. nach einem Update oder Absturz), blitzten die Symbole beim Verschieben eines Blocks wieder kurz auf, bis Blockx neu gestartet wurde. Die Abdeckung wird jetzt automatisch neu angelegt.
-- **Kein Hängen mehr bei getrenntem Netzlaufwerk:** Zeigte ein Ordner-Block einen Ordner auf einem ausgeschalteten NAS oder getrennten Netzlaufwerk, hing Blockx alle paar Sekunden. Netzlaufwerke werden jetzt im Hintergrund geprüft.
-- **Gleichnamige Dateien beim Hineinziehen:** Zog man eine Datei in einen Block, deren Name auf dem Desktop schon vorkam, und wählte „nicht ersetzen“, landete trotzdem die alte Desktop-Datei im Block. Jetzt kommen nur Dateien in den Block, die wirklich übertragen wurden.
-- **Snapshot vor dem Einsortieren:** Der Snapshot „Vor dem Einsortieren nach Regeln“ hat jetzt einen eigenen Dateinamen und kann den Snapshot „Vor dem Wiederherstellen“ nicht mehr überschreiben.
+**Schnellerer Start nach der Anmeldung**
+- Blockx startet jetzt über eine geplante Aufgabe direkt nach der Anmeldung. Bisher hat Windows Blockx wie alle Autostart-Programme absichtlich verzögert gestartet, oft erst nach vielen Sekunden.
+- Bestehende Installationen werden beim ersten Start automatisch umgestellt. Lässt Windows die Aufgabe nicht zu, startet Blockx wie bisher.
+- Die Blöcke erscheinen zuerst. Der Glaseffekt mit dem Hintergrundbild folgt einen Moment später, und Reste eines Updates werden im Hintergrund aufgeräumt.
+- Das Fehlerprotokoll (`%APPDATA%\Blockx\error.log`) notiert nach einem Autostart, wie lange der Start gedauert hat.
 
-**Kleine Verbesserungen**
-- Die Einstellungen werden sicherer gespeichert. Nach einem Stromausfall bleibt keine leere Einstellungsdatei zurück.
-- Wird das Fehlerprotokoll zu groß, wird es als `error.old.log` aufbewahrt statt gelöscht.
-- Weniger unnötige Arbeit im Hintergrund, z. B. bei der täglichen Layout-Sicherung. Die Diagnosezeilen „Verschieben: …“ im Protokoll entfallen.
+**Hinweis:** Der Autostart steht jetzt in der Aufgabenplanung (Aufgabe *Blockx*) und nicht mehr im Task-Manager unter *Autostart-Apps*. Ein- und ausschalten geht wie gewohnt in den Blockx-Einstellungen unter *Allgemein*.

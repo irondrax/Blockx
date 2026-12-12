@@ -13,7 +13,7 @@
     <!-- WinForms (nur fürs Tray-Symbol) möchte die DPI-Einstellung per API statt im Manifest – für WPF ist das Manifest richtig -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationIcon>Assets\Blockx.ico</ApplicationIcon>
-    <Version>1.6.21</Version>
+    <Version>1.6.22</Version>
     <Product>Blockx</Product>
     <Description>Ordnet den Windows-Desktop in Blöcken.</Description>
     <!-- erlaubt das Bauen (nicht Ausführen) auch unter Linux/macOS -->
