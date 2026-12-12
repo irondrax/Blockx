@@ -111,7 +111,7 @@ angezeigt und lässt sich scrollen.
 | Aktion | So geht's |
 |---|---|
 | Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
-| Dateien markieren | Wie im Explorer: auf freier Fläche im Block ein Auswahlrechteck aufziehen (scrollt am Rand mit), <kbd>Strg</kbd>+Klick bzw. <kbd>Umschalt</kbd>+Klick, <kbd>Strg</kbd>+<kbd>A</kbd>. Rechteck mit <kbd>Strg</kbd> = Auswahl umkehren, mit <kbd>Umschalt</kbd> = hinzufügen, <kbd>Esc</kbd> = abbrechen |
+| Dateien markieren | Wie im Explorer: auf freier Fläche im Block ein Auswahlrechteck aufziehen (scrollt am Rand mit), <kbd>Strg</kbd>+Klick bzw. <kbd>Umschalt</kbd>+Klick, <kbd>Strg</kbd>+<kbd>A</kbd>. Rechteck mit <kbd>Strg</kbd> = Auswahl umkehren, mit <kbd>Umschalt</kbd> = hinzufügen, <kbd>Esc</kbd> = abbrechen. Ein Klick auf den Desktop, in einen anderen Block oder ein anderes Fenster hebt die Markierung auf |
 | Block‑Größe ändern | Am Rand ziehen – rastet an ganzen Symbolspalten und -zeilen ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
@@ -397,5 +397,8 @@ installer/
     Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“. In den Einstellungen *Blockx mit Windows
     starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das
     Startmenü ein zweites Mal starten → Hinweis „Blockx läuft bereits“.
+47. In Block A ein Symbol markieren, dann auf eine freie Stelle des Desktops klicken → Markierung in A verschwindet.
+    Wieder markieren, dann in Block B ein Symbol anklicken → nur noch das Symbol in B ist markiert. Mit
+    Rechtsklick auf ein markiertes Symbol das Menü öffnen → Markierung bleibt, solange das Menü offen ist.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

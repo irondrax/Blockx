@@ -1675,6 +1675,21 @@ namespace Blockx.Views
 
         private void OpenFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder();
 
+        /// <summary>
+        /// Klick auf den Desktop, in einen anderen Block oder in ein anderes Fenster: Auswahl aufheben –
+        /// wie bei den Desktop-Symbolen. Nicht, solange ein Menü dieses Blocks offen ist oder gezogen wird.
+        /// </summary>
+        protected override void OnDeactivated(EventArgs e)
+        {
+            base.OnDeactivated(e);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (IsActive || _menuOpen || _isDraggingOut || _lassoPending)
+                    return;
+                ItemsList.UnselectAll();
+            });
+        }
+
         /// <summary>Lädt die Symbole nach und nach, damit das Fenster sofort erscheint.</summary>
         private void LoadIcons()
         {
