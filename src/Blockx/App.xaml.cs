@@ -319,9 +319,13 @@ namespace Blockx
         /// <summary>Zeitpunkt, zu dem verwalteter Code beginnt – trennt „.NET lädt“ von „Blockx startet“.</summary>
         private static readonly long ManagedStartTick;
 
+        /// <summary>Rechenzeit, gelesene Daten und Auslastung beim Übergang von .NET zu Blockx (für das Startprotokoll).</summary>
+        private static readonly NativeMethods.StartSample? ManagedStartSample;
+
         static App()
         {
             ManagedStartTick = Environment.TickCount64;
+            ManagedStartSample = NativeMethods.TakeStartSample();
             // Während des Starts nicht drosseln: Ohne sichtbares Fenster würde Windows 11 Blockx sonst als
             // Hintergrundprozess sparsam (Effizienzkerne, niedriger Takt) laufen lassen. FinishStartup nimmt das zurück.
             NativeMethods.SetPowerThrottling(letWindowsDecide: false);
@@ -348,6 +352,7 @@ namespace Blockx
             private long _visibleTick;
             private DateTime _visibleTime;
             private long _refreshAtVisible;
+            private NativeMethods.StartSample? _visibleSample;
             private TimeSpan? _rest;
             private bool _written;
             private readonly DispatcherTimer _fallback;
@@ -392,6 +397,7 @@ namespace Blockx
             {
                 _visibleTick = Environment.TickCount64;
                 _visibleTime = DateTime.Now;
+                _visibleSample = NativeMethods.TakeStartSample();
                 _refreshAtVisible = FenceWindow.LoadedRefreshTicks;
                 Write();
             }
@@ -421,12 +427,21 @@ namespace Blockx
 
                     string process;
                     string dotnet;
+                    string extraction;
                     using (var self = Process.GetCurrentProcess())
                     {
                         double age = (_visibleTime - self.StartTime).TotalSeconds;
                         process = $"{S(age)} nach dem Prozessstart";
                         dotnet = S(age - (_visibleTick - ManagedStartTick) / 1000.0);
+                        extraction = DescribeWpfFiles(self);
                     }
+                    if (ManagedStartSample is { } atStart)
+                        dotnet += $" ({StartupFigures.LoadDetail(atStart.Cpu, atStart.ReadBytes, atStart.Reads)})";
+                    string load = "";
+                    if (ManagedStartSample is { } before && _visibleSample is { } after)
+                        load = $" Rechner dabei zu {StartupFigures.SystemLoad(after.SystemIdle - before.SystemIdle, after.SystemTotal - before.SystemTotal)} % ausgelastet.";
+                    if (extraction.Length > 0)
+                        extraction = $" {extraction}.";
 
                     string logon = "";
                     if (_autostarted)
@@ -454,14 +469,43 @@ namespace Blockx
                     Log.Info($"{(_autostarted ? "Autostart" : "Start")}: Blöcke sichtbar {logon}{process}. " +
                              $"Laden: Windows/.NET {dotnet}, bis zum Start von Blockx {S(mainToStartup)}. " +
                              $"Blockx: Einstellungen {S(_settings.TotalSeconds)}, erster Block {S(_firstBlock.TotalSeconds)}{others} " +
-                             $"(darin Inhalte lesen {S(refresh)}), Zeichnen {S(drawing)} (zusammen {S(total)}). " +
+                             $"(darin Inhalte lesen {S(refresh)}), Zeichnen {S(drawing)} (zusammen {S(total)}).{load} " +
                              $"Danach Infobereich und Hintergrunddienste {S(_rest.Value.TotalSeconds)}. " +
-                             FormattableString.Invariant($"Windows seit {Environment.TickCount64 / 1000} s an, {Environment.ProcessorCount} Kerne."));
+                             FormattableString.Invariant($"Windows seit {Environment.TickCount64 / 1000} s an, {Environment.ProcessorCount} Kerne.") +
+                             extraction);
                 }
                 catch (Exception ex)
                 {
                     Log.Error("Startzeit konnte nicht ermittelt werden", ex);
                 }
+            }
+
+            /// <summary>
+            /// Woher die WPF-Systemdateien kamen: Die Einzeldatei-exe entpackt sie nach %TEMP%\.net und nutzt sie danach
+            /// wieder – fehlen sie dort (z. B. von der Speicheroptimierung gelöscht), wird beim Start neu entpackt.
+            /// </summary>
+            private static string DescribeWpfFiles(Process self)
+            {
+                try
+                {
+                    foreach (ProcessModule module in self.Modules)
+                    {
+                        using (module)
+                        {
+                            if (!string.Equals(module.ModuleName, "wpfgfx_cor3.dll", StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            string path = module.FileName;
+                            bool besideExe = string.Equals(Path.GetDirectoryName(path),
+                                Path.GetDirectoryName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase);
+                            return StartupFigures.ExtractionNote(File.GetCreationTime(path), self.StartTime, besideExe);
+                        }
+                    }
+                }
+                catch
+                {
+                    // nur eine Zusatzangabe
+                }
+                return "";
             }
         }
 

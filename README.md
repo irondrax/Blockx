@@ -399,7 +399,9 @@ installer/
     nach einer Wartezeit. In der Aufgabenplanung (`taskschd.msc`) gibt es die Aufgabe *Blockx* (Trigger „Bei
     Anmeldung“), im Task-Manager unter *Autostart-Apps* keinen Eintrag *Blockx* mehr. In `error.log` steht eine
     Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“ mit den einzelnen Schritten (Laden,
-    Einstellungen, erster Block, weitere Blöcke, Inhalte lesen, Zeichnen, danach Infobereich). Blockx beenden und
+    Einstellungen, erster Block, weitere Blöcke, Inhalte lesen, Zeichnen, danach Infobereich); hinter „Laden:
+    Windows/.NET“ in Klammern die Rechenzeit und die gelesene Datenmenge, dazu die Auslastung des Rechners und ob
+    die WPF-Dateien neu entpackt wurden oder aus dem Zwischenspeicher kamen. Blockx beenden und
     über das Startmenü starten → Zeile „Start: …“ zum Vergleich ohne Anmeldelast. Im Task-Manager unter
     *Details* hat Blockx.exe nach dem Start die Basispriorität *Normal*. In den Einstellungen *Blockx mit Windows
     starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das

@@ -223,6 +223,57 @@ namespace Blockx.Native
             }
         }
 
+        // ---------- Messwerte für das Startprotokoll ----------
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IO_COUNTERS
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetProcessIoCounters(IntPtr process, out IO_COUNTERS counters);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+        /// <summary>
+        /// Stand des Prozesses und des Rechners zu einem Zeitpunkt: Rechenzeit dieses Prozesses, von ihm gelesene Daten
+        /// (Dateizugriffe, ohne das Einlesen der exe selbst durch Windows) und die Zeiten aller Kerne (in 100 ns).
+        /// </summary>
+        public readonly record struct StartSample(TimeSpan Cpu, long ReadBytes, long Reads, long SystemIdle, long SystemTotal);
+
+        /// <summary>Nimmt einen Messwert auf; null, wenn Windows die Werte nicht liefert.</summary>
+        public static StartSample? TakeStartSample()
+        {
+            try
+            {
+                var self = GetCurrentProcess();
+                if (!GetProcessTimes(self, out _, out _, out long kernel, out long user)
+                    || !GetProcessIoCounters(self, out var io)
+                    || !GetSystemTimes(out long idle, out long sysKernel, out long sysUser))
+                    return null;
+                // Kernel-Zeit von GetSystemTimes enthält die Leerlaufzeit
+                return new StartSample(TimeSpan.FromTicks(kernel + user), (long)io.ReadTransferCount,
+                    (long)io.ReadOperationCount, idle, sysKernel + sysUser);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         /// <summary>Mit -1/-1: gibt nicht benötigte Seiten des Arbeitssatzes an Windows zurück.</summary>
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
