@@ -8,3 +8,7 @@
 
 **Startzeit genauer messen**
 - Die Startzeile im Protokoll (`%APPDATA%\Blockx\error.log`) zeigt zusätzlich, wie viel Blockx vor seinem eigentlichen Start gerechnet und von der Festplatte gelesen hat, wie stark der Rechner beim Start ausgelastet war und ob die WPF-Systemdateien neu entpackt wurden. So lässt sich klären, wo die Wartezeit nach der Anmeldung entsteht.
+
+**Glatte Systemsymbole**
+- Papierkorb, Dieser PC und andere Systemsymbole hatten kantige Ränder: Windows verkleinert sie grob. Blockx holt sie jetzt in voller Größe und verkleinert sie selbst mit glatten Rändern.
+- Symbole, deren Transparenz Windows in einem anderen Format liefert, werden umgerechnet; halbtransparente Ränder wirken nicht mehr zu hell und hart.

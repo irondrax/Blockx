@@ -422,5 +422,7 @@ installer/
     *Name* lässt sich nicht abwählen; dasselbe Menü unter Block‑Menü → *Ansicht* → *Spalten*. Klick auf
     „Erstellungsdatum“ bzw. „Erweiterung“ sortiert danach (Pfeil am Spaltenkopf); im Privatmodus zeigen die neuen
     Spalten Platzhalter. *Spaltenbreiten zurücksetzen* stellt die Standardbreiten wieder her. Neustart → Auswahl bleibt.
+50. Papierkorb (leer und voll) und *Dieser PC* in einem Block: Ränder glatt wie auf dem Desktop, auch bei 100 %,
+    125 % und 150 % Skalierung und in der Listen-/Detailansicht; übrige Symbole sehen aus wie bisher.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

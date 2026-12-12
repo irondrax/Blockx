@@ -18,6 +18,11 @@ namespace Blockx.Services
         // Ordner-Blöcke können viele Dateien zeigen -> Speicher begrenzen (je Symbol ca. 16 KB, höchstens ca. 24 MB)
         private const int MaxCacheEntries = 1500;
         private const int RequestSize = 64; // Pixel; wird mit 40 DIP angezeigt -> scharf bis 150 % Skalierung
+        /// <summary>
+        /// Systemsymbole (Papierkorb, Dieser PC …) verkleinert Windows grob aus dem 256-Pixel-Bild (kantige Ränder) –
+        /// deshalb groß holen und selbst sauber verkleinern.
+        /// </summary>
+        private const int VirtualRequestSize = 256;
 
         /// <summary>Symbol je Pfad samt Änderungszeit. Image = null: Laden ist fehlgeschlagen (nicht ständig neu versuchen).</summary>
         private static readonly BoundedCache<(DateTime Stamp, ImageSource? Image)> Cache = new(MaxCacheEntries);
@@ -62,7 +67,8 @@ namespace Blockx.Services
             try
             {
                 SHCreateItemFromParsingName(path, IntPtr.Zero, typeof(IShellItemImageFactory).GUID, out factory);
-                var size = new NativeMethods.SIZE { cx = RequestSize, cy = RequestSize };
+                int request = ShellItems.IsVirtual(path) ? VirtualRequestSize : RequestSize;
+                var size = new NativeMethods.SIZE { cx = request, cy = request };
                 if (factory.GetImage(size, SIIGBF_RESIZETOFIT, out hbm) != 0 || hbm == IntPtr.Zero)
                     return null;
                 return FromHBitmap(hbm);
@@ -109,19 +115,16 @@ namespace Blockx.Services
                 }
 
                 // Manche Symbole haben gar keinen Alphakanal -> dann deckend anzeigen
-                bool hasAlpha = false;
-                for (int i = 3; i < pixels.Length; i += 4)
+                if (!IconPixels.HasAlpha(pixels))
+                    IconPixels.MakeOpaque(pixels);
+                else
+                    IconPixels.EnsurePremultiplied(pixels);
+
+                // Lückenlose Zeilen (32 bit: immer so), dann ggf. sauber auf die Anzeigegröße verkleinern
+                if (stride == width * 4)
                 {
-                    if (pixels[i] != 0)
-                    {
-                        hasAlpha = true;
-                        break;
-                    }
-                }
-                if (!hasAlpha)
-                {
-                    for (int i = 3; i < pixels.Length; i += 4)
-                        pixels[i] = 255;
+                    pixels = IconPixels.Downscale(pixels, width, height, RequestSize, out width, out height);
+                    stride = width * 4;
                 }
 
                 var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
