@@ -14,7 +14,24 @@ namespace Blockx.Models
         Size,
 
         /// <summary>Eigene Reihenfolge – per Ziehen im Block festgelegt (<see cref="FenceTab.CustomOrder"/>).</summary>
-        Custom
+        Custom,
+
+        /// <summary>Erstellungsdatum.</summary>
+        Created,
+
+        /// <summary>Dateierweiterung.</summary>
+        Extension
+    }
+
+    /// <summary>Spalte der Detailansicht (die Reihenfolge hier ist auch die Reihenfolge im Block).</summary>
+    public enum DetailColumn
+    {
+        Name,
+        Modified,
+        Type,
+        Size,
+        Created,
+        Extension
     }
 
     /// <summary>Darstellungsstil eines Blocks.</summary>
@@ -90,6 +107,25 @@ namespace Blockx.Models
         /// kommt ans Ende.
         /// </summary>
         public List<string> CustomOrder { get; set; } = new();
+
+        /// <summary>Spaltenbreiten der Detailansicht, die von Hand geändert wurden (sonst Standardbreite).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<DetailColumn, double>? ColumnWidths { get; set; }
+
+        /// <summary>Angezeigte Spalten der Detailansicht (null = Standard: Name, Änderungsdatum, Typ, Größe).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<DetailColumn>? VisibleColumns { get; set; }
+
+        /// <summary>Standardspalten der Detailansicht.</summary>
+        public static readonly IReadOnlyList<DetailColumn> DefaultColumns =
+            new[] { DetailColumn.Name, DetailColumn.Modified, DetailColumn.Type, DetailColumn.Size };
+
+        /// <summary>Die angezeigten Spalten in fester Reihenfolge – Name immer dabei, keine doppelt.</summary>
+        public List<DetailColumn> EffectiveColumns()
+        {
+            var chosen = new HashSet<DetailColumn>(VisibleColumns ?? DefaultColumns) { DetailColumn.Name };
+            return Enum.GetValues<DetailColumn>().Where(chosen.Contains).ToList();
+        }
     }
 
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>

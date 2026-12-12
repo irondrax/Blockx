@@ -19,13 +19,14 @@ namespace Blockx.Views
 
         private ImageSource? _icon;
 
-        private FenceItem(string path, string fileName, bool isDirectory, long size, DateTime modified)
+        private FenceItem(string path, string fileName, bool isDirectory, long size, DateTime modified, DateTime created = default)
         {
             Path = path;
             FileName = fileName;
             IsDirectory = isDirectory;
             Size = size;
             Modified = modified;
+            Created = created;
             Extension = isDirectory ? "" : System.IO.Path.GetExtension(fileName).ToLowerInvariant();
             DisplayName = !isDirectory && HiddenExtensions.Contains(Extension)
                 ? System.IO.Path.GetFileNameWithoutExtension(fileName)
@@ -38,6 +39,8 @@ namespace Blockx.Views
         public bool IsDirectory { get; }
         public long Size { get; }
         public DateTime Modified { get; }
+        /// <summary>Erstellungsdatum (bei Systemsymbolen leer).</summary>
+        public DateTime Created { get; }
         public string Extension { get; }
 
         /// <summary>Systemsymbol des Desktops (Papierkorb, Dieser PC …) – keine Datei.</summary>
@@ -49,6 +52,11 @@ namespace Blockx.Views
         public string SizeText => IsDirectory ? "" : FormatSize(Size);
 
         public string ModifiedText => IsVirtual ? "" : Modified.ToString("g");
+
+        public string CreatedText => IsVirtual || Created == default ? "" : Created.ToString("g");
+
+        /// <summary>Endung ohne Punkt, z. B. „PDF“ (bei Ordnern leer).</summary>
+        public string ExtensionText => Extension.Length > 1 ? Extension.TrimStart('.').ToUpperInvariant() : "";
 
         public string ToolTip =>
             IsVirtual
@@ -86,7 +94,7 @@ namespace Blockx.Views
         {
             bool isDir = info is DirectoryInfo;
             long size = info is FileInfo fi ? fi.Length : 0;
-            return new FenceItem(info.FullName, info.Name, isDir, size, info.LastWriteTime);
+            return new FenceItem(info.FullName, info.Name, isDir, size, info.LastWriteTime, info.CreationTime);
         }
 
         /// <summary>Zeigen beide Listen dieselben Einträge in derselben Reihenfolge und mit denselben Angaben?</summary>
@@ -121,6 +129,8 @@ namespace Blockx.Views
                     SortMode.Type => string.Compare(a.Extension, b.Extension, StringComparison.OrdinalIgnoreCase),
                     SortMode.Date => a.Modified.CompareTo(b.Modified),
                     SortMode.Size => a.Size.CompareTo(b.Size),
+                    SortMode.Created => a.Created.CompareTo(b.Created),
+                    SortMode.Extension => string.Compare(a.Extension, b.Extension, StringComparison.OrdinalIgnoreCase),
                     _ => 0
                 };
                 if (result == 0)

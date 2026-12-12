@@ -293,6 +293,22 @@
             </Grid>
         </DataTemplate>
 
+        <DataTemplate x:Key="CreatedCellTemplate">
+            <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="60" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding CreatedText}" Style="{StaticResource PrivateContent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                       FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ExtensionCellTemplate">
+            <Grid>
+                <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="30" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding ExtensionText}" Style="{StaticResource PrivateContent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="0.85"
+                       FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="SizeCellTemplate">
             <Grid>
                 <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="40" HorizontalAlignment="Right" />
@@ -484,12 +500,8 @@
                       KeyDown="ItemsList_KeyDown"
                       GridViewColumnHeader.Click="DetailsHeader_Click">
                 <ListView.Resources>
-                    <GridView x:Key="DetailsView" AllowsColumnReorder="False">
-                        <GridViewColumn Header="Name" Width="170" CellTemplate="{StaticResource NameCellTemplate}" />
-                        <GridViewColumn Header="Änderungsdatum" Width="120" CellTemplate="{StaticResource DateCellTemplate}" />
-                        <GridViewColumn Header="Typ" Width="110" CellTemplate="{StaticResource TypeCellTemplate}" />
-                        <GridViewColumn Header="Größe" Width="70" CellTemplate="{StaticResource SizeCellTemplate}" />
-                    </GridView>
+                    <!-- Spalten baut der Code (BuildDetailColumns): je Tab wählbar, Breiten gespeichert -->
+                    <GridView x:Key="DetailsView" AllowsColumnReorder="False" />
                 </ListView.Resources>
             </ListView>
 

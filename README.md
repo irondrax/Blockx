@@ -84,8 +84,9 @@ angezeigt und lässt sich scrollen.
   zurück, wandern sie von selbst wieder an ihren Platz. Verschiebst du einen umgezogenen Block selbst,
   bleibt er dort, wo du ihn hingelegt hast.
 - **Darstellungsstil je Tab**: *Symbole*, *Liste* oder *Details* (mit Spalten Name,
-  Änderungsdatum, Typ, Größe; Klick auf einen Spaltenkopf sortiert, die Kopfzeile lässt sich
-  ausblenden). Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
+  Änderungsdatum, Typ, Größe, auf Wunsch auch Erstellungsdatum und Erweiterung; Klick auf einen
+  Spaltenkopf sortiert, die Kopfzeile lässt sich ausblenden). Welche Spalten zu sehen sind und wie breit
+  sie sind, merkt sich jeder Block (jeder Tab) für sich. Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
 
   ![Derselbe Block in den Ansichten Symbole, Liste und Details](docs/images/ansichten.png)
 - **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
@@ -134,6 +135,7 @@ angezeigt und lässt sich scrollen.
 | Ordner im Explorer öffnen | Ordner-Knopf rechts in der Titelleiste eines Ordner-Blocks |
 | Darstellungsstil ändern | Block‑Menü → *Ansicht* → *Symbole* / *Liste* / *Details* |
 | Kopfzeile ein-/ausblenden | Block‑Menü → *Ansicht* → *Kopfzeile anzeigen* (Detailansicht) |
+| Spalten auswählen | Rechtsklick auf einen Spaltenkopf oder Block‑Menü → *Ansicht* → *Spalten* (Detailansicht) |
 | Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Symbolgröße* |
 | Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
 | Layout wiederherstellen | Einstellungen → *Layouts* → Snapshot anklicken (Rechtsklick → *Löschen*) |
@@ -411,5 +413,12 @@ installer/
     <kbd>Esc</kbd> schließt das Menü. Task-Manager → *Windows-Explorer* → *Neu starten* → das Symbol ist danach
     wieder da. Benachrichtigung (z. B. Einstellungen → Updates → nach einem Update „Blockx wurde aktualisiert“)
     erscheint; Klick auf eine Update-Benachrichtigung öffnet die Seite *Updates*. Nach *Beenden* ist das Symbol weg.
+49. Block A in der Detailansicht: Spalte *Name* breiter ziehen, *Typ* schmaler; Doppelklick auf den Rand von
+    *Größe* passt die Breite an. Blockx beenden und neu starten → alle Breiten sind wie zuvor. Block B (oder ein
+    anderer Tab von A) hat weiterhin seine eigenen Breiten. Rechtsklick auf einen Spaltenkopf → *Erstellungsdatum*
+    und *Erweiterung* einschalten, *Typ* ausschalten → Spalten erscheinen bzw. verschwinden in fester Reihenfolge,
+    *Name* lässt sich nicht abwählen; dasselbe Menü unter Block‑Menü → *Ansicht* → *Spalten*. Klick auf
+    „Erstellungsdatum“ bzw. „Erweiterung“ sortiert danach (Pfeil am Spaltenkopf); im Privatmodus zeigen die neuen
+    Spalten Platzhalter. *Spaltenbreiten zurücksetzen* stellt die Standardbreiten wieder her. Neustart → Auswahl bleibt.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

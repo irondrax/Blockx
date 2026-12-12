@@ -47,13 +47,21 @@ namespace Blockx.Views
         private bool? _darkText;
 
         // Spalten der Detailansicht (Reihenfolge wie in der XAML)
-        private static readonly (string Title, SortMode Mode)[] DetailColumns =
+        /// <summary>Eine Spalte der Detailansicht: Titel, Sortierung, Zellvorlage (FenceWindow.xaml), Standardbreite.</summary>
+        private sealed record ColumnInfo(DetailColumn Column, string Title, SortMode Sort, string Template, double DefaultWidth);
+
+        private static readonly ColumnInfo[] DetailColumns =
         {
-            ("Name", SortMode.Name),
-            ("Änderungsdatum", SortMode.Date),
-            ("Typ", SortMode.Type),
-            ("Größe", SortMode.Size)
+            new(DetailColumn.Name, "Name", SortMode.Name, "NameCellTemplate", 170),
+            new(DetailColumn.Modified, "Änderungsdatum", SortMode.Date, "DateCellTemplate", 120),
+            new(DetailColumn.Type, "Typ", SortMode.Type, "TypeCellTemplate", 110),
+            new(DetailColumn.Size, "Größe", SortMode.Size, "SizeCellTemplate", 70),
+            new(DetailColumn.Created, "Erstellungsdatum", SortMode.Created, "CreatedCellTemplate", 120),
+            new(DetailColumn.Extension, "Erweiterung", SortMode.Extension, "ExtensionCellTemplate", 70)
         };
+
+        /// <summary>Welche Spalte der Detailansicht welche Angabe zeigt (die Spalten baut BuildDetailColumns).</summary>
+        private readonly Dictionary<GridViewColumn, ColumnInfo> _columnInfo = new();
 
         private IntPtr _hwnd;
         private FenceAppearance _appearance = new();
@@ -168,6 +176,12 @@ namespace Blockx.Views
             };
             Drop += OnDrop;
             PreviewMouseRightButtonUp += OnRightClick;
+            // Spaltenbreite in der Detailansicht gezogen -> merken (der Griff am Spaltenkopf ist ein Thumb)
+            ItemsList.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, e) =>
+            {
+                if (FindParent<GridViewColumnHeader>(e.OriginalSource as DependencyObject) != null)
+                    SaveColumnWidths();
+            }), handledEventsToo: true); // der Spaltenkopf markiert das Ereignis als erledigt
             PreviewMouseWheel += OnPreviewMouseWheel;
             PreviewMouseUp += (_, e) =>
             {
@@ -1007,8 +1021,8 @@ namespace Blockx.Views
                     ItemsList.ItemContainerStyle = (Style)FindResource("FenceRowContainer");
                     ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("StackItemsPanel");
                     ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Auto);
+                    BuildDetailColumns();
                     ItemsList.View = DetailsView;
-                    UpdateSortIndicators();
                     break;
 
                 case ViewMode.List:
@@ -1214,14 +1228,107 @@ namespace Blockx.Views
         /// <summary>Pfeil am Spaltenkopf, nach dem gerade sortiert wird.</summary>
         private void UpdateSortIndicators()
         {
-            var columns = DetailsView.Columns;
-            for (int i = 0; i < columns.Count && i < DetailColumns.Length; i++)
+            foreach (var column in DetailsView.Columns)
             {
-                var (title, mode) = DetailColumns[i];
-                columns[i].Header = Tab.SortBy == mode
-                    ? $"{title} {(Tab.SortDescending ? "\u25BE" : "\u25B4")}"
-                    : title;
+                if (!_columnInfo.TryGetValue(column, out var info))
+                    continue;
+                column.Header = Tab.SortBy == info.Sort
+                    ? $"{info.Title} {(Tab.SortDescending ? "\u25BE" : "\u25B4")}"
+                    : info.Title;
             }
+        }
+
+        // ---------------------------------------------------------------------
+        //  Spalten der Detailansicht: Auswahl und Breiten je Tab
+        // ---------------------------------------------------------------------
+
+        /// <summary>Baut die Spalten des Tabs: gewählte Spalten in fester Reihenfolge, gespeicherte Breiten.</summary>
+        private void BuildDetailColumns()
+        {
+            var columns = DetailsView.Columns;
+            columns.Clear();
+            _columnInfo.Clear();
+            foreach (var kind in Tab.EffectiveColumns())
+            {
+                var info = DetailColumns.First(c => c.Column == kind);
+                double width = Tab.ColumnWidths != null && Tab.ColumnWidths.TryGetValue(kind, out var saved) && saved >= 16
+                    ? saved
+                    : info.DefaultWidth;
+                var column = new GridViewColumn
+                {
+                    Header = info.Title,
+                    Width = width,
+                    CellTemplate = (DataTemplate)FindResource(info.Template)
+                };
+                _columnInfo[column] = info;
+                columns.Add(column);
+            }
+            UpdateSortIndicators();
+        }
+
+        /// <summary>Merkt sich die Spaltenbreiten des Tabs (nach dem Ziehen oder Doppelklick am Spaltenrand).</summary>
+        private void SaveColumnWidths()
+        {
+            if (Tab.View != ViewMode.Details)
+                return;
+            var widths = Tab.ColumnWidths ?? new Dictionary<DetailColumn, double>();
+            bool changed = false;
+            foreach (var column in DetailsView.Columns)
+            {
+                if (!_columnInfo.TryGetValue(column, out var info))
+                    continue;
+                double width = double.IsNaN(column.Width) ? column.ActualWidth : column.Width;
+                if (width <= 0 || double.IsNaN(width))
+                    continue;
+                width = Math.Round(width);
+                if (!widths.TryGetValue(info.Column, out var old) || Math.Abs(old - width) >= 0.5)
+                {
+                    widths[info.Column] = width;
+                    changed = true;
+                }
+            }
+            if (!changed)
+                return;
+            Tab.ColumnWidths = widths;
+            _app.SaveSettingsDelayed();
+        }
+
+        private void SetColumnVisible(DetailColumn column, bool visible)
+        {
+            if (column == DetailColumn.Name)
+                return;
+            var chosen = Tab.EffectiveColumns();
+            if (visible && !chosen.Contains(column))
+                chosen.Add(column);
+            else if (!visible)
+                chosen.Remove(column);
+            var normalized = Enum.GetValues<DetailColumn>().Where(chosen.Contains).ToList();
+            Tab.VisibleColumns = normalized.SequenceEqual(FenceTab.DefaultColumns) ? null : normalized;
+            BuildDetailColumns();
+            _app.SaveSettings();
+        }
+
+        private void ResetColumnWidths()
+        {
+            Tab.ColumnWidths = null;
+            BuildDetailColumns();
+            _app.SaveSettings();
+        }
+
+        /// <summary>Einträge zum Ein-/Ausblenden der Spalten (Block-Menü → Ansicht → Spalten, Rechtsklick auf den Spaltenkopf).</summary>
+        private void AddColumnEntries(ItemsControl menu)
+        {
+            var shown = Tab.EffectiveColumns();
+            foreach (var info in DetailColumns)
+            {
+                bool visible = shown.Contains(info.Column);
+                var entry = MenuEntry(info.Title, () => SetColumnVisible(info.Column, !visible), info.Column != DetailColumn.Name);
+                entry.IsCheckable = true;
+                entry.IsChecked = visible;
+                menu.Items.Add(entry);
+            }
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Spaltenbreiten zurücksetzen", ResetColumnWidths, Tab.ColumnWidths != null));
         }
 
         /// <summary>Klick auf einen Spaltenkopf sortiert nach dieser Spalte (erneuter Klick dreht die Richtung um).</summary>
@@ -1229,11 +1336,10 @@ namespace Blockx.Views
         {
             if (e.OriginalSource is not GridViewColumnHeader { Column: { } column })
                 return;
-            int index = DetailsView.Columns.IndexOf(column);
-            if (index < 0 || index >= DetailColumns.Length)
+            if (!_columnInfo.TryGetValue(column, out var info))
                 return;
 
-            var mode = DetailColumns[index].Mode;
+            var mode = info.Sort;
             if (Tab.SortBy == mode)
             {
                 Tab.SortDescending = !Tab.SortDescending;
@@ -2258,6 +2364,12 @@ namespace Blockx.Views
         {
             if (e.ChangedButton != MouseButton.Left)
                 return;
+            // Doppelklick auf den Spaltenrand passt die Breite an -> danach merken
+            if (FindParent<GridViewColumnHeader>(e.OriginalSource as DependencyObject) != null)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, SaveColumnWidths);
+                return;
+            }
             var item = ItemFromSource(e.OriginalSource);
             if (item != null)
             {
@@ -2409,6 +2521,16 @@ namespace Blockx.Views
                 return;
             }
 
+            // Rechtsklick auf einen Spaltenkopf: Spalten auswählen (wie im Explorer)
+            if (Tab.View == ViewMode.Details && FindParent<GridViewColumnHeader>(e.OriginalSource as DependencyObject) != null)
+            {
+                var columnsMenu = new ContextMenu();
+                AddColumnEntries(columnsMenu);
+                ShowMenu(columnsMenu);
+                e.Handled = true;
+                return;
+            }
+
             var item = ItemFromSource(e.OriginalSource);
             if (item != null)
             {
@@ -2494,6 +2616,9 @@ namespace Blockx.Views
             header.IsCheckable = true;
             header.IsChecked = Tab.ShowDetailsHeader;
             view.Items.Add(header);
+            var columnsEntry = new MenuItem { Header = "Spalten", IsEnabled = Tab.View == ViewMode.Details };
+            AddColumnEntries(columnsEntry);
+            view.Items.Add(columnsEntry);
             menu.Items.Add(view);
 
             var privacy = new MenuItem { Header = "Privatmodus" };
@@ -2534,6 +2659,8 @@ namespace Blockx.Views
             sort.Items.Add(SortEntry("Typ", SortMode.Type));
             sort.Items.Add(SortEntry("Änderungsdatum", SortMode.Date));
             sort.Items.Add(SortEntry("Größe", SortMode.Size));
+            sort.Items.Add(SortEntry("Erstellungsdatum", SortMode.Created));
+            sort.Items.Add(SortEntry("Dateierweiterung", SortMode.Extension));
             var custom = SortEntry("Eigene Reihenfolge", SortMode.Custom);
             custom.ToolTip = "Symbole im Block an die gewünschte Stelle ziehen – die anderen rücken nach.";
             sort.Items.Add(custom);
