@@ -27,6 +27,13 @@ namespace Blockx.Services
         private const string TaskName = "Blockx";
         private const string TaskNamespace = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
+        /// <summary>
+        /// Priorität der Aufgabe: 2 = „Höher als normal“ (auch für Datenträger und Speicher). Bei der Anmeldung
+        /// laden viele Programme gleichzeitig – so kommt Blockx schneller durch. Nach dem Start setzt sich
+        /// Blockx selbst auf normal zurück (App.FinishStartup).
+        /// </summary>
+        internal const string TaskPriority = "2";
+
         private const int TaskCreateOrUpdate = 6;
         private const int TaskLogonInteractiveToken = 3;
 
@@ -55,7 +62,8 @@ namespace Blockx.Services
         {
             get
             {
-                var command = TaskCommand();
+                var xml = TaskXml();
+                var command = xml == null ? null : CommandFromTaskXml(xml);
                 if (command != null && SamePath(command, ExePath))
                     return true;
                 return RunValuePointsHere(out _);
@@ -104,10 +112,23 @@ namespace Blockx.Services
                     return;
                 }
 
-                // Aufgabe zeigt auf eine Blockx.exe, die es nicht mehr gibt (Programm verschoben)
-                var command = TaskCommand();
-                if (command != null && !SamePath(command, ExePath) && !File.Exists(command))
+                var xml = TaskXml();
+                if (xml == null)
+                    return;
+                var command = CommandFromTaskXml(xml);
+                if (command == null)
+                    return;
+                if (SamePath(command, ExePath))
+                {
+                    // Aufgabe einer älteren Version (andere Einstellungen, z. B. Priorität): neu eintragen
+                    if (NeedsUpdate(xml) && !TryRegisterTask(out var error))
+                        Log.Error("Autostart-Aufgabe konnte nicht aktualisiert werden", error);
+                }
+                else if (!File.Exists(command))
+                {
+                    // Aufgabe zeigt auf eine Blockx.exe, die es nicht mehr gibt (Programm verschoben)
                     TryRegisterTask(out _);
+                }
             }
             catch (Exception ex)
             {
@@ -119,7 +140,7 @@ namespace Blockx.Services
         //  Geplante Aufgabe
         // =====================================================================
 
-        /// <summary>Aufgaben-XML: Start bei Anmeldung dieses Benutzers, normale Priorität, ohne Zeitlimit.</summary>
+        /// <summary>Aufgaben-XML: Start bei Anmeldung dieses Benutzers, erhöhte Priorität, ohne Zeitlimit.</summary>
         internal static string BuildTaskXml(string exePath, string userId)
         {
             XNamespace ns = TaskNamespace;
@@ -152,7 +173,7 @@ namespace Blockx.Services
                         new XElement(ns + "RunOnlyIfIdle", "false"),
                         new XElement(ns + "WakeToRun", "false"),
                         new XElement(ns + "ExecutionTimeLimit", "PT0S"),
-                        new XElement(ns + "Priority", "4")),
+                        new XElement(ns + "Priority", TaskPriority)),
                     new XElement(ns + "Actions", new XAttribute("Context", "Author"),
                         new XElement(ns + "Exec",
                             new XElement(ns + "Command", exePath),
@@ -167,20 +188,29 @@ namespace Blockx.Services
             return slash > 0 ? path[..slash] : "";
         }
 
-        /// <summary>Programmpfad aus einem Aufgaben-XML (null, wenn keiner drinsteht).</summary>
-        internal static string? CommandFromTaskXml(string xml)
+        /// <summary>Programmpfad und Priorität aus einem Aufgaben-XML (null, wenn nicht lesbar bzw. nicht angegeben).</summary>
+        internal static (string? Command, string? Priority) TaskSettingsFromXml(string xml)
         {
             try
             {
                 XNamespace ns = TaskNamespace;
-                var command = XDocument.Parse(xml).Descendants(ns + "Exec").Elements(ns + "Command").FirstOrDefault()?.Value;
-                return string.IsNullOrWhiteSpace(command) ? null : command.Trim().Trim('"');
+                var doc = XDocument.Parse(xml);
+                var command = doc.Descendants(ns + "Exec").Elements(ns + "Command").FirstOrDefault()?.Value;
+                var priority = doc.Descendants(ns + "Settings").Elements(ns + "Priority").FirstOrDefault()?.Value.Trim();
+                return (string.IsNullOrWhiteSpace(command) ? null : command.Trim().Trim('"'),
+                        string.IsNullOrEmpty(priority) ? null : priority);
             }
             catch
             {
-                return null;
+                return (null, null);
             }
         }
+
+        /// <summary>Programmpfad aus einem Aufgaben-XML (null, wenn keiner drinsteht).</summary>
+        internal static string? CommandFromTaskXml(string xml) => TaskSettingsFromXml(xml).Command;
+
+        /// <summary>Stammt die Aufgabe von einer älteren Version (andere Priorität)?</summary>
+        internal static bool NeedsUpdate(string xml) => TaskSettingsFromXml(xml).Priority != TaskPriority;
 
         private static bool TryRegisterTask(out Exception? error)
         {
@@ -206,8 +236,8 @@ namespace Blockx.Services
             }
         }
 
-        /// <summary>Programmpfad der vorhandenen Aufgabe „Blockx“ (null = keine Aufgabe).</summary>
-        private static string? TaskCommand()
+        /// <summary>XML der vorhandenen Aufgabe „Blockx“ (null = keine Aufgabe).</summary>
+        private static string? TaskXml()
         {
             dynamic? service = null;
             try
@@ -215,7 +245,7 @@ namespace Blockx.Services
                 service = CreateService();
                 dynamic folder = service.GetFolder(@"\");
                 dynamic task = folder.GetTask(TaskName);
-                return CommandFromTaskXml((string)task.Xml);
+                return (string)task.Xml;
             }
             catch
             {

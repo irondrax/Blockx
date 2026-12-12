@@ -153,12 +153,24 @@ namespace Blockx
             SaveSettings();
             var settingsTime = clock.Elapsed;
 
+            // WPF liest und zeichnet einen Block schon beim Anzeigen – der erste Block trägt dazu den
+            // einmaligen Start von WPF (Design, Schriften, Grafik)
+            long refreshBefore = FenceWindow.LoadedRefreshTicks;
+            var firstBlockTime = TimeSpan.Zero;
+            int opened = 0;
             foreach (var config in Settings.Fences.ToList())
+            {
                 OpenWindow(config);
+                if (++opened == 1)
+                    firstBlockTime = clock.Elapsed - settingsTime;
+            }
+            var blocksTime = clock.Elapsed - settingsTime;
 
-            // Startzeit ins Protokoll (nur beim Autostart), sobald alle Blöcke gezeichnet sind
-            if (autostarted)
-                _startupReport = new StartupReport(startTick, settingsTime, clock.Elapsed - settingsTime, _windows, Dispatcher);
+            // Startzeit ins Protokoll, sobald alle Blöcke gezeichnet sind (nicht nach einem Update: dort wartet
+            // Blockx zuerst auf das Ende der alten Version)
+            if (!justUpdated)
+                _startupReport = new StartupReport(autostarted, startTick, settingsTime, firstBlockTime,
+                    blocksTime - firstBlockTime, Math.Max(0, opened - 1), refreshBefore, _windows, Dispatcher);
 
             _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _layoutTimer.Tick += (_, _) =>
@@ -286,6 +298,20 @@ namespace Blockx
 
             _startupReport?.SetRest(clock.Elapsed);
 
+            // Start geschafft: Vorrang (Autostart-Aufgabe) und „nie drosseln“ zurücknehmen –
+            // im Alltag soll Blockx andere Programme nicht ausbremsen
+            NativeMethods.SetPowerThrottling(letWindowsDecide: true);
+            try
+            {
+                using var self = Process.GetCurrentProcess();
+                if (self.PriorityClass is ProcessPriorityClass.AboveNormal or ProcessPriorityClass.High)
+                    self.PriorityClass = ProcessPriorityClass.Normal;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Priorität konnte nicht zurückgesetzt werden", ex);
+            }
+
             // Alten, von Windows verzögerten Autostart auf die Aufgabenplanung umstellen
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Task.Run(Autostart.Migrate));
         }
@@ -296,34 +322,47 @@ namespace Blockx
         static App()
         {
             ManagedStartTick = Environment.TickCount64;
+            // Während des Starts nicht drosseln: Ohne sichtbares Fenster würde Windows 11 Blockx sonst als
+            // Hintergrundprozess sparsam (Effizienzkerne, niedriger Takt) laufen lassen. FinishStartup nimmt das zurück.
+            NativeMethods.SetPowerThrottling(letWindowsDecide: false);
         }
 
         private StartupReport? _startupReport;
 
         /// <summary>
-        /// Misst nach einem Autostart, wie lange der Start gedauert hat, und schreibt es als eine Zeile ins Protokoll:
-        /// seit der Anmeldung (Start des Explorers), Laden von Windows/.NET, die Schritte in Blockx bis alle
-        /// Blöcke gezeichnet sind, und der Rest des Starts danach.
+        /// Misst, wie lange der Start gedauert hat, und schreibt es als eine Zeile ins Protokoll: Laden von
+        /// Windows/.NET, die Schritte in Blockx bis alle Blöcke gezeichnet sind, und der Rest des Starts danach.
+        /// Beim Autostart zusätzlich die Zeit seit dem Start des Explorers (≈ Anmeldung).
         /// </summary>
         private sealed class StartupReport
         {
+            private readonly bool _autostarted;
             private readonly long _startTick;
             private readonly TimeSpan _settings;
-            private readonly TimeSpan _windows;
-            private readonly long _refreshAtStart;
+            private readonly TimeSpan _firstBlock;
+            private readonly TimeSpan _otherBlocks;
+            private readonly int _otherCount;
+            private readonly long _refreshBefore;
+            private readonly long _refreshAfterBlocks;
             private int _pending;
             private long _visibleTick;
             private DateTime _visibleTime;
+            private long _refreshAtVisible;
             private TimeSpan? _rest;
             private bool _written;
             private readonly DispatcherTimer _fallback;
 
-            public StartupReport(long startTick, TimeSpan settings, TimeSpan windows, IReadOnlyList<FenceWindow> blocks, Dispatcher dispatcher)
+            public StartupReport(bool autostarted, long startTick, TimeSpan settings, TimeSpan firstBlock, TimeSpan otherBlocks,
+                int otherCount, long refreshBefore, IReadOnlyList<FenceWindow> blocks, Dispatcher dispatcher)
             {
+                _autostarted = autostarted;
                 _startTick = startTick;
                 _settings = settings;
-                _windows = windows;
-                _refreshAtStart = FenceWindow.LoadedRefreshTicks;
+                _firstBlock = firstBlock;
+                _otherBlocks = otherBlocks;
+                _otherCount = otherCount;
+                _refreshBefore = refreshBefore;
+                _refreshAfterBlocks = FenceWindow.LoadedRefreshTicks;
                 _pending = blocks.Count;
                 foreach (var block in blocks)
                     block.ContentRendered += OnRendered;
@@ -353,6 +392,7 @@ namespace Blockx
             {
                 _visibleTick = Environment.TickCount64;
                 _visibleTime = DateTime.Now;
+                _refreshAtVisible = FenceWindow.LoadedRefreshTicks;
                 Write();
             }
 
@@ -373,12 +413,14 @@ namespace Blockx
                     static string S(double seconds) => FormattableString.Invariant($"{Math.Max(0, seconds):0.0} s");
 
                     double total = (_visibleTick - _startTick) / 1000.0;
-                    double refresh = (FenceWindow.LoadedRefreshTicks - _refreshAtStart) / (double)Stopwatch.Frequency;
-                    double drawing = total - _settings.TotalSeconds - _windows.TotalSeconds - refresh;
+                    double refresh = (_refreshAtVisible - _refreshBefore) / (double)Stopwatch.Frequency;
+                    double refreshLater = (_refreshAtVisible - _refreshAfterBlocks) / (double)Stopwatch.Frequency;
+                    double blocks = _firstBlock.TotalSeconds + _otherBlocks.TotalSeconds;
+                    double drawing = total - _settings.TotalSeconds - blocks - refreshLater;
                     double mainToStartup = (_startTick - ManagedStartTick) / 1000.0;
 
-                    string process = "";
-                    string dotnet = "";
+                    string process;
+                    string dotnet;
                     using (var self = Process.GetCurrentProcess())
                     {
                         double age = (_visibleTime - self.StartTime).TotalSeconds;
@@ -387,28 +429,34 @@ namespace Blockx
                     }
 
                     string logon = "";
-                    var explorers = Process.GetProcessesByName("explorer");
-                    try
+                    if (_autostarted)
                     {
-                        var times = explorers.Select(p =>
+                        var explorers = Process.GetProcessesByName("explorer");
+                        try
                         {
-                            try { return (DateTime?)p.StartTime; }
-                            catch { return null; }
-                        }).Where(t => t != null).ToList();
-                        if (times.Count > 0)
-                            logon = $"{S((_visibleTime - times.Min()!.Value).TotalSeconds)} nach dem Start des Explorers, ";
-                    }
-                    finally
-                    {
-                        foreach (var p in explorers)
-                            p.Dispose();
+                            var times = explorers.Select(p =>
+                            {
+                                try { return (DateTime?)p.StartTime; }
+                                catch { return null; }
+                            }).Where(t => t != null).ToList();
+                            if (times.Count > 0)
+                                logon = $"{S((_visibleTime - times.Min()!.Value).TotalSeconds)} nach dem Start des Explorers, ";
+                        }
+                        finally
+                        {
+                            foreach (var p in explorers)
+                                p.Dispose();
+                        }
                     }
 
-                    Log.Info($"Autostart: Blöcke sichtbar {logon}{process}. " +
+                    string others = _otherCount == 0 ? ""
+                        : $", {_otherCount} {(_otherCount == 1 ? "weiterer Block" : "weitere Blöcke")} {S(_otherBlocks.TotalSeconds)}";
+                    Log.Info($"{(_autostarted ? "Autostart" : "Start")}: Blöcke sichtbar {logon}{process}. " +
                              $"Laden: Windows/.NET {dotnet}, bis zum Start von Blockx {S(mainToStartup)}. " +
-                             $"Blockx: Einstellungen {S(_settings.TotalSeconds)}, Blöcke anlegen {S(_windows.TotalSeconds)}, " +
-                             $"Inhalte lesen {S(refresh)}, Zeichnen {S(drawing)} (zusammen {S(total)}). " +
-                             $"Danach Infobereich und Hintergrunddienste {S(_rest.Value.TotalSeconds)}.");
+                             $"Blockx: Einstellungen {S(_settings.TotalSeconds)}, erster Block {S(_firstBlock.TotalSeconds)}{others} " +
+                             $"(darin Inhalte lesen {S(refresh)}), Zeichnen {S(drawing)} (zusammen {S(total)}). " +
+                             $"Danach Infobereich und Hintergrunddienste {S(_rest.Value.TotalSeconds)}. " +
+                             FormattableString.Invariant($"Windows seit {Environment.TickCount64 / 1000} s an, {Environment.ProcessorCount} Kerne."));
                 }
                 catch (Exception ex)
                 {

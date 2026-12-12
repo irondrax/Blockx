@@ -99,7 +99,9 @@ angezeigt und lässt sich scrollen.
   (Aero Peek) sichtbar und liegen immer unter allen anderen Fenstern.
 - **Tray‑Symbol** mit Menü im Windows-Stil; Linksklick blendet ebenfalls aus/ein.
 - **Autostart** mit Windows (in den Einstellungen unter *Allgemein*). Blockx startet über eine geplante Aufgabe
-  direkt nach der Anmeldung, ohne die Verzögerung, mit der Windows normale Autostart-Programme startet.
+  direkt nach der Anmeldung, ohne die Verzögerung, mit der Windows normale Autostart-Programme startet. Während
+  des Starts hat Blockx Vorrang (Priorität „Höher als normal“, keine Energiespar-Drosselung), danach läuft es
+  wieder mit normaler Priorität.
 - **Updater**: Blockx sucht höchstens einmal am Tag nach einer neuen Version und meldet sich mit einer
   Benachrichtigung. In den Einstellungen unter *Updates* (oder Tray → *Nach Updates suchen…*) siehst du
   die Neuerungen und installierst das Update mit einem Klick – Blockx startet danach von selbst neu.
@@ -395,7 +397,9 @@ installer/
     nach einer Wartezeit. In der Aufgabenplanung (`taskschd.msc`) gibt es die Aufgabe *Blockx* (Trigger „Bei
     Anmeldung“), im Task-Manager unter *Autostart-Apps* keinen Eintrag *Blockx* mehr. In `error.log` steht eine
     Zeile „Autostart: Blöcke sichtbar … s nach dem Start des Explorers …“ mit den einzelnen Schritten (Laden,
-    Einstellungen, Blöcke anlegen, Inhalte lesen, Zeichnen, danach Infobereich). In den Einstellungen *Blockx mit Windows
+    Einstellungen, erster Block, weitere Blöcke, Inhalte lesen, Zeichnen, danach Infobereich). Blockx beenden und
+    über das Startmenü starten → Zeile „Start: …“ zum Vergleich ohne Anmeldelast. Im Task-Manager unter
+    *Details* hat Blockx.exe nach dem Start die Basispriorität *Normal*. In den Einstellungen *Blockx mit Windows
     starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das
     Startmenü ein zweites Mal starten → Hinweis „Blockx läuft bereits“.
 47. In Block A ein Symbol markieren, dann auf eine freie Stelle des Desktops klicken → Markierung in A verschwindet.

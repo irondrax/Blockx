@@ -184,6 +184,45 @@ namespace Blockx.Native
         [DllImport("kernel32.dll")]
         public static extern IntPtr GetCurrentProcess();
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PROCESS_POWER_THROTTLING_STATE
+        {
+            public uint Version;
+            public uint ControlMask;
+            public uint StateMask;
+        }
+
+        private const int ProcessPowerThrottling = 4; // PROCESS_INFORMATION_CLASS
+        private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetProcessInformation(IntPtr process, int informationClass,
+            ref PROCESS_POWER_THROTTLING_STATE information, int size);
+
+        /// <summary>
+        /// Energiespar-Drosselung (EcoQoS) für diesen Prozess: false = nie drosseln (volle Taktrate, auch ohne
+        /// sichtbares Fenster), true = wieder Windows entscheiden lassen. Ältere Windows-Versionen: wirkungslos.
+        /// </summary>
+        public static void SetPowerThrottling(bool letWindowsDecide)
+        {
+            try
+            {
+                var state = new PROCESS_POWER_THROTTLING_STATE
+                {
+                    Version = 1,
+                    ControlMask = letWindowsDecide ? 0 : PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                    StateMask = 0
+                };
+                SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, ref state,
+                    Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+            }
+            catch
+            {
+                // Funktion fehlt (älteres Windows) – egal
+            }
+        }
+
         /// <summary>Mit -1/-1: gibt nicht benötigte Seiten des Arbeitssatzes an Windows zurück.</summary>
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
