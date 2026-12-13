@@ -1,0 +1,29 @@
+<!-- Farben für den hellen Modus. Schlüssel müssen in Light.xaml und Dark.xaml gleich sein;
+     AccentBrush, AccentText und AccentSubtle setzt Services/SystemTheme.cs aus der Windows-Akzentfarbe. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WindowBackground" Color="#F3F3F3" />  <!-- Fensterhintergrund -->
+    <SolidColorBrush x:Key="CardBackground" Color="#FBFBFB" />  <!-- Karten in den Einstellungen -->
+    <SolidColorBrush x:Key="CardBackgroundHover" Color="#F6F6F6" />
+    <SolidColorBrush x:Key="CardBorder" Color="#E5E5E5" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#1B1B1B" />  <!-- Text -->
+    <SolidColorBrush x:Key="TextSecondary" Color="#5F5F5F" />  <!-- Erklärungen, Werte -->
+    <SolidColorBrush x:Key="TextDisabled" Color="#A0A0A0" />
+    <SolidColorBrush x:Key="ControlFill" Color="#FDFDFD" />  <!-- Knöpfe, Auswahllisten -->
+    <SolidColorBrush x:Key="ControlFillHover" Color="#F6F6F6" />
+    <SolidColorBrush x:Key="ControlFillPressed" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="ControlStroke" Color="#E0E0E0" />
+    <SolidColorBrush x:Key="ControlStrokeStrong" Color="#8A8A8A" />  <!-- Rand von Häkchen und Schaltern -->
+    <SolidColorBrush x:Key="InputFill" Color="#FFFFFF" />  <!-- Textfelder -->
+    <SolidColorBrush x:Key="InputFillHover" Color="#F9F9F9" />
+    <SolidColorBrush x:Key="InputFillFocus" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="InputUnderline" Color="#868686" />
+    <SolidColorBrush x:Key="SubtleHover" Color="#0A000000" />  <!-- Navigation, Menüeinträge -->
+    <SolidColorBrush x:Key="SubtlePressed" Color="#06000000" />
+    <SolidColorBrush x:Key="SubtleSelected" Color="#0D000000" />
+    <SolidColorBrush x:Key="MenuBackground" Color="#F9F9F9" />  <!-- Kontextmenüs, Auswahllisten, Tooltips -->
+    <SolidColorBrush x:Key="MenuBorder" Color="#DADADA" />
+    <SolidColorBrush x:Key="Divider" Color="#E5E5E5" />  <!-- Trennlinien -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#9D5D00" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#C42B1C" />
+</ResourceDictionary>

@@ -103,6 +103,9 @@ namespace Blockx
             }
             bool autostarted = e.Args.Contains(Autostart.AutostartArgument, StringComparer.OrdinalIgnoreCase);
 
+            // Hell/dunkel und Akzentfarbe wie in Windows (Menüs, Einstellungen, Dialoge)
+            SystemTheme.Initialize(this);
+
             // Nach einem Update: auf das Ende der alten Version warten, Reste aufräumen
             bool justUpdated = Updater.HandleStartupArguments(e.Args);
             if (!justUpdated)
@@ -619,6 +622,7 @@ namespace Blockx
             _hook?.Dispose();
             _desktop?.Dispose();
             Wallpaper?.Dispose();
+            SystemTheme.Shutdown();
             _cover?.Close();
             _tray?.Dispose();
 
