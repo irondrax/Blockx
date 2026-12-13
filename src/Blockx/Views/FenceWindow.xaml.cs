@@ -193,6 +193,9 @@ namespace Blockx.Views
                 }
             };
             Closed += (_, _) => ReleaseResources();
+            // Akzentfarbe von Windows geändert -> Auswahl, Reiter-Strich usw. nachziehen
+            SystemTheme.Changed += UpdateStateBrushes;
+            Closed += (_, _) => SystemTheme.Changed -= UpdateStateBrushes;
             MouseMove += (_, _) => ContinueMove();
             MouseEnter += (_, _) => UpdatePrivacy();
             MouseLeave += (_, _) => SchedulePrivacyUpdate();
@@ -953,6 +956,7 @@ namespace Blockx.Views
                 _darkText = darkText;
                 Foreground = darkText ? new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)) : Brushes.White;
                 Resources["ItemTextEffect"] = darkText ? null : CreateTextShadow();
+                UpdateStateBrushes();
             }
 
             // Rahmen
@@ -960,6 +964,39 @@ namespace Blockx.Views
             Frame.BorderBrush = new SolidColorBrush(darkText
                 ? Color.FromArgb(borderAlpha, 0, 0, 0)
                 : Color.FromArgb(borderAlpha, 0xFF, 0xFF, 0xFF));
+        }
+
+        /// <summary>
+        /// Farben für Hover, Auswahl, aktiven Reiter, Auswahlrechteck und Ablage-Rahmen: aus der Windows-Akzentfarbe,
+        /// auf hellen Blöcken (dunkler Text) dunkler, auf dunklen heller – so sind sie auf jedem Block gut zu sehen.
+        /// </summary>
+        private void UpdateStateBrushes()
+        {
+            bool darkText = _darkText == true;
+            var accent = SystemTheme.AccentBase;
+            // auf dunklem Grund aufhellen, auf hellem etwas abdunkeln
+            Color line = darkText ? Mix(accent, Colors.Black, 0.15) : Mix(accent, Colors.White, 0.35);
+
+            static Color Mix(Color a, Color b, double amount) => Color.FromRgb(
+                (byte)Math.Round(a.R + (b.R - a.R) * amount),
+                (byte)Math.Round(a.G + (b.G - a.G) * amount),
+                (byte)Math.Round(a.B + (b.B - a.B) * amount));
+            static SolidColorBrush Brush(Color c, byte alpha)
+            {
+                var brush = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+                brush.Freeze();
+                return brush;
+            }
+
+            Resources["ItemHoverBrush"] = Brush(darkText ? Colors.Black : Colors.White, darkText ? (byte)0x14 : (byte)0x22);
+            Resources["ActiveTabBrush"] = Brush(darkText ? Colors.Black : Colors.White, darkText ? (byte)0x1F : (byte)0x38);
+            Resources["ItemSelectedBrush"] = Brush(line, darkText ? (byte)0x40 : (byte)0x55);
+            Resources["ItemSelectedBorder"] = Brush(line, 0xB0);
+            Resources["AccentLine"] = Brush(line, 0xFF);
+            Resources["SelectionFill"] = Brush(line, 0x40);
+            Resources["SelectionStroke"] = Brush(line, 0xE0);
+            Resources["DropFill"] = Brush(line, 0x20);
+            Resources["EditorBackground"] = Brush(darkText ? Colors.White : Colors.Black, darkText ? (byte)0xCC : (byte)0x66);
         }
 
         /// <summary>Enger, kräftiger Schatten wie bei den Beschriftungen der Desktopsymbole.</summary>
@@ -1005,6 +1042,7 @@ namespace Blockx.Views
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;
+            EmptyTip.FontSize = Math.Max(9, a.FontSize - 1);
             UpdateTitle(); // Tab-Reiter mit neuer Schriftgröße
         }
 
@@ -1459,12 +1497,31 @@ namespace Blockx.Views
                 };
                 text.SetResourceReference(EffectProperty, "ItemTextEffect");
 
+                // Aktiver Tab: schmaler Strich in der Akzentfarbe (wie in Windows 11)
+                var content = new Grid();
+                content.Children.Add(text);
+                if (active)
+                {
+                    var marker = new Border
+                    {
+                        Width = 16,
+                        Height = 3,
+                        CornerRadius = new CornerRadius(1.5),
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, 1),
+                        IsHitTestVisible = false
+                    };
+                    marker.SetResourceReference(Border.BackgroundProperty, "AccentLine");
+                    content.Children.Add(marker);
+                }
+
                 var header = new Border
                 {
                     Style = (Style)FindResource("TabHeader"),
                     Tag = active ? "active" : null,
                     DataContext = tab,
-                    Child = text,
+                    Child = content,
                     ToolTip = tab.IsPortal && !IsPrivate ? $"{tab.Name}\n{tab.PortalPath}" : tab.Name
                 };
                 int index = i;
@@ -1616,7 +1673,13 @@ namespace Blockx.Views
                 ItemsList.SelectedItems.Add(item);
 
             EmptyHint.Text = emptyText;
-            EmptyHint.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            bool dropHere = !Tab.IsPortal;
+            EmptyGlyph.Text = dropHere ? "\uE896"                              // Pfeil in die Ablage
+                : emptyText.StartsWith("Ordner nicht gefunden") ? "\uE7BA"     // Warnung
+                : emptyText.StartsWith("Ordner wird") ? "\uE895"              // Laden
+                : "\uE8B7";                                                    // leerer Ordner
+            EmptyTip.Visibility = dropHere ? Visibility.Visible : Visibility.Collapsed;
+            EmptyState.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateSortIndicators();
 
             if (scrollViewer != null && offset > 0)
