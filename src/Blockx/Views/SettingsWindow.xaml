@@ -3,20 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="pack://application:,,,/Assets/Blockx.ico"
         Title="Blockx – Einstellungen"
-        Width="640"
-        Height="600"
-        MinWidth="560"
+        Width="780"
+        Height="660"
+        MinWidth="620"
         MinHeight="480"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F3F3"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
-        FontSize="13"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{DynamicResource UiFont}"
+        FontSize="14"
         UseLayoutRounding="True">
 
+    <!-- Aufbau wie die Windows-11-Einstellungen: Navigation links, Karten rechts. Jede Änderung gilt sofort
+         und wird gespeichert (SettingsWindow.xaml.cs: ScheduleApply) – es gibt kein OK/Übernehmen. -->
     <Window.Resources>
-        <SolidColorBrush x:Key="Accent" Color="#0067C0" />
-
-        <!-- ===== moderner Schieberegler im Windows-11-Stil ===== -->
+        <!-- ===== Schieberegler im Windows-11-Stil ===== -->
         <Style x:Key="SliderFill" TargetType="RepeatButton">
             <Setter Property="OverridesDefaultStyle" Value="True" />
             <Setter Property="Focusable" Value="False" />
@@ -24,7 +25,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
-                        <Border Height="4" CornerRadius="2" Background="{StaticResource Accent}" />
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource AccentBrush}" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -49,8 +50,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
                         <Grid Width="20" Height="20">
-                            <Ellipse Fill="White" Stroke="#D0D0D0" StrokeThickness="1" />
-                            <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource Accent}" />
+                            <Ellipse Fill="{DynamicResource ControlFill}" Stroke="{DynamicResource ControlStroke}" StrokeThickness="1" />
+                            <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{DynamicResource AccentBrush}" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -75,7 +76,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
                         <Grid Height="24" Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="#C8C8C8" VerticalAlignment="Center" />
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource ControlStrokeStrong}" Opacity="0.6" VerticalAlignment="Center" />
                             <Track x:Name="PART_Track">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderFill}" />
@@ -88,30 +89,45 @@
                                 </Track.Thumb>
                             </Track>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- ===== Karten, Überschriften, Navigation ===== -->
+        <!-- ===== Karten und Texte ===== -->
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#E5E5E5" />
+            <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="Padding" Value="16,14" />
+            <Setter Property="Margin" Value="0,0,0,4" />
         </Style>
 
         <Style x:Key="PageTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontSize" Value="28" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="PageIntro" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,18,0,8" />
         </Style>
 
         <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
         <Style x:Key="RowLabel" TargetType="TextBlock">
@@ -121,33 +137,44 @@
         <Style x:Key="RowValue" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Right" />
-            <Setter Property="Foreground" Value="#5C5C5C" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
         </Style>
 
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#6B6B6B" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <!-- Symbol am Anfang einer Karte -->
+        <Style x:Key="CardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Margin" Value="2,0,18,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
         <Style x:Key="NavItem" TargetType="ListBoxItem">
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Grid Margin="0,1">
-                            <Border x:Name="Bd" CornerRadius="5" Background="Transparent" Padding="12,8">
+                            <Border x:Name="Bd" CornerRadius="4" Background="Transparent" Padding="14,9">
                                 <ContentPresenter />
                             </Border>
                             <Border x:Name="Marker" Width="3" Height="16" CornerRadius="1.5"
-                                    HorizontalAlignment="Left" Background="{StaticResource Accent}" Visibility="Collapsed" />
+                                    HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EAEAEA" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHover}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E5E5E5" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleSelected}" />
                                 <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -156,255 +183,432 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DialogButton" TargetType="Button">
-            <Setter Property="MinWidth" Value="96" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="Margin" Value="8,0,0,0" />
+        <Style x:Key="NavIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Farbfelder der Palette (Farbe = Background des Knopfs) -->
+        <Style x:Key="SwatchButton" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Ring" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent" />
+                            <Border Margin="3" CornerRadius="4" Background="{TemplateBinding Background}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextSecondary}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextPrimary}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="170" />
+            <ColumnDefinition Width="220" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
 
         <!-- Navigation -->
-        <StackPanel Grid.Column="0" Margin="10,16,6,0">
-            <TextBlock Text="Blockx" FontSize="15" FontWeight="SemiBold" Margin="12,0,0,14" />
+        <StackPanel Grid.Column="0" Margin="12,18,8,0">
+            <StackPanel Orientation="Horizontal" Margin="14,0,0,20">
+                <Image Source="pack://application:,,,/Assets/Blockx.ico" Width="20" Height="20" Margin="0,0,10,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="Blockx" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
             <ListBox x:Name="Navigation"
                      Background="Transparent"
                      BorderThickness="0"
                      ItemContainerStyle="{StaticResource NavItem}"
                      SelectionChanged="Navigation_SelectionChanged">
-                <ListBoxItem Content="Design" IsSelected="True" />
-                <ListBoxItem Content="Allgemein" />
-                <ListBoxItem Content="Layouts" />
-                <ListBoxItem Content="Updates" />
-                <ListBoxItem Content="Info" />
+                <ListBoxItem IsSelected="True">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE790;" Style="{StaticResource NavIcon}" />
+                        <TextBlock Text="Design" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE713;" Style="{StaticResource NavIcon}" />
+                        <TextBlock Text="Allgemein" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE81C;" Style="{StaticResource NavIcon}" />
+                        <TextBlock Text="Layouts" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE895;" Style="{StaticResource NavIcon}" />
+                        <TextBlock Text="Updates" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE946;" Style="{StaticResource NavIcon}" />
+                        <TextBlock Text="Info" />
+                    </StackPanel>
+                </ListBoxItem>
             </ListBox>
         </StackPanel>
 
         <!-- Inhalt -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="10,16,22,6">
-            <Grid>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="16,18,24,20">
+            <Grid MaxWidth="900" HorizontalAlignment="Stretch">
                 <!-- ================= Design ================= -->
                 <StackPanel x:Name="DesignPage">
                     <TextBlock Text="Design" Style="{StaticResource PageTitle}" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,-8,0,12"
-                               Text="Gilt für alle Blöcke. Änderungen sind sofort auf dem Desktop zu sehen." />
+                    <TextBlock Style="{StaticResource PageIntro}"
+                               Text="Gilt für alle Blöcke. Änderungen sind sofort auf dem Desktop zu sehen und werden automatisch gespeichert." />
 
+                    <TextBlock Text="Hintergrund" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Hintergrund" Style="{StaticResource CardTitle}" />
-                            <Grid Margin="0,2">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Deckkraft" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="OpacityValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE793;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Deckkraft" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="OpacitySlider" Grid.Column="2" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="OpacityValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
-                            <Grid Margin="0,2">
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Glaseffekt" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="BlurSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="BlurValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE9CA;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Glaseffekt" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="BlurSlider" Grid.Column="2" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="BlurValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                       Text="Glaseffekt: Das Hintergrundbild hinter dem Block wird unscharf dargestellt (wie Milchglas). 0 % = klar durchsichtig." />
+                            <TextBlock Style="{StaticResource Hint}" Margin="40,6,0,0"
+                                       Text="Das Hintergrundbild hinter dem Block wird unscharf dargestellt (wie Milchglas). 0 % = klar durchsichtig." />
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Text="Farbe" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE771;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Farbe an das Hintergrundbild anpassen" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Jeder Block nimmt die Farbe des Bildausschnitts hinter ihm an – auch beim Verschieben und bei einem neuen Hintergrundbild." />
+                            </StackPanel>
+                            <CheckBox x:Name="AdaptColorBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AdaptColorBox_Click" />
+                        </Grid>
+                    </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Farbe" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="AdaptColorBox" Content="Farbe an das Hintergrundbild anpassen" Click="AdaptColorBox_Click" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,10"
-                                       Text="Jeder Block nimmt die Farbe des Bildausschnitts an, der hinter ihm liegt – und passt sich beim Verschieben und bei einem neuen Hintergrundbild an. Deckkraft und Glaseffekt gelten weiterhin." />
-                            <WrapPanel x:Name="Palette" Margin="0,0,0,6" />
+                            <TextBlock Text="Eigene Farbe" Style="{StaticResource CardTitle}" Margin="0,0,0,10" />
+                            <WrapPanel x:Name="Palette" Margin="-3,0,0,6" />
                             <DockPanel x:Name="HexRow">
-                                <TextBlock Text="Eigene Farbe (Hex):" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <Border x:Name="Swatch" DockPanel.Dock="Right" Width="28" Height="28" Margin="8,0,0,0"
-                                        BorderBrush="#B0B0B0" BorderThickness="1" CornerRadius="4" />
-                                <TextBox x:Name="HexBox" Padding="4,3" VerticalContentAlignment="Center" TextChanged="HexBox_TextChanged" />
+                                <TextBlock Text="Hex-Wert" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Border x:Name="Swatch" DockPanel.Dock="Right" Width="32" Height="32" Margin="10,0,0,0"
+                                        BorderBrush="{DynamicResource ControlStroke}" BorderThickness="1" CornerRadius="4" />
+                                <TextBox x:Name="HexBox" MaxWidth="160" HorizontalAlignment="Left" TextChanged="HexBox_TextChanged" />
                             </DockPanel>
-                            <CheckBox x:Name="TitleBarBox" Content="Titelleiste anzeigen" Margin="0,12,0,0"
-                                      Click="TitleBarBox_Click" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
-                                       Text="Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block. Blöcke mit mehreren Tabs zeigen sie immer, weil dort die Reiter sitzen. Einzelne Blöcke lassen sich abweichend einstellen: Rechtsklick → Ansicht → Titelleiste." />
-                            <Grid Margin="0,8,0,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Titelleiste" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="TitleSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="TitleValue" Grid.Column="2" Style="{StaticResource RowValue}" />
-                            </Grid>
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Text="Titelleiste" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE737;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Titelleiste anzeigen" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Ohne Titelleiste verschiebst du einen Block an einer freien Stelle im Block. Blöcke mit Tabs zeigen sie immer. Einzelne Blöcke: Rechtsklick → Ansicht → Titelleiste." />
+                            </StackPanel>
+                            <CheckBox x:Name="TitleBarBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="TitleBarBox_Click" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="60" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE793;" Style="{StaticResource CardIcon}" />
+                            <TextBlock Grid.Column="1" Text="Deckkraft" Style="{StaticResource RowLabel}" />
+                            <Slider x:Name="TitleSlider" Grid.Column="2" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
+                            <TextBlock x:Name="TitleValue" Grid.Column="3" Style="{StaticResource RowValue}" />
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="Form und Inhalt" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Form" Style="{StaticResource CardTitle}" />
-                            <Grid Margin="0,2">
+                            <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Ecken" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="CornerSlider" Grid.Column="1" Minimum="0" Maximum="20" SmallChange="1" LargeChange="2" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="CornerValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE7AD;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Ecken" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="CornerSlider" Grid.Column="2" Minimum="0" Maximum="20" SmallChange="1" LargeChange="2" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="CornerValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
-                            <Grid Margin="0,2">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Rahmen" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="BorderSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="BorderValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE81E;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Rahmen" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="BorderSlider" Grid.Column="2" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="BorderValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
                         </StackPanel>
                     </Border>
-
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Inhalt" Style="{StaticResource CardTitle}" />
-                            <Grid Margin="0,2">
+                            <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Symbolgröße" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="IconSlider" Grid.Column="1" Minimum="24" Maximum="72" SmallChange="1" LargeChange="4" IsSnapToTickEnabled="True" TickFrequency="2" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="IconValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE71E;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Symbolgröße" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="IconSlider" Grid.Column="2" Minimum="24" Maximum="72" SmallChange="1" LargeChange="4" IsSnapToTickEnabled="True" TickFrequency="2" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="IconValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
-                            <Grid Margin="0,2">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="140" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Schriftgröße" Style="{StaticResource RowLabel}" />
-                                <Slider x:Name="FontSlider" Grid.Column="1" Minimum="9" Maximum="18" SmallChange="1" LargeChange="1" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="AnyValueChanged" />
-                                <TextBlock x:Name="FontValue" Grid.Column="2" Style="{StaticResource RowValue}" />
+                                <TextBlock Text="&#xE8D2;" Style="{StaticResource CardIcon}" />
+                                <TextBlock Grid.Column="1" Text="Schriftgröße" Style="{StaticResource RowLabel}" />
+                                <Slider x:Name="FontSlider" Grid.Column="2" Minimum="9" Maximum="18" SmallChange="1" LargeChange="1" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="AnyValueChanged" />
+                                <TextBlock x:Name="FontValue" Grid.Column="3" Style="{StaticResource RowValue}" />
                             </Grid>
                         </StackPanel>
                     </Border>
 
-                    <Button Content="Standard wiederherstellen" HorizontalAlignment="Left" Padding="12,5" Margin="0,2,0,8"
+                    <Button Content="Standard wiederherstellen" HorizontalAlignment="Left" Margin="0,14,0,0"
                             Click="ResetDesign_Click" />
                 </StackPanel>
 
                 <!-- ================= Allgemein ================= -->
                 <StackPanel x:Name="GeneralPage" Visibility="Collapsed">
                     <TextBlock Text="Allgemein" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource PageIntro}" Text="Änderungen gelten sofort und werden automatisch gespeichert." />
 
+                    <TextBlock Text="Start und Desktop" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Start" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="AutostartBox" Content="Blockx mit Windows starten" />
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7E8;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Blockx mit Windows starten" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Die Blöcke erscheinen direkt nach der Anmeldung." />
+                            </StackPanel>
+                            <CheckBox x:Name="AutostartBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7B3;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Doppelklick auf den freien Desktop blendet alle Blöcke aus und ein" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Dabei werden auch die Desktop-Symbole ausgeblendet – nur das Hintergrundbild bleibt sichtbar." />
+                            </StackPanel>
+                            <CheckBox x:Name="DoubleClickBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Privatmodus für alle Blöcke" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen; fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus. Einzelne Blöcke: Rechtsklick → Privatmodus." />
+                            </StackPanel>
+                            <CheckBox x:Name="PrivacyBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
                     </Border>
 
+                    <TextBlock Text="Neue Dateien einsortieren" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Desktop" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="DoubleClickBox" Content="Doppelklick auf freien Desktop blendet alle Blöcke aus und ein" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
-                                       Text="Dabei werden auch die Desktop-Symbole ausgeblendet – nur das Hintergrundbild bleibt sichtbar." />
-                            <DockPanel Margin="0,14,0,0">
-                                <TextBlock Text="Neue Dateien auf dem Desktop einsortieren in:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <ComboBox x:Name="NewItemsCombo" MinWidth="180" HorizontalAlignment="Left" />
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                       Text="Dateien, die neu auf dem Desktop landen – Downloads, Screenshots, neue Verknüpfungen –, kommen automatisch in diesen Block. Was du selbst in einen Block ziehst, bleibt dort. Schnell umstellen: Rechtsklick auf einen Block → Neue Desktop-Dateien hierher einsortieren." />
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE896;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Neue Dateien auf dem Desktop kommen in" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Downloads, Screenshots, neue Verknüpfungen. Was du selbst in einen Block ziehst, bleibt dort. Schnell umstellen: Rechtsklick auf einen Block → Neue Desktop-Dateien hierher einsortieren." />
+                            </StackPanel>
+                            <ComboBox x:Name="NewItemsCombo" Grid.Column="2" MinWidth="200" VerticalAlignment="Center"
+                                      SelectionChanged="AnySettingChanged" />
+                        </Grid>
                     </Border>
-
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Regeln nach Dateityp" Style="{StaticResource CardTitle}" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"
-                                       Text="Neue Dateien auf dem Desktop kommen je nach Typ in einen eigenen Block – z. B. Bilder in „Bilder“, PDFs in „Dokumente“. Was keiner Regel entspricht, landet im Block für neue Dateien (oben). Bestehende Block-Inhalte bleiben, wie sie sind. Schnell zuordnen: Rechtsklick auf einen Block → Dateitypen hierher einsortieren." />
-                            <Grid x:Name="RulesGrid">
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE71C;" Style="{StaticResource CardIcon}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Regeln nach Dateityp" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Neue Dateien kommen je nach Typ in einen eigenen Block – z. B. Bilder in „Bilder“. Was keiner Regel entspricht, landet im Block oben. Schnell zuordnen: Rechtsklick auf einen Block → Dateitypen hierher einsortieren." />
+                                </StackPanel>
+                            </Grid>
+                            <Grid x:Name="RulesGrid" Margin="40,0,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" MinWidth="190" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0" TextWrapping="Wrap"
-                                       Text="Auch vorhandene Dateien aufräumen: Alle Dateien auf dem Desktop – lose und in anderen Blöcken – kommen nach diesen Regeln in ihren Block. Vorher fragt Blockx nach und legt einen Snapshot zum Rückgängigmachen an." />
-                            <Button Content="Jetzt auf den Desktop anwenden…" HorizontalAlignment="Left"
-                                    Padding="12,5" Margin="0,8,0,0" Click="ApplyRulesNow_Click" />
+                            <Border Height="1" Background="{DynamicResource Divider}" Margin="40,16,0,12" />
+                            <DockPanel Margin="40,0,0,0">
+                                <Button DockPanel.Dock="Right" Content="Jetzt anwenden…" VerticalAlignment="Center" Margin="16,0,0,0"
+                                        Click="ApplyRulesNow_Click" />
+                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                           Text="Auch vorhandene Dateien aufräumen: Alle Dateien auf dem Desktop kommen nach diesen Regeln in ihren Block. Vorher fragt Blockx nach und legt einen Snapshot zum Rückgängigmachen an." />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Text="Anordnen" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Privatsphäre" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="PrivacyBox" Content="Privatmodus für alle Blöcke: Inhalte erst beim Darüberfahren mit der Maus zeigen" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
-                                       Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen – keine Namen, keine Symbole, keine Tooltips. Fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus. Einzelne Blöcke abweichend einstellen: Rechtsklick auf den Block → Privatmodus." />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Anordnen" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="SnapBox" Content="Blöcke magnetisch andocken (an anderen Blöcken und am Bildschirmrand)"
-                                      Click="SnapBox_Click" />
-                            <Grid Margin="22,8,0,2">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="98" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE8A9;" Style="{StaticResource CardIcon}" />
+                                <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Blöcke magnetisch andocken" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="An anderen Blöcken und am Bildschirmrand, mit festem Abstand. Mit gedrückter Strg-Taste ganz ohne Magnet." />
+                                </StackPanel>
+                                <CheckBox x:Name="SnapBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="SnapBox_Click" />
+                            </Grid>
+                            <Grid Margin="40,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="60" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Abstand" Style="{StaticResource RowLabel}" />
                                 <Slider x:Name="GapSlider" Grid.Column="1" Minimum="0" Maximum="40" SmallChange="1" LargeChange="4"
                                         IsSnapToTickEnabled="True" TickFrequency="2" ValueChanged="GapSlider_ValueChanged" />
                                 <TextBlock x:Name="GapValue" Grid.Column="2" Style="{StaticResource RowValue}" />
                             </Grid>
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
-                                       Text="Beim Verschieben und beim Ändern der Größe rasten Blöcke ein und halten diesen Abstand zueinander. Jeder Block bleibt einzeln verschiebbar – mit gedrückter Strg-Taste ganz ohne Magnet." />
-                            <CheckBox x:Name="SnapSizeBox" Margin="0,12,0,0"
-                                      Content="Größe beim Ziehen am Rand an den Symbolen ausrichten (ganze Spalten und Zeilen)" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0" TextWrapping="Wrap"
-                                       Text="Keine halb abgeschnittenen Symbole und kein leerer Rest am Rand. Liegt ein anderer Block in der Nähe, hat der Magnet Vorrang. Mit gedrückter Strg-Taste frei." />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE80A;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Größe beim Ziehen an den Symbolen ausrichten" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Ganze Spalten und Zeilen: keine halb abgeschnittenen Symbole. Liegt ein anderer Block in der Nähe, hat der Magnet Vorrang. Mit Strg frei." />
+                            </StackPanel>
+                            <CheckBox x:Name="SnapSizeBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
+                    </Border>
 
+                    <TextBlock Text="Beim Beenden" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Beim Beenden" Style="{StaticResource CardTitle}" />
-                            <DockPanel>
-                                <TextBlock Text="Desktop-Symbole ordentlich anordnen:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <ComboBox x:Name="ArrangeCombo" Width="120" HorizontalAlignment="Left">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE8B1;" Style="{StaticResource CardIcon}" />
+                                <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Desktop-Symbole ordentlich anordnen" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="Solange Blockx nicht läuft, liegen die Symbole der Blöcke sonst gestapelt an deren Stelle." />
+                                </StackPanel>
+                                <ComboBox x:Name="ArrangeCombo" Grid.Column="2" MinWidth="140" VerticalAlignment="Center"
+                                          SelectionChanged="AnySettingChanged">
                                     <ComboBoxItem Content="Nachfragen" />
                                     <ComboBoxItem Content="Immer" />
                                     <ComboBoxItem Content="Nie" />
                                 </ComboBox>
-                            </DockPanel>
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                       Text="Solange Blockx nicht läuft, liegen die Symbole der Blöcke sonst gestapelt an deren Stelle." />
-                            <Button Content="Desktop-Symbole jetzt ordentlich anordnen" HorizontalAlignment="Left"
-                                    Padding="12,5" Margin="0,10,0,0" Click="ArrangeNow_Click" />
+                            </Grid>
+                            <Button Content="Jetzt anordnen" HorizontalAlignment="Left" Margin="40,12,0,0" Click="ArrangeNow_Click" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -412,15 +616,21 @@
                 <!-- ================= Layouts ================= -->
                 <StackPanel x:Name="LayoutsPage" Visibility="Collapsed">
                     <TextBlock Text="Layouts" Style="{StaticResource PageTitle}" />
-                    <TextBlock Style="{StaticResource Hint}" Margin="0,-6,0,12"
-                               Text="Blockx sichert einmal am Tag das Layout aller Blöcke – Position, Größe, Tabs, welche Dateien darin liegen, Ordner-Tabs, Ansicht und Sortierung. Ein Klick auf einen Snapshot stellt dieses Layout wieder her. Das aktuelle Layout wird vorher automatisch gesichert." />
+                    <TextBlock Style="{StaticResource PageIntro}"
+                               Text="Blockx sichert einmal am Tag das Layout aller Blöcke – Position, Größe, Tabs, welche Dateien darin liegen, Ordner-Tabs, Ansicht und Sortierung. Ein Klick auf einen Snapshot stellt dieses Layout wieder her; das aktuelle wird vorher automatisch gesichert." />
 
-                    <Border Style="{StaticResource Card}">
-                        <DockPanel>
-                            <Button x:Name="CreateSnapshotButton" DockPanel.Dock="Right" Content="Jetzt Snapshot erstellen"
-                                    Padding="12,5" VerticalAlignment="Center" Click="CreateSnapshot_Click" />
-                            <TextBlock x:Name="SnapshotSummaryText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        </DockPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE81C;" Style="{StaticResource CardIcon}" />
+                            <TextBlock x:Name="SnapshotSummaryText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                            <Button x:Name="CreateSnapshotButton" Grid.Column="2" Content="Jetzt Snapshot erstellen"
+                                    Style="{StaticResource AccentButton}" VerticalAlignment="Center" Click="CreateSnapshot_Click" />
+                        </Grid>
                     </Border>
 
                     <TextBlock x:Name="NoSnapshotsText" Style="{StaticResource Hint}" Margin="2,4,0,10" Visibility="Collapsed"
@@ -432,34 +642,39 @@
                 <StackPanel x:Name="UpdatesPage" Visibility="Collapsed">
                     <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
 
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock x:Name="InstalledVersionText" FontWeight="SemiBold" />
-                            <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" Margin="0,4,0,0" />
-                            <Button x:Name="CheckUpdateButton" Content="Nach Updates suchen" HorizontalAlignment="Left"
-                                    Padding="12,5" Margin="0,10,0,0" Click="CheckUpdate_Click" />
-                        </StackPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,10,0,4">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE895;" Style="{StaticResource CardIcon}" FontSize="24" Width="28" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="InstalledVersionText" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" />
+                            </StackPanel>
+                            <Button x:Name="CheckUpdateButton" Grid.Column="2" Content="Nach Updates suchen" VerticalAlignment="Center"
+                                    Click="CheckUpdate_Click" />
+                        </Grid>
                     </Border>
 
                     <Border x:Name="UpdateCard" Style="{StaticResource Card}" Visibility="Collapsed">
                         <StackPanel>
-                            <TextBlock x:Name="UpdateTitleText" Style="{StaticResource CardTitle}" FontSize="15" />
-                            <TextBlock Text="Neuerungen:" Style="{StaticResource Hint}" Margin="0,0,0,4" />
+                            <TextBlock x:Name="UpdateTitleText" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <TextBlock Text="Neuerungen" Style="{StaticResource Hint}" Margin="0,0,0,6" />
                             <TextBox x:Name="UpdateNotesBox"
                                      IsReadOnly="True"
                                      TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto"
-                                     MaxHeight="170"
-                                     BorderThickness="1"
-                                     BorderBrush="#E5E5E5"
-                                     Background="#FAFAFA"
-                                     Padding="6" />
-                            <ProgressBar x:Name="UpdateProgress" Height="6" Margin="0,12,0,0" Minimum="0" Maximum="1"
-                                         Visibility="Collapsed" Foreground="{StaticResource Accent}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                     VerticalContentAlignment="Top"
+                                     MaxHeight="200"
+                                     Background="{DynamicResource WindowBackground}" />
+                            <ProgressBar x:Name="UpdateProgress" Margin="0,14,0,0" Minimum="0" Maximum="1" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                 <Button x:Name="InstallUpdateButton" Content="Jetzt aktualisieren und neu starten"
-                                        Padding="12,5" Click="InstallUpdate_Click" />
-                                <TextBlock VerticalAlignment="Center" Margin="14,0,0,0">
+                                        Style="{StaticResource AccentButton}" Click="InstallUpdate_Click" />
+                                <TextBlock VerticalAlignment="Center" Margin="16,0,0,0">
                                     <Hyperlink Click="OpenReleasePage_Click">Auf GitHub ansehen</Hyperlink>
                                 </TextBlock>
                             </StackPanel>
@@ -467,12 +682,20 @@
                     </Border>
 
                     <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Automatisch" Style="{StaticResource CardTitle}" />
-                            <CheckBox x:Name="AutoUpdateBox" Content="Regelmäßig automatisch nach Updates suchen" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="22,4,0,0"
-                                       Text="Blockx fragt dafür höchstens einmal am Tag bei GitHub nach. Gibt es eine neue Version, erscheint eine Benachrichtigung – installiert wird erst, wenn du es bestätigst." />
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE823;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Regelmäßig automatisch nach Updates suchen" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="Höchstens einmal am Tag bei GitHub. Gibt es eine neue Version, erscheint eine Benachrichtigung – installiert wird erst, wenn du es bestätigst." />
+                            </StackPanel>
+                            <CheckBox x:Name="AutoUpdateBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
                     </Border>
                 </StackPanel>
 
@@ -480,34 +703,40 @@
                 <StackPanel x:Name="InfoPage" Visibility="Collapsed">
                     <TextBlock Text="Info" Style="{StaticResource PageTitle}" />
 
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Blockx" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock x:Name="VersionText" Foreground="#5C5C5C" Margin="0,2,0,8" />
-                            <TextBlock TextWrapping="Wrap"
-                                       Text="Ordnet Desktop-Dateien in Blöcken – die Dateien bleiben dabei ganz normal auf dem Desktop." />
-                        </StackPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,10,0,4">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Image Source="pack://application:,,,/Assets/Blockx.ico" Width="40" Height="40" Margin="0,0,16,0"
+                                   VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Blockx" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock x:Name="VersionText" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,8" />
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="Ordnet Desktop-Dateien in Blöcken – die Dateien bleiben dabei ganz normal auf dem Desktop." />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
+                    <TextBlock Text="Bedienung" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Bedienung" Style="{StaticResource CardTitle}" />
-                            <TextBlock TextWrapping="Wrap" LineHeight="20">
-                                • Dateien in einen Block ziehen, um sie dort anzuzeigen.<LineBreak />
-                                • Titelleiste ziehen = Block verschieben, Doppelklick = umbenennen.<LineBreak />
-                                • Rechtsklick in einen Block öffnet das Block-Menü.<LineBreak />
-                                • Doppelklick auf freien Desktop blendet alles aus und ein.
-                            </TextBlock>
-                        </StackPanel>
+                        <TextBlock TextWrapping="Wrap" LineHeight="22">
+                            • Dateien in einen Block ziehen, um sie dort anzuzeigen.<LineBreak />
+                            • Titelleiste ziehen = Block verschieben, Doppelklick = umbenennen.<LineBreak />
+                            • Rechtsklick in einen Block öffnet das Block-Menü.<LineBreak />
+                            • Doppelklick auf freien Desktop blendet alles aus und ein.
+                        </TextBlock>
                     </Border>
 
+                    <TextBlock Text="Dateien" Style="{StaticResource SectionTitle}" />
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Dateien" Style="{StaticResource CardTitle}" />
                             <TextBlock>
                                 <Hyperlink Click="OpenDataFolder_Click">Einstellungsordner öffnen</Hyperlink>
                             </TextBlock>
-                            <TextBlock Margin="0,4,0,0">
+                            <TextBlock Margin="0,6,0,0">
                                 <Hyperlink Click="OpenLog_Click">Fehlerprotokoll öffnen</Hyperlink>
                             </TextBlock>
                         </StackPanel>
@@ -515,14 +744,5 @@
                 </StackPanel>
             </Grid>
         </ScrollViewer>
-
-        <!-- Schaltflächen -->
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#EBEBEB" BorderBrush="#DDDDDD" BorderThickness="0,1,0,0" Padding="16,12">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="OK" IsDefault="True" Style="{StaticResource DialogButton}" Click="Ok_Click" />
-                <Button Content="Abbrechen" IsCancel="True" Style="{StaticResource DialogButton}" Click="Cancel_Click" />
-                <Button Content="Übernehmen" Style="{StaticResource DialogButton}" Click="Apply_Click" />
-            </StackPanel>
-        </Border>
     </Grid>
 </Window>

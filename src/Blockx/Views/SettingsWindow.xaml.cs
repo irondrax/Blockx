@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Blockx.Models;
 using Blockx.Services;
 
@@ -35,26 +36,33 @@ namespace Blockx.Views
         private FenceAppearance _current;
         private bool _ready;
         private bool _updateBusy;
-        private bool _closeWithoutAsking;
+        /// <summary>Speichert kurz nach der letzten Änderung (Einstellungen gelten sofort, ohne OK).</summary>
+        private readonly DispatcherTimer _applyTimer;
+        /// <summary>> 0, solange das Fenster Werte lädt – das ist keine Änderung durch den Nutzer.</summary>
+        private int _loading;
         private readonly CancellationTokenSource _closing = new();
 
         public SettingsWindow(App app)
         {
             _app = app;
             _current = app.Appearance.Clone();
+            _applyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            _applyTimer.Tick += (_, _) =>
+            {
+                _applyTimer.Stop();
+                Apply();
+            };
+            _loading++;
             InitializeComponent();
+            SystemTheme.Track(this);
 
             foreach (var hex in PaletteColors)
             {
                 var button = new Button
                 {
-                    Width = 28,
-                    Height = 28,
-                    Margin = new Thickness(0, 0, 6, 6),
+                    Style = (Style)FindResource("SwatchButton"),
                     Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0)),
-                    ToolTip = hex,
-                    Cursor = Cursors.Hand
+                    ToolTip = hex
                 };
                 button.Click += (_, _) => HexBox.Text = hex;
                 Palette.Children.Add(button);
@@ -66,12 +74,13 @@ namespace Blockx.Views
             // Blöcke/Tabs können sich geändert haben, während das Fenster offen war
             Activated += (_, _) =>
             {
+                _loading++;
                 RefreshNewItemsTarget();
                 RefreshRules();
+                _loading--;
             };
             LoadDesign(_current);
 
-            // Nicht gespeicherte Vorschau verwerfen, wenn das Fenster geschlossen wird
             Closed += (_, _) =>
             {
                 _closing.Cancel();
@@ -80,25 +89,33 @@ namespace Blockx.Views
             Closing += (_, e) =>
             {
                 if (_updateBusy && Dialogs.Show(this, "Das Update wird gerade heruntergeladen. Abbrechen?", "Blockx",
-                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                        MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, "Download abbrechen", "Weiter laden")
+                    != MessageBoxResult.Yes)
                 {
                     e.Cancel = true;
                     return;
                 }
-
-                // Geändert, aber weder „OK“ noch „Übernehmen“ geklickt -> nachfragen
-                if (_closeWithoutAsking || _app.IsShuttingDown || !HasUnsavedChanges())
-                    return;
-                var answer = Dialogs.Show(this,
-                    "Du hast Einstellungen geändert, aber noch nicht übernommen.\n\nSollen die Änderungen übernommen werden?",
-                    "Blockx – Einstellungen", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
-                if (answer == MessageBoxResult.Yes)
+                // Noch nicht gespeicherte letzte Änderung sofort übernehmen
+                if (_applyTimer.IsEnabled)
+                {
+                    _applyTimer.Stop();
                     Apply();
-                else if (answer != MessageBoxResult.No)
-                    e.Cancel = true; // Abbrechen: Fenster bleibt offen
+                }
+            };
+
+            // Esc schließt das Fenster (Änderungen sind schon gespeichert) – außer eine Auswahlliste ist offen
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape && Keyboard.FocusedElement is not ComboBoxItem
+                    && !(Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }))
+                {
+                    e.Handled = true;
+                    Close();
+                }
             };
 
             ShowUpdateState();
+            _loading--;
         }
 
         // =====================================================================
@@ -107,6 +124,7 @@ namespace Blockx.Views
 
         private void LoadDesign(FenceAppearance appearance)
         {
+            _loading++;
             _ready = false;
             var a = appearance.Normalized();
             OpacitySlider.Value = Math.Round(a.Opacity * 100);
@@ -121,6 +139,7 @@ namespace Blockx.Views
             HexBox.Text = a.Color;
             _ready = true;
             UpdateFromControls();
+            _loading--;
         }
 
         /// <summary>Gespeicherter Autostart-Zustand (null = wird noch abgefragt).</summary>
@@ -168,6 +187,7 @@ namespace Blockx.Views
         /// <summary>Füllt die Auswahl für neue Desktop-Dateien: „Nicht einsortieren“ und alle normalen Blöcke/Tabs.</summary>
         private void LoadNewItemsTargets()
         {
+            _loading++;
             _newItemsLoaded = true;
             NewItemsCombo.Items.Clear();
             NewItemsCombo.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
@@ -182,6 +202,7 @@ namespace Blockx.Views
             if (NewItemsCombo.SelectedItem == null)
                 NewItemsCombo.SelectedIndex = 0;
             _newItemsLoadedId = SelectedNewItemsTabId;
+            _loading--;
         }
 
         private bool _newItemsLoaded;
@@ -237,10 +258,9 @@ namespace Blockx.Views
                 {
                     extensions = new TextBox
                     {
-                        Padding = new Thickness(4, 3, 4, 3),
-                        VerticalContentAlignment = VerticalAlignment.Center,
                         ToolTip = "Dateiendungen, getrennt durch Semikolon, z. B. .stl; .blend; .gcode"
                     };
+                    extensions.TextChanged += (_, _) => ScheduleApply();
                     var panel = new StackPanel();
                     panel.Children.Add(new TextBlock { Text = "Eigene Endungen (z. B. .stl; .blend):", Margin = new Thickness(0, 0, 0, 4) });
                     panel.Children.Add(extensions);
@@ -251,7 +271,8 @@ namespace Blockx.Views
                     label = new TextBlock { Text = name + ":", VerticalAlignment = VerticalAlignment.Center };
                 }
 
-                var target = new ComboBox { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+                var target = new ComboBox { MinWidth = 200, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+                target.SelectionChanged += (_, _) => ScheduleApply();
                 int row = RulesGrid.RowDefinitions.Count;
                 RulesGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 label.Margin = new Thickness(0, row == 0 ? 0 : 8, 12, 0);
@@ -268,6 +289,7 @@ namespace Blockx.Views
         /// <summary>Füllt die Regeln mit den gespeicherten Werten und den aktuellen Blöcken.</summary>
         private void LoadRules()
         {
+            _loading++;
             if (_ruleRows.Count == 0)
                 BuildRuleRows();
 
@@ -291,6 +313,7 @@ namespace Blockx.Views
                     extensions.Text = rule?.Extensions ?? "";
             }
             _rulesLoaded = RulesJson(ReadRules());
+            _loading--;
         }
 
         /// <summary>
@@ -342,6 +365,19 @@ namespace Blockx.Views
             FontValue.Text = $"{FontSlider.Value:0} pt";
 
             _app.PreviewAppearance(_current);
+            ScheduleApply();
+        }
+
+        /// <summary>Eine Einstellung wurde geändert (Schalter, Auswahlliste, Regelzeile).</summary>
+        private void AnySettingChanged(object sender, RoutedEventArgs e) => ScheduleApply();
+
+        /// <summary>Speichert kurz nach der letzten Änderung – Schieberegler lösen sonst sehr viele Speichervorgänge aus.</summary>
+        private void ScheduleApply()
+        {
+            if (_loading > 0 || _applyTimer == null)
+                return;
+            _applyTimer.Stop();
+            _applyTimer.Start();
         }
 
         private void TitleBarBox_Click(object sender, RoutedEventArgs e) => UpdateFromControls();
@@ -358,12 +394,14 @@ namespace Blockx.Views
                 return; // noch beim Aufbau des Fensters
             GapValue.Text = $"{GapSlider.Value:0} px";
             GapSlider.IsEnabled = SnapBox.IsChecked == true;
+            ScheduleApply();
         }
 
         private void ResetDesign_Click(object sender, RoutedEventArgs e)
         {
             _current = new FenceAppearance();
             LoadDesign(_current);
+            ScheduleApply();
         }
 
         // =====================================================================
@@ -389,11 +427,13 @@ namespace Blockx.Views
 
             settings.CheckForUpdates = AutoUpdateBox.IsChecked == true;
 
+            // Auswahllisten nicht neu aufbauen: sonst verliert ein Feld, in das gerade getippt wird, den Fokus
             var newItemsId = SelectedNewItemsTabId;
             _app.SetNewItemsTarget(_app.NewItemsTargets().Select(t => t.Tab).FirstOrDefault(t => t.Id == newItemsId));
-            LoadNewItemsTargets();
-            _app.SetTypeRules(ReadRules());
-            LoadRules();
+            _newItemsLoadedId = SelectedNewItemsTabId;
+            var rules = ReadRules();
+            _app.SetTypeRules(rules);
+            _rulesLoaded = RulesJson(rules);
 
             bool autostart = AutostartBox.IsChecked == true;
             if (_autostartSaved is bool saved && saved != autostart)
@@ -403,49 +443,8 @@ namespace Blockx.Views
             }
 
             _app.SaveSettings();
-            _app.ApplyAppearanceToAll();
         }
 
-        /// <summary>Unterscheiden sich die Eingaben von den gespeicherten Einstellungen?</summary>
-        private bool HasUnsavedChanges()
-        {
-            var settings = _app.Settings;
-            string Json(FenceAppearance a) => JsonSerializer.Serialize(a.Normalized(), SettingsStore.Options);
-            if (Json(_current) != Json(_app.Appearance))
-                return true;
-
-            var arrange = ArrangeCombo.SelectedIndex switch
-            {
-                1 => ArrangeOnExit.Always,
-                2 => ArrangeOnExit.Never,
-                _ => ArrangeOnExit.Ask
-            };
-            return settings.HideOnDesktopDoubleClick != (DoubleClickBox.IsChecked == true)
-                || settings.SnapBlocks != (SnapBox.IsChecked == true)
-                || settings.SnapSizeToItems != (SnapSizeBox.IsChecked == true)
-                || Math.Abs(settings.SnapGap - GapSlider.Value) > 0.01
-                || settings.PrivacyMode != (PrivacyBox.IsChecked == true)
-                || settings.ArrangeIconsOnExit != arrange
-                || settings.CheckForUpdates != (AutoUpdateBox.IsChecked == true)
-                || _app.NewItemsTab?.Id != SelectedNewItemsTabId
-                || RulesJson(ReadRules()) != RulesJson(SavedRules())
-                || (_autostartSaved is bool saved && saved != (AutostartBox.IsChecked == true));
-        }
-
-        private void Ok_Click(object sender, RoutedEventArgs e)
-        {
-            Apply();
-            Close();
-        }
-
-        /// <summary>„Abbrechen“ verwirft ausdrücklich – ohne Rückfrage.</summary>
-        private void Cancel_Click(object sender, RoutedEventArgs e)
-        {
-            _closeWithoutAsking = true;
-            Close();
-        }
-
-        private void Apply_Click(object sender, RoutedEventArgs e) => Apply();
 
         // =====================================================================
         //  Navigation und Sonstiges
@@ -511,7 +510,9 @@ namespace Blockx.Views
                 details += $" · {snapshot.FolderTabCount} Ordner";
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(title);
-            info.Children.Add(new TextBlock { Text = snapshot.KindText, Foreground = (Brush)FindResource("Accent"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
+            var kind = new TextBlock { Text = snapshot.KindText, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) };
+            kind.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            info.Children.Add(kind);
             info.Children.Add(new TextBlock { Text = details, Style = (Style)FindResource("Hint"), Margin = new Thickness(0, 2, 0, 0) });
 
             var preview = BuildPreview(snapshot, monitors);
@@ -528,7 +529,7 @@ namespace Blockx.Views
                 Child = content,
                 ToolTip = "Klicken, um dieses Layout wiederherzustellen"
             };
-            card.MouseEnter += (_, _) => card.Background = new SolidColorBrush(Color.FromRgb(0xF3, 0xF7, 0xFC));
+            card.MouseEnter += (_, _) => card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundHover");
             card.MouseLeave += (_, _) => card.ClearValue(Border.BackgroundProperty);
             card.MouseLeftButtonUp += (_, _) => RestoreSnapshot(snapshot);
 
