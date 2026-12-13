@@ -1,14 +1,21 @@
-**Neu in Blockx 1.6.25**
+**Neu in Blockx 1.7.0: neues Aussehen im Stil von Windows 11**
 
-**Detailansicht: Spalten nach Wunsch**
-- Jeder Block merkt sich die Breite seiner Spalten. Bisher sprangen sie nach einem Neustart oder Tab-Wechsel auf die Standardbreiten zurück. Bei Blöcken mit mehreren Tabs hat jeder Tab seine eigenen Spalten.
-- Welche Spalten zu sehen sind, stellst du selbst ein: Rechtsklick auf einen Spaltenkopf oder Block-Menü → *Ansicht* → *Spalten*. Die Spalte *Name* bleibt immer da.
-- Neue Spalten **Erstellungsdatum** und **Erweiterung** (z. B. „PDF“). Ein Klick auf den Spaltenkopf sortiert danach; beide stehen auch unter *Sortieren nach*.
-- *Spaltenbreiten zurücksetzen* im selben Menü stellt die Standardbreiten wieder her.
+**Hell oder dunkel wie Windows**
+- Einstellungen, Kontextmenüs, Tooltips und Meldungen folgen dem Farbmodus (hell/dunkel) und der Akzentfarbe von Windows – auch wenn du sie umstellst, während Blockx läuft.
 
-**Startzeit genauer messen**
-- Die Startzeile im Protokoll (`%APPDATA%\Blockx\error.log`) zeigt zusätzlich, wie viel Blockx vor seinem eigentlichen Start gerechnet und von der Festplatte gelesen hat, wie stark der Rechner beim Start ausgelastet war und ob die WPF-Systemdateien neu entpackt wurden. So lässt sich klären, wo die Wartezeit nach der Anmeldung entsteht.
+**Kontextmenüs**
+- Runde Ecken, Schatten, mehr Abstand und Symbole vor den wichtigsten Befehlen (Öffnen, Umbenennen, In den Papierkorb, Ansicht, Sortieren, Einstellungen …). Menüs und Befehle sind dieselben wie bisher.
 
-**Glatte Systemsymbole**
-- Papierkorb, Dieser PC und andere Systemsymbole hatten kantige Ränder: Windows verkleinert sie grob. Blockx holt sie jetzt in voller Größe und verkleinert sie selbst mit glatten Rändern.
-- Symbole, deren Transparenz Windows in einem anderen Format liefert, werden umgerechnet; halbtransparente Ränder wirken nicht mehr zu hell und hart.
+**Einstellungen**
+- Neu gestaltet wie die Windows-11-Einstellungen: Navigation mit Symbolen, Karten mit kurzer Erklärung und Ein/Aus-Schaltern, moderne Auswahllisten und Textfelder.
+- Jede Änderung gilt sofort und wird automatisch gespeichert. OK, Abbrechen und Übernehmen sowie die Rückfrage beim Schließen gibt es nicht mehr. Esc schließt das Fenster.
+
+**Blöcke**
+- Hover und Auswahl in der Windows-Akzentfarbe, gut sichtbar auch auf hellen Blöcken. Ebenso das Auswahlrechteck und der Rahmen beim Hineinziehen von Dateien.
+- Der aktive Tab hat einen schmalen Strich in der Akzentfarbe.
+- Leere Blöcke zeigen ein Symbol und einen kurzen Tipp zum Block-Menü.
+- Das Feld zum Umbenennen in der Titelleiste passt zum Block, statt als weißes Standardfeld zu erscheinen.
+
+**Meldungen**
+- Rückfragen und Hinweise erscheinen im Blockx-Stil mit Symbol, Überschrift und eindeutigen Knöpfen, z. B. *Entfernen* / *Abbrechen* oder *Wiederherstellen* / *Abbrechen*. Der Standardknopf ist hervorgehoben: Enter wählt ihn, Esc bricht ab.
+- Das Eingabefenster (Neuer Block, Neuer Tab, Umbenennen) hat denselben Aufbau.

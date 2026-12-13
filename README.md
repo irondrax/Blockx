@@ -71,7 +71,7 @@ angezeigt und lässt sich scrollen.
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
-- **Privatmodus**: Einstellungen → *Allgemein* → *Privatsphäre* oder Tray → *Privatmodus*. Statt der Dateien
+- **Privatmodus**: Einstellungen → *Allgemein* → *Privatmodus für alle Blöcke* oder Tray → *Privatmodus*. Statt der Dateien
   zeigen die Blöcke neutrale Platzhalter (keine Namen, Symbole oder Tooltips). Erst wenn die Maus über
   einem Block ist, erscheinen seine Dateien – verlässt sie ihn, sind sie sofort wieder verdeckt. Jeder Block
   lässt sich abweichend einstellen: Rechtsklick → *Privatmodus* → *An* / *Aus*.
@@ -89,10 +89,14 @@ angezeigt und lässt sich scrollen.
   sie sind, merkt sich jeder Block (jeder Tab) für sich. Die **Symbolgröße** lässt sich je Block einstellen – auch mit <kbd>Strg</kbd> + Mausrad.
 
   ![Derselbe Block in den Ansichten Symbole, Liste und Details](docs/images/ansichten.png)
-- **Einstellungsfenster** (Tray → *Einstellungen…* oder Rechtsklick in einen Block) mit
-  Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu sehen:
-  Deckkraft, **Glaseffekt** (Hintergrundbild unscharf wie Milchglas), Farbe, Titelleiste,
-  Ecken, Rahmen, Symbol‑ und Schriftgröße. Bei hellen Farben wird die Schrift automatisch dunkel.
+- **Einstellungsfenster** im Stil der Windows-11-Einstellungen (Tray → *Einstellungen…* oder Rechtsklick in
+  einen Block) mit Schiebereglern für das Design aller Blöcke – jede Änderung ist sofort auf dem Desktop zu
+  sehen und wird automatisch gespeichert, ganz ohne *OK*: Deckkraft, **Glaseffekt** (Hintergrundbild
+  unscharf wie Milchglas), Farbe, Titelleiste, Ecken, Rahmen, Symbol‑ und Schriftgröße. Bei hellen Farben
+  wird die Schrift automatisch dunkel. Ein/Aus-Einstellungen sind Schalter wie in Windows.
+- **Hell oder dunkel wie Windows**: Einstellungen, Kontextmenüs (mit Symbolen), Tooltips und Meldungen
+  folgen dem Farbmodus und der **Akzentfarbe** von Windows – auch wenn du sie umstellst, während Blockx
+  läuft. Markierungen, der aktive Tab und der Rahmen beim Hineinziehen nutzen ebenfalls die Akzentfarbe.
 - **Doppelklick auf eine freie Stelle des Desktops** blendet alle Blöcke *und* die
   Desktop‑Symbole aus – nur das Hintergrundbild bleibt. Ein weiterer Doppelklick holt alles zurück.
   (Ein Doppelklick auf ein Desktop‑Symbol öffnet es ganz normal.)
@@ -233,6 +237,8 @@ src/Blockx/
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/DesktopCover.cs    Deckt beim Verschieben die alte Stelle mit dem Hintergrundbild ab
   Views/InputDialog        Namenseingabe
+  Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
+  Views/MenuIcons.cs       Symbole in den Kontextmenüs
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
   Models/TypeRule          Regel: neue Dateien eines Typs in einen Block
@@ -252,6 +258,8 @@ src/Blockx/
   Services/Autostart       Start mit Windows (geplante Aufgabe bei der Anmeldung, sonst Run-Eintrag)
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
+  Services/SystemTheme     Hell/dunkel und Akzentfarbe wie Windows, live umschalten
+  Themes/                  Farben (Light/Dark.xaml) und Stile aller Bedienelemente (Controls.xaml)
   Services/LayoutSnapshots Tägliche und manuelle Layout-Snapshots
   Services/Monitors        Bildschirme, Skalierung, Ausweichen bei fehlendem Monitor
   Native/NativeMethods.cs  Windows-API-Aufrufe
@@ -272,7 +280,7 @@ installer/
    Datei im Explorer umbenennen oder löschen → der Block zeigt das sofort an.
 6. Tray → *Einstellungen…*: jeden Schieberegler bewegen → alle Blöcke ändern sich sofort.
    Glaseffekt hochziehen → Hintergrundbild hinter den Blöcken wird unscharf, auch nach dem Verschieben.
-   *Abbrechen* → altes Aussehen ist zurück; *OK* → bleibt auch nach einem Neustart von Blockx.
+   Fenster schließen → die Änderung bleibt, auch nach einem Neustart von Blockx.
    Block verschieben und Größe ändern, Blockx neu starten → alles bleibt erhalten.
 7. <kbd>Win</kbd> + <kbd>D</kbd> → Blöcke bleiben sichtbar.
 8. Doppelklick auf freien Desktop → Blöcke und Symbole verschwinden; erneuter Doppelklick → alles wieder da.
@@ -329,8 +337,8 @@ installer/
     Listen‑ oder Detailansicht rastet nur die Höhe zeilenweise.
 25. Einen Block neben normale Desktopsymbole legen → die Beschriftungen haben dieselbe Schrift, Größe, Schärfe
     und denselben Schatten.
-26. Einstellungen öffnen, einen Regler verschieben, Fenster mit dem X schließen → Rückfrage. *Ja* → Änderung
-    bleibt; *Nein* → altes Design ist zurück; *Abbrechen* → Fenster bleibt offen. Ohne Änderung → keine Rückfrage.
+26. Einstellungen öffnen, einen Regler verschieben, sofort mit dem X (oder <kbd>Esc</kbd>) schließen → keine
+    Rückfrage, die Änderung ist gespeichert und bleibt nach einem Neustart von Blockx.
 27. Task-Manager → *Details* → Blockx: Arbeitsspeicher nach einigen Minuten Leerlauf ist kleiner als bei 1.6.2.
 28. Einstellungen → *Doppelklick auf freien Desktop* aus → Doppelklick auf den Desktop tut nichts; wieder an →
     Doppelklick blendet die Blöcke aus und ein.
@@ -404,7 +412,7 @@ installer/
     die WPF-Dateien neu entpackt wurden oder aus dem Zwischenspeicher kamen. Blockx beenden und
     über das Startmenü starten → Zeile „Start: …“ zum Vergleich ohne Anmeldelast. Im Task-Manager unter
     *Details* hat Blockx.exe nach dem Start die Basispriorität *Normal*. In den Einstellungen *Blockx mit Windows
-    starten* abwählen und *OK* → Aufgabe verschwindet; wieder anhaken → Aufgabe ist wieder da. Blockx über das
+    starten* ausschalten → Aufgabe verschwindet; wieder einschalten → Aufgabe ist wieder da. Blockx über das
     Startmenü ein zweites Mal starten → Hinweis „Blockx läuft bereits“.
 47. In Block A ein Symbol markieren, dann auf eine freie Stelle des Desktops klicken → Markierung in A verschwindet.
     Wieder markieren, dann in Block B ein Symbol anklicken → nur noch das Symbol in B ist markiert. Mit
@@ -424,5 +432,22 @@ installer/
     Spalten Platzhalter. *Spaltenbreiten zurücksetzen* stellt die Standardbreiten wieder her. Neustart → Auswahl bleibt.
 50. Papierkorb (leer und voll) und *Dieser PC* in einem Block: Ränder glatt wie auf dem Desktop, auch bei 100 %,
     125 % und 150 % Skalierung und in der Listen-/Detailansicht; übrige Symbole sehen aus wie bisher.
+51. Kontextmenüs (Rechtsklick auf Block, Symbol, Tab, Spaltenkopf): runde Ecken, Schatten, Symbole vor den
+    Hauptbefehlen, Häkchen bei Ansicht/Sortierung, Tastenkürzel rechts (F2, Entf, F5), Untermenüs klappen
+    rechts auf; Pfeiltasten, <kbd>Enter</kbd> und <kbd>Esc</kbd> funktionieren. Windows → Einstellungen →
+    Personalisierung → Farben: Modus auf *Dunkel* bzw. *Hell* und eine andere Akzentfarbe, während Blockx läuft →
+    Menüs, Tooltips, Einstellungsfenster (samt Titelleiste) und Meldungen wechseln sofort mit.
+52. Einstellungen: Navigation mit Symbolen, Schalter statt Häkchen, Auswahllisten und Textfelder im
+    Windows-11-Stil. Jeden Schalter umlegen, Auswahl für neue Dateien und eine Regel ändern, in *Eigene
+    Endungen* tippen (Cursor bleibt im Feld) → Fenster schließen, Blockx neu starten → alles ist gespeichert.
+    *Standard wiederherstellen* (Design) → Blöcke sofort im Standard, bleibt gespeichert.
+53. Blöcke: Hover und Auswahl auf einem dunklen und einem hellen Block (helle Farbe, Deckkraft hoch) gut
+    sichtbar, in der Akzentfarbe; Auswahlrechteck und Rahmen beim Hineinziehen ebenso. Block mit Tabs →
+    aktiver Tab mit Akzent-Strich. Leerer Block → Symbol, „Dateien hierher ziehen“ und Tipp zum Block-Menü;
+    leerer Ordner-Block → Ordnersymbol ohne Tipp. Doppelklick auf den Titel → Umbenennen-Feld passt zum Block.
+54. Meldungen: Block entfernen, Tab entfernen, Layout wiederherstellen, nach Regeln einsortieren, Blockx
+    beenden, zweiter Start („läuft bereits“) → Dialog im Blockx-Stil mit Symbol, Überschrift und passenden
+    Knöpfen (z. B. *Entfernen*/*Abbrechen*), Standardknopf in der Akzentfarbe; <kbd>Enter</kbd> wählt ihn,
+    <kbd>Esc</kbd> bricht ab. *Neuer Block…* → Eingabefenster im gleichen Stil.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
