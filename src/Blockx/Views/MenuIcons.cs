@@ -12,6 +12,8 @@ namespace Blockx.Views
     {
         private static readonly Dictionary<string, string> Glyphs = new()
         {
+            ["Suchen…"] = "",
+            ["Automatisch einsortieren"] = "",
             ["Öffnen"] = "",
             ["In neuem Fenster öffnen"] = "",
             ["Im Explorer anzeigen"] = "",

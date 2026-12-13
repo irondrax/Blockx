@@ -423,6 +423,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition x:Name="TitleRow" Height="30" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -503,9 +504,60 @@
                 </Border>
             </Border>
 
+            <!-- Suche im Block (Strg+F): filtert die angezeigten Dateien beim Tippen -->
+            <Border x:Name="SearchBar"
+                    Grid.Row="1"
+                    Visibility="Collapsed"
+                    Margin="6,4,6,2">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="26" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE721;"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="13"
+                               Opacity="0.75"
+                               Margin="2,0,6,0"
+                               VerticalAlignment="Center"
+                               Effect="{DynamicResource ItemTextEffect}" />
+                    <TextBox x:Name="SearchBox"
+                             Grid.Column="1"
+                             Style="{StaticResource BlockEditor}"
+                             VerticalAlignment="Center"
+                             FontSize="13"
+                             Padding="6,2"
+                             TextChanged="SearchBox_TextChanged"
+                             PreviewKeyDown="SearchBox_PreviewKeyDown" />
+                    <TextBlock x:Name="SearchPlaceholder"
+                               Grid.Column="1"
+                               Text="In diesem Block suchen"
+                               Opacity="0.55"
+                               FontSize="13"
+                               Margin="9,0,0,0"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               Effect="{DynamicResource ItemTextEffect}" />
+                    <TextBlock x:Name="SearchCount"
+                               Grid.Column="2"
+                               FontSize="11"
+                               Opacity="0.7"
+                               Margin="6,0,2,0"
+                               VerticalAlignment="Center"
+                               Effect="{DynamicResource ItemTextEffect}" />
+                    <Button Grid.Column="3"
+                            Style="{StaticResource TitleButton}"
+                            Content="&#xE711;"
+                            ToolTip="Suche schließen (Esc)"
+                            Click="SearchClose_Click" />
+                </Grid>
+            </Border>
+
             <!-- Leerer Block: Symbol, Hinweis, darunter ein kleiner Tipp -->
             <StackPanel x:Name="EmptyState"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Margin="12,0"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
@@ -537,7 +589,7 @@
             </StackPanel>
 
             <ListView x:Name="ItemsList"
-                      Grid.Row="1"
+                      Grid.Row="2"
                       Background="Transparent"
                       BorderThickness="0"
                       Padding="3"
@@ -564,7 +616,7 @@
 
             <!-- Auswahlrechteck: auf freier Fläche ziehen markiert Dateien und Ordner (wie im Explorer) -->
             <Canvas x:Name="SelectionLayer"
-                    Grid.Row="1"
+                    Grid.Row="2"
                     ClipToBounds="True"
                     IsHitTestVisible="False">
                 <!-- Einfügemarke beim Umsortieren per Ziehen -->
@@ -585,7 +637,7 @@
 
             <!-- Rahmen, der beim Hineinziehen von Dateien erscheint -->
             <Border x:Name="DropHighlight"
-                    Grid.RowSpan="2"
+                    Grid.RowSpan="3"
                     CornerRadius="7"
                     BorderThickness="2"
                     BorderBrush="{DynamicResource AccentLine}"

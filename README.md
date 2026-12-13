@@ -21,11 +21,11 @@ angezeigt und lässt sich scrollen.
   Block ziehen. Doppelklick öffnet sie; Dateien auf den Papierkorb im Block ziehen löscht sie; Rechtsklick →
   *Papierkorb leeren*. Das Symbol zeigt leer/voll wie auf dem Desktop.
 - **Neue Dateien automatisch einsortieren**: Rechtsklick
-  auf einen Block → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
+  auf einen Block → *Automatisch einsortieren* → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
 - **Regeln nach Dateityp**: Neue Desktop-Dateien kommen je nach Typ in einen eigenen Block (Bilder, Dokumente,
   Videos, Musik, Archive, Programme & Verknüpfungen, Ordner oder eigene Endungen wie `.stl; .blend`).
-  Rechtsklick auf einen Block → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
+  Rechtsklick auf einen Block → *Automatisch einsortieren* → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Regeln nach Dateityp*. Gilt automatisch für neue Dateien; was keiner Regel entspricht, landet im Block für
   neue Dateien. Vorhandene Dateien (lose und in anderen Blöcken) per Tray → *Desktop jetzt nach Regeln
   einsortieren…* – mit Rückfrage und Snapshot zum Rückgängigmachen.
@@ -71,10 +71,13 @@ angezeigt und lässt sich scrollen.
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
+- **Suchen im Block**: <kbd>Strg</kbd> + <kbd>F</kbd> oder Rechtsklick → *Suchen…* öffnet oben im Block ein
+  Suchfeld. Schon beim Tippen bleiben nur passende Dateien stehen (Groß-/Kleinschreibung und Umlaute egal,
+  mehrere Wörter in beliebiger Reihenfolge). <kbd>Enter</kbd> öffnet den Treffer, <kbd>Esc</kbd> zeigt wieder alles.
 - **Privatmodus**: Einstellungen → *Allgemein* → *Privatmodus für alle Blöcke* oder Tray → *Privatmodus*. Statt der Dateien
   zeigen die Blöcke neutrale Platzhalter (keine Namen, Symbole oder Tooltips). Erst wenn die Maus über
   einem Block ist, erscheinen seine Dateien – verlässt sie ihn, sind sie sofort wieder verdeckt. Jeder Block
-  lässt sich abweichend einstellen: Rechtsklick → *Privatmodus* → *An* / *Aus*.
+  lässt sich abweichend einstellen: Rechtsklick → *Ansicht* → *Privatmodus* → *An* / *Aus*.
 
   ![Privatmodus: links nur neutrale Platzhalter, rechts zeigt der Block unter der Maus seinen Inhalt](docs/images/privatmodus.png)
 - **Positionen bleiben erhalten**: Blockx merkt sich Position und Größe jedes Blocks genau (in echten
@@ -130,6 +133,7 @@ angezeigt und lässt sich scrollen.
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
 | Datei löschen | <kbd>Entf</kbd> (in den Papierkorb) |
 | Alles auswählen | <kbd>Strg</kbd> + <kbd>A</kbd> |
+| Im Block suchen | <kbd>Strg</kbd> + <kbd>F</kbd> oder Block‑Menü → *Suchen…*; <kbd>Esc</kbd> schließt die Suche |
 | Aktualisieren | <kbd>F5</kbd> |
 | Block‑Menü | Rechtsklick auf Titelleiste oder freie Fläche im Block |
 | Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
@@ -140,10 +144,10 @@ angezeigt und lässt sich scrollen.
 | Darstellungsstil ändern | Block‑Menü → *Ansicht* → *Symbole* / *Liste* / *Details* |
 | Kopfzeile ein-/ausblenden | Block‑Menü → *Ansicht* → *Kopfzeile anzeigen* (Detailansicht) |
 | Spalten auswählen | Rechtsklick auf einen Spaltenkopf oder Block‑Menü → *Ansicht* → *Spalten* (Detailansicht) |
-| Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Symbolgröße* |
+| Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Ansicht* → *Symbolgröße* |
 | Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
 | Layout wiederherstellen | Einstellungen → *Layouts* → Snapshot anklicken (Rechtsklick → *Löschen*) |
-| Privatmodus umschalten | Tray → *Privatmodus* (alle Blöcke) oder Block‑Menü → *Privatmodus* (nur dieser Block) |
+| Privatmodus umschalten | Tray → *Privatmodus* (alle Blöcke) oder Block‑Menü → *Ansicht* → *Privatmodus* (nur dieser Block) |
 
 ## So funktioniert es
 
@@ -323,7 +327,7 @@ installer/
     Hintergrundbild wählen → Farben passen sich an.
 21. Tray → *Privatmodus* → Blöcke zeigen nur Platzhalter, Tooltips verraten nichts. Maus über einen Block →
     seine Dateien erscheinen; Maus weg → sofort wieder Platzhalter. Datei auf einen Block ziehen →
-    Inhalt wird sichtbar. Rechtsklick auf einen Block → *Privatmodus* → *Aus* → nur dieser Block zeigt seine
+    Inhalt wird sichtbar. Rechtsklick auf einen Block → *Ansicht* → *Privatmodus* → *Aus* → nur dieser Block zeigt seine
     Dateien immer. Tray → *Privatmodus* aus, einen Block auf *An* → nur dieser Block ist verdeckt.
 22. Titelleiste ausschalten und einen Block ganz mit Dateien füllen. Maus über den Block → oben erscheint ein
     kleiner Balken. Knapp darunter ziehen → der Block lässt sich verschieben und rastet magnetisch ein.
@@ -344,7 +348,7 @@ installer/
     Doppelklick blendet die Blöcke aus und ein.
 29. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
 30. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
-31. Rechtsklick auf einen Block → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
+31. Rechtsklick auf einen Block → *Automatisch einsortieren* → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
     herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
     umbenennen → bleibt im Block. Rechtsklick auf den Desktop → Neu → Ordner → erscheint im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
     *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
@@ -373,7 +377,7 @@ installer/
     *Anpassen*, Diashow und einem zweiten Bildschirm links). Mehrere Blöcke schnell nacheinander ziehen und
     vergrößern → Blockx reagiert weiter und friert nicht ein. Im Task-Manager „Windows-Explorer“ neu starten,
     danach erneut ziehen → weiterhin kein Aufblitzen.
-39. Rechtsklick auf Block A → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
+39. Rechtsklick auf Block A → *Automatisch einsortieren* → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
     eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
     erst nach Abschluss des Downloads in A. Einstellungen → *Regeln nach Dateityp* → *Eigene Endungen* `.pdf`
@@ -449,5 +453,16 @@ installer/
     beenden, zweiter Start („läuft bereits“) → Dialog im Blockx-Stil mit Symbol, Überschrift und passenden
     Knöpfen (z. B. *Entfernen*/*Abbrechen*), Standardknopf in der Akzentfarbe; <kbd>Enter</kbd> wählt ihn,
     <kbd>Esc</kbd> bricht ab. *Neuer Block…* → Eingabefenster im gleichen Stil.
+55. Block-Menü (Rechtsklick auf freie Fläche): oben *Suchen…*, dann *Ansicht* (mit Symbolgröße, Titelleiste,
+    Privatmodus), *Sortieren nach*, *Aktualisieren*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
+    *Tabs*, *Umbenennen*; dann *Neuer Block…*, *Einstellungen*; ganz unten *Block entfernen…*. Rechtsklick auf
+    eine Datei: *Umbenennen* vor *Aus Block entfernen*, *In den Papierkorb* direkt über *Eigenschaften*.
+56. Suchen: in einem Block mit vielen Dateien <kbd>Strg</kbd> + <kbd>F</kbd> → Suchfeld oben, Platzhalter
+    „In diesem Block suchen“. Tippen → nur passende Dateien, Zähler „x von y“, erster Treffer markiert;
+    „ubung“ findet „Übung.docx“, „pdf bericht“ findet „Jahresbericht.pdf“. <kbd>Enter</kbd> öffnet den Treffer,
+    <kbd>↓</kbd> springt in die Liste. Unsinn eintippen → „Keine Treffer für …“. <kbd>Esc</kbd> oder × → alle
+    Dateien wieder da. Während der Suche lassen sich Dateien nicht umsortieren. Tab wechseln oder im
+    Ordner-Block einen Unterordner öffnen → Suche schließt sich. Im Privatmodus bleiben die Dateien bei offener
+    Suche sichtbar.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.

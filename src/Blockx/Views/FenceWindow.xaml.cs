@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -32,6 +33,7 @@ namespace Blockx.Views
         private readonly DispatcherTimer _retryTimer;
         private readonly DispatcherTimer _colorTimer;
         private bool _menuOpen;
+        private string _emptyText = "Dateien hierher ziehen";
         private bool _dragHover;
 
         /// <summary>Privatmodus: Inhalte sind gerade durch Platzhalter ersetzt (die Vorlagen reagieren darauf).</summary>
@@ -232,7 +234,7 @@ namespace Blockx.Views
         /// <summary>Privatmodus: Inhalte zeigen, solange die Maus über dem Block ist (oder ein Menü offen ist).</summary>
         public void UpdatePrivacy()
         {
-            bool reveal = IsMouseOver || _menuOpen || _dragHover || _isDraggingOut
+            bool reveal = IsMouseOver || _menuOpen || SearchActive || _dragHover || _isDraggingOut
                 || _movePending || _moveActive || _userMoving;
             ContentHidden = IsPrivate && !reveal;
         }
@@ -1086,7 +1088,7 @@ namespace Blockx.Views
         // ---------------------------------------------------------------------
 
         /// <summary>In „Symbole“ und „Liste“ lässt sich per Ziehen umsortieren (Details sortiert per Spaltenkopf).</summary>
-        private bool CanReorder => Tab.View != ViewMode.Details;
+        private bool CanReorder => Tab.View != ViewMode.Details && !SearchFiltering; // gefiltert stimmen die Einfügestellen nicht
 
         /// <summary>Bis wann im Ordner-Block nichts aus der Reihenfolge entfernt wird (Kopieren läuft evtl. noch).</summary>
         private DateTime _keepOrderUntil;
@@ -1597,6 +1599,7 @@ namespace Blockx.Views
                 _retryTimer.Stop();
             }
 
+            CloseSearch(focusList: false);
             ItemsList.UnselectAll();
             _scrollToTop = true;
             ApplySizes();
@@ -1653,7 +1656,7 @@ namespace Blockx.Views
                 ? CustomOrder.Apply(FenceItem.Sort(list, SortMode.Name, false), i => i.Path, Tab.CustomOrder)
                 : FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
             PruneOrder(list);
-            if (onlyIfChanged && !_scrollToTop && EmptyHint.Text == emptyText && FenceItem.SameContent(_items, sorted))
+            if (onlyIfChanged && !_scrollToTop && _emptyText == emptyText && FenceItem.SameContent(_items, sorted))
                 return;
 
             var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
@@ -1672,14 +1675,8 @@ namespace Blockx.Views
             foreach (var item in _items.Where(i => selected.Contains(i.Path)))
                 ItemsList.SelectedItems.Add(item);
 
-            EmptyHint.Text = emptyText;
-            bool dropHere = !Tab.IsPortal;
-            EmptyGlyph.Text = dropHere ? "\uE896"                              // Pfeil in die Ablage
-                : emptyText.StartsWith("Ordner nicht gefunden") ? "\uE7BA"     // Warnung
-                : emptyText.StartsWith("Ordner wird") ? "\uE895"              // Laden
-                : "\uE8B7";                                                    // leerer Ordner
-            EmptyTip.Visibility = dropHere ? Visibility.Visible : Visibility.Collapsed;
-            EmptyState.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _emptyText = emptyText;
+            UpdateEmptyState();
             UpdateSortIndicators();
 
             if (scrollViewer != null && offset > 0)
@@ -1802,11 +1799,128 @@ namespace Blockx.Views
             _watcher = null;
         }
 
+        /// <summary>Leerzustand: leerer Block bzw. Ordner – oder bei der Suche „keine Treffer“.</summary>
+        private void UpdateEmptyState()
+        {
+            int shown = ItemsList.Items.Count; // gefilterte Ansicht
+            if (SearchFiltering && _items.Count > 0)
+            {
+                EmptyHint.Text = $"Keine Treffer für „{SearchBox.Text.Trim()}“";
+                EmptyGlyph.Text = "\uE721";
+                EmptyTip.Visibility = Visibility.Collapsed;
+                SearchCount.Text = $"{shown} von {_items.Count}";
+            }
+            else
+            {
+                EmptyHint.Text = _emptyText;
+                bool dropHere = !Tab.IsPortal;
+                EmptyGlyph.Text = dropHere ? "\uE896"                              // Pfeil in die Ablage
+                    : _emptyText.StartsWith("Ordner nicht gefunden") ? "\uE7BA"     // Warnung
+                    : _emptyText.StartsWith("Ordner wird") ? "\uE895"              // Laden
+                    : "\uE8B7";                                                    // leerer Ordner
+                EmptyTip.Visibility = dropHere ? Visibility.Visible : Visibility.Collapsed;
+                SearchCount.Text = SearchFiltering ? $"{shown} von {_items.Count}" : "";
+            }
+            EmptyState.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // =====================================================================
+        //  Suche im Block (Strg+F)
+        // =====================================================================
+
+        /// <summary>Ist die Suchleiste offen?</summary>
+        private bool SearchActive => SearchBar.Visibility == Visibility.Visible;
+
+        /// <summary>Wird gerade gefiltert (Suchleiste offen und etwas eingegeben)?</summary>
+        private bool SearchFiltering => SearchActive && !ItemSearch.IsEmpty(SearchBox.Text);
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            // Strg+F überall im Block, nicht nur in der Dateiliste (z. B. nach Klick auf freie Fläche)
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && TitleEditor.Visibility != Visibility.Visible)
+            {
+                OpenSearch();
+                e.Handled = true;
+                return;
+            }
+            base.OnPreviewKeyDown(e);
+        }
+
+        public void OpenSearch()
+        {
+            SearchBar.Visibility = Visibility.Visible;
+            UpdatePrivacy();
+            Activate();
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+        }
+
+        private void CloseSearch(bool focusList = true)
+        {
+            if (!SearchActive)
+                return;
+            SearchBar.Visibility = Visibility.Collapsed;
+            SearchBox.Text = ""; // hebt den Filter auf (TextChanged)
+            ApplySearchFilter();
+            if (focusList)
+                ItemsList.Focus();
+            SchedulePrivacyUpdate();
+        }
+
+        private void ApplySearchFilter()
+        {
+            var view = CollectionViewSource.GetDefaultView(_items);
+            var query = SearchBox.Text;
+            SearchPlaceholder.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (SearchFiltering)
+                view.Filter = o => o is FenceItem item && ItemSearch.Matches(item.FileName, query);
+            else if (view.Filter != null)
+                view.Filter = null;
+            // markierte, aber ausgefilterte Dateien nicht versehentlich mit löschen
+            foreach (var hidden in ItemsList.SelectedItems.Cast<FenceItem>().Where(i => !ItemsList.Items.Contains(i)).ToList())
+                ItemsList.SelectedItems.Remove(hidden);
+            if (ItemsList.Items.Count > 0 && SearchFiltering && ItemsList.SelectedItems.Count == 0)
+                ItemsList.SelectedIndex = 0;
+            UpdateEmptyState();
+        }
+
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplySearchFilter();
+
+        private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape:
+                    CloseSearch();
+                    break;
+                case Key.Enter:
+                    var target = ItemsList.SelectedItem as FenceItem
+                                 ?? (ItemsList.Items.Count > 0 ? ItemsList.Items[0] as FenceItem : null);
+                    if (target != null)
+                        OpenItems(new List<FenceItem> { target });
+                    break;
+                case Key.Down when ItemsList.Items.Count > 0:
+                    if (ItemsList.SelectedIndex < 0)
+                        ItemsList.SelectedIndex = 0;
+                    if (ItemsList.ItemContainerGenerator.ContainerFromIndex(ItemsList.SelectedIndex) is ListBoxItem container)
+                        container.Focus();
+                    else
+                        ItemsList.Focus();
+                    break;
+                default:
+                    return;
+            }
+            e.Handled = true;
+        }
+
+        private void SearchClose_Click(object sender, RoutedEventArgs e) => CloseSearch();
+
         private void NavigateTo(string folder)
         {
             if (!Tab.IsPortal || !Directory.Exists(folder))
                 return;
             ItemsList.UnselectAll();
+            CloseSearch(focusList: false);
             _currentFolder = folder;
             _scrollToTop = true;
             UpdateTitle();
@@ -2467,6 +2581,9 @@ namespace Blockx.Views
                 case Key.A when Keyboard.Modifiers == ModifierKeys.Control:
                     ItemsList.SelectAll();
                     break;
+                case Key.Escape when SearchActive:
+                    CloseSearch();
+                    break;
                 default:
                     return;
             }
@@ -2651,14 +2768,13 @@ namespace Blockx.Views
                 }, ShellItems.RecycleBinIsEmpty() != true));
             }
             menu.Items.Add(new Separator());
+            if (anyFile)
+                menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1 && !first.IsVirtual, "F2"));
             if (!Tab.IsPortal)
                 menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
-            if (anyFile)
-            {
-                menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1 && !first.IsVirtual, "F2"));
-                menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
-            }
             menu.Items.Add(new Separator());
+            if (anyFile)
+                menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
             menu.Items.Add(MenuEntry("Eigenschaften", () => ShowProperties(first), selected.Count == 1));
             return menu;
         }
@@ -2666,42 +2782,15 @@ namespace Blockx.Views
         private ContextMenu BuildFenceMenu()
         {
             var menu = new ContextMenu();
-            menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateFenceInteractive));
-            menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
+            menu.Items.Add(MenuEntry("Suchen…", OpenSearch, true, "Strg+F"));
             menu.Items.Add(new Separator());
 
+            // --- Ansicht: Darstellung, Größe, Spalten, Titelleiste und Privatmodus an einer Stelle ---
             var view = new MenuItem { Header = "Ansicht" };
             view.Items.Add(ViewEntry("Symbole", ViewMode.Icons));
             view.Items.Add(ViewEntry("Liste", ViewMode.List));
             view.Items.Add(ViewEntry("Details", ViewMode.Details));
             view.Items.Add(new Separator());
-            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader),
-                Tab.View == ViewMode.Details);
-            header.IsCheckable = true;
-            header.IsChecked = Tab.ShowDetailsHeader;
-            view.Items.Add(header);
-            var columnsEntry = new MenuItem { Header = "Spalten", IsEnabled = Tab.View == ViewMode.Details };
-            AddColumnEntries(columnsEntry);
-            view.Items.Add(columnsEntry);
-            menu.Items.Add(view);
-
-            var privacy = new MenuItem { Header = "Privatmodus" };
-            privacy.Items.Add(PrivacyEntry(_app.Settings.PrivacyMode ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", PrivacySetting.Default));
-            privacy.Items.Add(PrivacyEntry("An – Dateien erst beim Darüberfahren zeigen", PrivacySetting.On));
-            privacy.Items.Add(PrivacyEntry("Aus", PrivacySetting.Off));
-            menu.Items.Add(privacy);
-
-            var titleBar = new MenuItem { Header = "Titelleiste" };
-            titleBar.Items.Add(TitleBarEntry(_appearance.ShowTitleBar ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", TitleBarMode.Default));
-            titleBar.Items.Add(TitleBarEntry("Anzeigen", TitleBarMode.Show));
-            titleBar.Items.Add(TitleBarEntry("Ausblenden", TitleBarMode.Hide));
-            if (Config.Tabs.Count > 1)
-            {
-                titleBar.Items.Add(new Separator());
-                titleBar.Items.Add(new MenuItem { Header = "Blöcke mit Tabs zeigen die Titelleiste immer", IsEnabled = false });
-            }
-            view.Items.Add(new Separator());
-            view.Items.Add(titleBar);
 
             var size = new MenuItem { Header = "Symbolgröße" };
             size.Items.Add(SizeEntry("Wie im Design", IconSizeChoice.Default));
@@ -2712,11 +2801,35 @@ namespace Blockx.Views
             size.Items.Add(SizeEntry("Sehr groß", IconSizeChoice.ExtraLarge));
             size.Items.Add(new Separator());
             size.Items.Add(new MenuItem { Header = "Tipp: Strg + Mausrad", IsEnabled = false });
-            menu.Items.Add(size);
+            view.Items.Add(size);
 
-            var tabs = new MenuItem { Header = "Tabs" };
-            AddTabEntries(tabs.Items);
-            menu.Items.Add(tabs);
+            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader),
+                Tab.View == ViewMode.Details);
+            header.IsCheckable = true;
+            header.IsChecked = Tab.ShowDetailsHeader;
+            view.Items.Add(header);
+            var columnsEntry = new MenuItem { Header = "Spalten", IsEnabled = Tab.View == ViewMode.Details };
+            AddColumnEntries(columnsEntry);
+            view.Items.Add(columnsEntry);
+            view.Items.Add(new Separator());
+
+            var titleBar = new MenuItem { Header = "Titelleiste" };
+            titleBar.Items.Add(TitleBarEntry(_appearance.ShowTitleBar ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", TitleBarMode.Default));
+            titleBar.Items.Add(TitleBarEntry("Anzeigen", TitleBarMode.Show));
+            titleBar.Items.Add(TitleBarEntry("Ausblenden", TitleBarMode.Hide));
+            if (Config.Tabs.Count > 1)
+            {
+                titleBar.Items.Add(new Separator());
+                titleBar.Items.Add(new MenuItem { Header = "Blöcke mit Tabs zeigen die Titelleiste immer", IsEnabled = false });
+            }
+            view.Items.Add(titleBar);
+
+            var privacy = new MenuItem { Header = "Privatmodus" };
+            privacy.Items.Add(PrivacyEntry(_app.Settings.PrivacyMode ? "Wie in den Einstellungen (an)" : "Wie in den Einstellungen (aus)", PrivacySetting.Default));
+            privacy.Items.Add(PrivacyEntry("An – Dateien erst beim Darüberfahren zeigen", PrivacySetting.On));
+            privacy.Items.Add(PrivacyEntry("Aus", PrivacySetting.Off));
+            view.Items.Add(privacy);
+            menu.Items.Add(view);
 
             var sort = new MenuItem { Header = "Sortieren nach" };
             sort.Items.Add(SortEntry("Name", SortMode.Name));
@@ -2732,25 +2845,10 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
-
-            // Neue Desktop-Dateien landen automatisch in diesem Tab
-            var tab = Tab;
-            bool isTarget = _app.IsNewItemsTarget(tab);
-            var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren",
-                () => _app.SetNewItemsTarget(isTarget ? null : tab), !tab.IsPortal);
-            newItems.IsCheckable = true;
-            newItems.IsChecked = isTarget;
-            newItems.ToolTip = tab.IsPortal
-                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
-                : "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
-            ToolTipService.SetShowOnDisabled(newItems, true);
-            menu.Items.Add(newItems);
-            menu.Items.Add(TypeRulesMenu(tab));
+            menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
             menu.Items.Add(new Separator());
 
-            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
-            menu.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
-            menu.Items.Add(new Separator());
+            // --- Ordner ---
             if (Tab.IsPortal)
             {
                 if (IsInSubfolder)
@@ -2762,7 +2860,34 @@ namespace Blockx.Views
             {
                 menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
             }
-            menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
+            menu.Items.Add(new Separator());
+
+            // --- Dieser Block: automatisch einsortieren, Tabs, Name ---
+            var tab = Tab;
+            var autoSort = new MenuItem { Header = "Automatisch einsortieren" };
+            bool isTarget = _app.IsNewItemsTarget(tab);
+            var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren",
+                () => _app.SetNewItemsTarget(isTarget ? null : tab), !tab.IsPortal);
+            newItems.IsCheckable = true;
+            newItems.IsChecked = isTarget;
+            newItems.ToolTip = tab.IsPortal
+                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
+                : "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
+            ToolTipService.SetShowOnDisabled(newItems, true);
+            autoSort.Items.Add(newItems);
+            autoSort.Items.Add(TypeRulesMenu(tab));
+            menu.Items.Add(autoSort);
+
+            var tabs = new MenuItem { Header = "Tabs" };
+            AddTabEntries(tabs.Items);
+            menu.Items.Add(tabs);
+            menu.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
+            menu.Items.Add(new Separator());
+
+            // --- Allgemein ---
+            menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateFenceInteractive));
+            menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
+            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
             return menu;
