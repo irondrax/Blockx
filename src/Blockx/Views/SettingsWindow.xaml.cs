@@ -79,7 +79,7 @@ namespace Blockx.Views
             };
             Closing += (_, e) =>
             {
-                if (_updateBusy && MessageBox.Show(this, "Das Update wird gerade heruntergeladen. Abbrechen?", "Blockx",
+                if (_updateBusy && Dialogs.Show(this, "Das Update wird gerade heruntergeladen. Abbrechen?", "Blockx",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 {
                     e.Cancel = true;
@@ -89,7 +89,7 @@ namespace Blockx.Views
                 // Geändert, aber weder „OK“ noch „Übernehmen“ geklickt -> nachfragen
                 if (_closeWithoutAsking || _app.IsShuttingDown || !HasUnsavedChanges())
                     return;
-                var answer = MessageBox.Show(this,
+                var answer = Dialogs.Show(this,
                     "Du hast Einstellungen geändert, aber noch nicht übernommen.\n\nSollen die Änderungen übernommen werden?",
                     "Blockx – Einstellungen", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
                 if (answer == MessageBoxResult.Yes)
@@ -543,6 +543,7 @@ namespace Blockx.Views
             };
             menu.Items.Add(restore);
             menu.Items.Add(delete);
+            MenuIcons.Apply(menu);
             card.ContextMenu = menu;
             return card;
         }
@@ -608,12 +609,12 @@ namespace Blockx.Views
         private void RestoreSnapshot(LayoutSnapshot snapshot)
         {
             var when = snapshot.Created.ToString("dddd, d. MMMM yyyy, HH:mm", German);
-            var answer = MessageBox.Show(this,
+            var answer = Dialogs.Show(this,
                 $"Layout vom {when} Uhr wiederherstellen?\n\n" +
                 "Blöcke, Positionen, Tabs und die Zuordnung der Dateien werden wie damals eingerichtet. " +
                 "Dateien werden dabei weder verschoben noch gelöscht.\n\n" +
                 "Das aktuelle Layout wird vorher als Snapshot gesichert.",
-                "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+                "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes, "Wiederherstellen", "Abbrechen");
             if (answer != MessageBoxResult.Yes)
                 return;
 
@@ -624,7 +625,7 @@ namespace Blockx.Views
             catch (Exception ex)
             {
                 Log.Error("Layout konnte nicht wiederhergestellt werden", ex);
-                MessageBox.Show(this, $"Das Layout konnte nicht wiederhergestellt werden.\n\n{ex.Message}", "Blockx",
+                Dialogs.Show(this, $"Das Layout konnte nicht wiederhergestellt werden.\n\n{ex.Message}", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             RefreshSnapshots();
@@ -639,7 +640,7 @@ namespace Blockx.Views
             catch (Exception ex)
             {
                 Log.Error("Snapshot konnte nicht erstellt werden", ex);
-                MessageBox.Show(this, $"Der Snapshot konnte nicht gespeichert werden.\n\n{ex.Message}", "Blockx",
+                Dialogs.Show(this, $"Der Snapshot konnte nicht gespeichert werden.\n\n{ex.Message}", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             RefreshSnapshots();
@@ -713,7 +714,7 @@ namespace Blockx.Views
 
             if (!Updater.CanUpdateInPlace)
             {
-                MessageBox.Show(this,
+                Dialogs.Show(this,
                     "Automatische Updates funktionieren nur mit der fertigen Blockx.exe.\nDie neue Version kannst du auf GitHub herunterladen.",
                     "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
                 OpenUrl(update.PageUrl);
@@ -770,7 +771,7 @@ namespace Blockx.Views
         private void ShowUpdateError(string message, UpdateInfo update)
         {
             UpdateStatusText.Text = "Das Update konnte nicht installiert werden.";
-            if (MessageBox.Show(this, message + "\n\nRelease-Seite auf GitHub öffnen?", "Blockx",
+            if (Dialogs.Show(this, message + "\n\nRelease-Seite auf GitHub öffnen?", "Blockx",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 OpenUrl(update.PageUrl);
         }
@@ -818,7 +819,7 @@ namespace Blockx.Views
             var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
             if (!File.Exists(file))
             {
-                MessageBox.Show(this, "Es wurden bisher keine Fehler protokolliert.", "Blockx",
+                Dialogs.Show(this, "Es wurden bisher keine Fehler protokolliert.", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }

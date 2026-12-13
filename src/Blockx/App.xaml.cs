@@ -122,7 +122,7 @@ namespace Blockx
                     Shutdown();
                     return;
                 }
-                MessageBox.Show("Blockx läuft bereits.\nDas Symbol findest du im Infobereich der Taskleiste.", "Blockx",
+                Dialogs.Show(null, "Blockx läuft bereits.\nDas Symbol findest du im Infobereich der Taskleiste.", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
                 return;
@@ -654,7 +654,7 @@ namespace Blockx
                         arrange = true;
                         break;
                     case ArrangeOnExit.Ask:
-                        var answer = MessageBox.Show(
+                        var answer = Dialogs.Show(null, 
                             "Blockx beenden?\n\n" +
                             "Ja: Die Desktop-Symbole, die in Blöcken liegen, werden wieder ordentlich auf dem Desktop angeordnet.\n\n" +
                             "Nein: Die Symbole bleiben gestapelt hinter den Blöcken liegen – beim nächsten Start von Blockx ist alles wieder wie vorher.\n\n" +
@@ -1084,11 +1084,11 @@ namespace Blockx
             var validIds = targets.Select(t => t.Tab.Id).ToHashSet();
             if (!Settings.TypeRules.Any(r => validIds.Contains(r.TabId)))
             {
-                var answer = MessageBox.Show(
+                var answer = Dialogs.Show(null, 
                     "Es sind noch keine Regeln nach Dateityp eingerichtet.\n\n" +
                     "Lege fest, welcher Block z. B. Bilder oder Dokumente bekommt: Einstellungen → Allgemein → Regeln nach Dateityp " +
                     "oder Rechtsklick auf einen Block → Dateitypen hierher einsortieren.\n\nEinstellungen jetzt öffnen?",
-                    "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                    "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes, "Einstellungen öffnen", "Abbrechen");
                 if (answer == MessageBoxResult.Yes)
                     OpenSettings(SettingsPage.General);
                 return;
@@ -1123,7 +1123,7 @@ namespace Blockx
             var plan = FileTypes.PlanResort(entries, Settings.TypeRules, validIds);
             if (plan.Count == 0)
             {
-                MessageBox.Show("Alles ist schon nach deinen Regeln einsortiert.", "Blockx",
+                Dialogs.Show(null, "Alles ist schon nach deinen Regeln einsortiert.", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -1139,7 +1139,8 @@ namespace Blockx
                 (fromBlocks > 0 ? $"\n\nDavon {(fromBlocks == 1 ? "kommt 1" : $"kommen {fromBlocks}")} aus anderen Blöcken." : "") +
                 "\n\nDateien ohne passende Regel bleiben, wo sie sind. Rückgängig machen: Einstellungen → Layouts → " +
                 "Snapshot „Vor dem Einsortieren nach Regeln“.\n\nJetzt einsortieren?";
-            if (MessageBox.Show(text, "Blockx – nach Regeln einsortieren", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            if (Dialogs.Show(null, text, "Blockx – nach Regeln einsortieren", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                    MessageBoxResult.Yes, "Einsortieren", "Abbrechen")
                 != MessageBoxResult.Yes)
                 return;
 
@@ -1728,12 +1729,12 @@ namespace Blockx
         {
             if (!Directory.Exists(folder))
             {
-                MessageBox.Show($"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Show(null, $"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
             if (DesktopFiles.Folders.Any(d => FileOps.IsSamePath(d, folder)))
             {
-                MessageBox.Show("Der Desktop selbst kann nicht als Ordner-Block angezeigt werden.\n\n" +
+                Dialogs.Show(null, "Der Desktop selbst kann nicht als Ordner-Block angezeigt werden.\n\n" +
                                 "Für Dateien auf dem Desktop gibt es die normalen Blöcke: einfach die Dateien hineinziehen.",
                     "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
                 return false;
@@ -1788,7 +1789,7 @@ namespace Blockx
             var question = tab.IsPortal
                 ? $"Tab „{tab.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{tab.PortalPath}"
                 : $"Tab „{tab.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden neben dem Block abgelegt.";
-            if (MessageBox.Show(question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (Dialogs.Show(null, question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, "Entfernen", "Abbrechen") != MessageBoxResult.Yes)
                 return;
 
             var items = tab.Items.ToList();
@@ -1858,7 +1859,7 @@ namespace Blockx
                 question = $"Ordner-Block „{config.Tab.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{config.Tab.PortalPath}";
             else
                 question = $"Block „{config.Tab.Name}“ entfernen?\n\nDie Dateien bleiben auf dem Desktop und werden an der Stelle des Blocks abgelegt.";
-            var answer = MessageBox.Show(question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            var answer = Dialogs.Show(null, question, "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No, "Entfernen", "Abbrechen");
             if (answer != MessageBoxResult.Yes)
                 return;
 

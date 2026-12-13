@@ -1,4 +1,5 @@
 using System.Windows;
+using Blockx.Services;
 
 namespace Blockx.Views
 {
@@ -7,7 +8,9 @@ namespace Blockx.Views
         private InputDialog(string title, string prompt, string initial, int selectLength)
         {
             InitializeComponent();
-            Title = title;
+            SystemTheme.Track(this);
+            Title = $"Blockx – {title}";
+            HeadingText.Text = title;
             PromptText.Text = prompt;
             InputBox.Text = initial;
             Loaded += (_, _) =>

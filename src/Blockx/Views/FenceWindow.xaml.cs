@@ -2427,7 +2427,7 @@ namespace Blockx.Views
             {
                 // Papierkorb, Dieser PC …: über die Shell öffnen
                 if (!ShellItems.Invoke(item.Path, null, _hwnd))
-                    MessageBox.Show($"„{item.DisplayName}“ konnte nicht geöffnet werden.", "Blockx",
+                    Dialogs.Show(null, $"„{item.DisplayName}“ konnte nicht geöffnet werden.", "Blockx",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -2441,7 +2441,7 @@ namespace Blockx.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"„{item.DisplayName}“ konnte nicht geöffnet werden.\n\n{ex.Message}", "Blockx",
+                Dialogs.Show(null, $"„{item.DisplayName}“ konnte nicht geöffnet werden.\n\n{ex.Message}", "Blockx",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -2471,7 +2471,7 @@ namespace Blockx.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Umbenennen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Show(null, $"Umbenennen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             ScheduleRefresh();
         }
@@ -2556,6 +2556,7 @@ namespace Blockx.Views
                 _menuOpen = false;
                 SchedulePrivacyUpdate();
             };
+            MenuIcons.Apply(menu);
             menu.PlacementTarget = this;
             menu.Placement = PlacementMode.MousePoint;
             menu.IsOpen = true;
@@ -2852,7 +2853,7 @@ namespace Blockx.Views
             var folder = Tab.IsPortal ? _currentFolder ?? Tab.PortalPath! : DesktopFiles.UserDesktop;
             if (Tab.IsPortal && !Directory.Exists(folder))
             {
-                MessageBox.Show($"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Show(null, $"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             try

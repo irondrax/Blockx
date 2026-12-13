@@ -1,0 +1,51 @@
+<Window x:Class="Blockx.Views.MessageDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/Assets/Blockx.ico"
+        Title="Blockx"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource CardBackground}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{DynamicResource UiFont}"
+        FontSize="14"
+        UseLayoutRounding="True">
+    <!-- Meldung im Stil der Windows-11-Dialoge: Symbol, Überschrift, Text, Knöpfe in einer Leiste darunter -->
+    <Grid MinWidth="400" MaxWidth="540">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="24,22,28,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="IconText"
+                       FontFamily="{DynamicResource IconFont}"
+                       FontSize="28"
+                       Margin="0,0,16,0"
+                       VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock x:Name="HeadingText"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,10" />
+                <TextBlock x:Name="BodyText"
+                           TextWrapping="Wrap"
+                           LineHeight="20" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1"
+                Background="{DynamicResource WindowBackground}"
+                BorderBrush="{DynamicResource CardBorder}"
+                BorderThickness="0,1,0,0"
+                Padding="24,20">
+            <StackPanel x:Name="ButtonRow" Orientation="Horizontal" HorizontalAlignment="Right" />
+        </Border>
+    </Grid>
+</Window>
