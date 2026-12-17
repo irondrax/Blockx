@@ -1,10 +1,7 @@
-**Neu in Blockx 1.7.1: Suchen im Block und aufgeräumtes Menü**
+**Neu in Blockx 1.7.2: Block reagiert wieder zuverlässig auf die Maus**
 
-**Suchen im Block**
-- Strg+F oder Rechtsklick → *Suchen…* öffnet oben im Block ein Suchfeld. Schon beim Tippen bleiben nur passende Dateien stehen – Groß-/Kleinschreibung und Umlaute sind egal, mehrere Wörter dürfen in beliebiger Reihenfolge stehen.
-- Ein Zähler zeigt, wie viele Dateien passen. Enter öffnet den Treffer, Pfeil nach unten springt in die Liste, Esc zeigt wieder alles.
-
-**Aufgeräumtes Block-Menü**
-- Häufiges steht oben (Suchen, Ansicht, Sortieren, Aktualisieren), *Block entfernen…* ganz unten.
-- *Symbolgröße*, *Titelleiste* und *Privatmodus* liegen jetzt unter *Ansicht*, die beiden Einsortier-Befehle unter *Automatisch einsortieren*.
-- Im Datei-Menü steht *Umbenennen* vor *Aus Block entfernen*, *In den Papierkorb* direkt über *Eigenschaften*.
+**Behoben**
+- In seltenen Fällen reagierte ein Block nicht mehr auf die Maus: Ein Symbol blieb hervorgehoben, andere zeigten beim Darüberfahren nichts, und Dateien ließen sich nicht mehr ziehen (Öffnen per Doppelklick ging weiter). Blockx erkennt diesen Zustand jetzt und löst ihn bei der nächsten Mausbewegung selbst.
+- Nach dem Herausziehen von Dateien wird der Mauszustand zusätzlich zurückgesetzt.
+- F5 bzw. Block-Menü → *Aktualisieren* setzt auch den Mauszustand zurück.
+- Tritt der Zustand auf, steht in `error.log` eine Zeile „Maus hing im Block …“ mit der Ursache – gern an uns schicken.

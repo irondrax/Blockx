@@ -367,6 +367,19 @@ namespace Blockx.Views
         {
             switch (msg)
             {
+                case NativeMethods.WM_MOUSEMOVE:
+                    // Win32 meldet Bewegungen auch dann, wenn WPFs Mauszustand hängt
+                    // erst prüfen, wenn WPF die Bewegung selbst verarbeitet hat
+                    if (((long)wParam & (NativeMethods.MK_LBUTTON | NativeMethods.MK_RBUTTON)) == 0
+                        && (DateTime.UtcNow - _lastInputCheck).TotalMilliseconds >= 250)
+                    {
+                        _lastInputCheck = DateTime.UtcNow;
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => RecoverStuckInput(fromMouseMove: true));
+                    }
+                    break;
+                case NativeMethods.WM_MOUSELEAVE:
+                    Dispatcher.BeginInvoke(DispatcherPriority.Input, () => RecoverStuckInput(fromMouseMove: false));
+                    break;
                 case NativeMethods.WM_ENTERSIZEMOVE:
                     _userMoving = true;
                     _app.OnBlockMoving(this); // Symbole weg, bevor die Kante sich bewegt
@@ -822,6 +835,141 @@ namespace Blockx.Views
             SnapRect(ref r, moving: true, sizingEdge: 0);
             NativeMethods.SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, 0, 0,
                 NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
+        }
+
+        // =====================================================================
+        //  Hängende Maus lösen (kein Hover, kein Ziehen mehr)
+        // =====================================================================
+
+        private DateTime _lastInputCheck;
+        private DateTime _lastStuckLog;
+
+        /// <summary>
+        /// Prüft bei Mausbewegungen ohne gedrückte Taste, ob WPFs Mauszustand hängt: Maus noch eingefangen,
+        /// ein Ablauf (Verschieben, Auswahlrechteck) nicht beendet, Popups übrig oder WPF weiß nicht, dass die
+        /// Maus über dem Block ist. Löst das und schreibt einmal pro Minute eine Zeile ins Protokoll.
+        /// </summary>
+        private void RecoverStuckInput(bool fromMouseMove)
+        {
+            if (_isDraggingOut || _menuOpen || Mouse.LeftButton == MouseButtonState.Pressed
+                || Mouse.RightButton == MouseButtonState.Pressed)
+                return;
+
+            var problems = new List<string>();
+            try
+            {
+                if (_movePending || _moveActive)
+                {
+                    problems.Add($"Verschieben offen (pending={_movePending}, active={_moveActive})");
+                    EndMove(commit: true);
+                }
+                if (_lassoPending)
+                {
+                    problems.Add("Auswahlrechteck offen");
+                    EndLasso();
+                }
+                if (Mouse.Captured is DependencyObject captured && IsInThisWindow(captured))
+                {
+                    problems.Add("eingefangen von " + Describe(captured));
+                    Mouse.Capture(null);
+                }
+                var popups = StrayPopups();
+                if (popups.Count > 0)
+                    problems.Add("offene Popups: " + string.Join(", ", popups));
+
+                if (fromMouseMove)
+                {
+                    var over = Mouse.DirectlyOver as DependencyObject;
+                    // WPF hat die Bewegung schon verarbeitet: zeigt es trotzdem nicht auf diesen Block, hängt es
+                    if (IsMouseOverHwnd() && (over == null || !IsInThisWindow(over)))
+                        problems.Add("Maus laut WPF über " + (over == null ? "nichts" : Describe(over)));
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Mauszustand prüfen", ex);
+                return;
+            }
+
+            if (problems.Count == 0)
+                return;
+            Mouse.Synchronize();
+            if ((DateTime.UtcNow - _lastStuckLog).TotalMinutes >= 1)
+            {
+                _lastStuckLog = DateTime.UtcNow;
+                Log.Info($"Maus hing im Block {Config.DisplayName}: {string.Join("; ", problems)} – gelöst.");
+            }
+        }
+
+        /// <summary>Liegt der Mauszeiger wirklich über diesem Fenster (laut Windows)?</summary>
+        private bool IsMouseOverHwnd() =>
+            NativeMethods.GetCursorPos(out var p) && NativeMethods.GetWindowRect(_hwnd, out var r)
+            && p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
+
+        private bool IsInThisWindow(DependencyObject element)
+        {
+            if (element is Visual or System.Windows.Media.Media3D.Visual3D)
+                return PresentationSource.FromDependencyObject(element)?.RootVisual == this;
+            return element is FrameworkContentElement fce && Window.GetWindow(fce.Parent ?? this) == this;
+        }
+
+        private static string Describe(DependencyObject element)
+        {
+            var name = element.GetType().Name;
+            if (element is FrameworkElement { DataContext: FenceItem item })
+                name += $" ({item.FileName})";
+            else if (element is FrameworkElement { Name.Length: > 0 } fe)
+                name += $" ({fe.Name})";
+            return name;
+        }
+
+        /// <summary>Das Popup, zu dessen Fenster diese Wurzel gehört (der Inhalt eines Popups hat es als Parent).</summary>
+        private static Popup? PopupOf(Visual root)
+        {
+            DependencyObject current = root;
+            for (int depth = 0; depth < 4; depth++)
+            {
+                if (current is FrameworkElement { Parent: Popup popup })
+                    return popup;
+                if (VisualTreeHelper.GetChildrenCount(current) == 0)
+                    return null;
+                current = VisualTreeHelper.GetChild(current, 0);
+            }
+            return null;
+        }
+
+        /// <summary>Tooltips und Menüs dieses Blocks, die noch offen sind, obwohl kein Menü offen sein sollte – schließen.</summary>
+        private List<string> StrayPopups()
+        {
+            var found = new List<string>();
+            foreach (PresentationSource source in PresentationSource.CurrentSources)
+            {
+                if (source.RootVisual is not Visual root || PopupOf(root) is not Popup popup || !popup.IsOpen)
+                    continue;
+                var target = popup.PlacementTarget ?? popup.Parent as DependencyObject ?? popup;
+                if (!IsInThisWindow(target))
+                    continue;
+                var child = popup.Child?.GetType().Name ?? "Popup";
+                if ((popup.Child ?? popup.TemplatedParent) is ContextMenu menu)
+                {
+                    found.Add("Menü");
+                    menu.IsOpen = false;
+                }
+                else if (popup.Child is ToolTip || popup.TemplatedParent is ToolTip)
+                {
+                    // ein Tooltip, das gerade unter der Maus gezeigt wird, ist normal – nur Reste zählen
+                    if (!IsMouseOver)
+                    {
+                        found.Add("Tooltip");
+                        popup.IsOpen = false;
+                    }
+                }
+                else
+                {
+                    found.Add(child);
+                }
+            }
+            return found;
         }
 
         private void EndMove(bool commit)
@@ -1620,6 +1768,22 @@ namespace Blockx.Views
 
         public void Refresh() => Refresh(onlyIfChanged: false);
 
+        /// <summary>F5 bzw. Menü → Aktualisieren: Inhalt neu lesen und einen hängenden Mauszustand zurücksetzen.</summary>
+        private void RefreshAndReset()
+        {
+            if (Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                EndMove(commit: true);
+                EndLasso();
+                if (Mouse.Captured is DependencyObject held && IsInThisWindow(held))
+                    Mouse.Capture(null);
+                _pressedItem = null;
+                _deferSelection = false;
+                Mouse.Synchronize();
+            }
+            Refresh();
+        }
+
         /// <param name="onlyIfChanged">
         /// Bei Änderungsmeldungen: Liste und Symbole nur neu aufbauen, wenn sich der Inhalt wirklich
         /// geändert hat (Ordner melden z. B. jede Schreibzugriff auf eine Datei).
@@ -2389,6 +2553,10 @@ namespace Blockx.Views
             {
                 _isDraggingOut = false;
                 _dragSourceTab = -1;
+                // WPF verliert nach Ziehen mitunter den Mauszustand – sonst kein Hover und kein Ziehen mehr
+                if (Mouse.Captured is DependencyObject held && IsInThisWindow(held))
+                    Mouse.Capture(null);
+                Mouse.Synchronize();
                 SchedulePrivacyUpdate();
             }
             ScheduleRefresh();
@@ -2576,7 +2744,7 @@ namespace Blockx.Views
                     RenameItem(selected[0]);
                     break;
                 case Key.F5:
-                    Refresh();
+                    RefreshAndReset();
                     break;
                 case Key.A when Keyboard.Modifiers == ModifierKeys.Control:
                     ItemsList.SelectAll();
@@ -2845,7 +3013,7 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
-            menu.Items.Add(MenuEntry("Aktualisieren", Refresh, true, "F5"));
+            menu.Items.Add(MenuEntry("Aktualisieren", RefreshAndReset, true, "F5"));
             menu.Items.Add(new Separator());
 
             // --- Ordner ---

@@ -464,5 +464,11 @@ installer/
     Dateien wieder da. Während der Suche lassen sich Dateien nicht umsortieren. Tab wechseln oder im
     Ordner-Block einen Unterordner öffnen → Suche schließt sich. Im Privatmodus bleiben die Dateien bei offener
     Suche sichtbar.
+57. Maus im Block: Datei auf den Desktop und in einen anderen Block ziehen, ein Ziehen mit <kbd>Esc</kbd>
+    abbrechen, Block verschieben, Auswahlrechteck aufziehen und die Maus außerhalb des Blocks loslassen, ein
+    Programm aus dem Block starten. Danach zeigen alle Symbole weiter Hover, und Ziehen funktioniert. Hinge der
+    Block doch einmal, löst eine Mausbewegung oder <kbd>F5</kbd> das; in `error.log` steht dann eine Zeile
+    „Maus hing im Block …“.
 
-Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert.
+Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
+<kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.

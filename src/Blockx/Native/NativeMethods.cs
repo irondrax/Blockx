@@ -15,6 +15,10 @@ namespace Blockx.Native
         public const int WM_ENTERSIZEMOVE = 0x0231;
         public const int WM_EXITSIZEMOVE = 0x0232;
         public const int WM_DISPLAYCHANGE = 0x007E;
+        public const int WM_MOUSEMOVE = 0x0200;
+        public const int WM_MOUSELEAVE = 0x02A3;
+        public const int MK_LBUTTON = 0x0001;
+        public const int MK_RBUTTON = 0x0002;
         public const int WM_WINDOWPOSCHANGED = 0x0047;
         public const int WM_SIZING = 0x0214;
         public const int VK_ESCAPE = 0x1B;
