@@ -286,6 +286,13 @@
                             <Trigger Property="Role" Value="Padding">
                                 <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" />
                             </Trigger>
+                            <!-- Spaltenkopf, der gerade zum Umordnen gezogen wird -->
+                            <Trigger Property="Role" Value="Floating">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentLine}" />
+                                <Setter Property="Opacity" Value="0.8" />
+                                <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -610,7 +617,7 @@
                       GridViewColumnHeader.Click="DetailsHeader_Click">
                 <ListView.Resources>
                     <!-- Spalten baut der Code (BuildDetailColumns): je Tab wählbar, Breiten gespeichert -->
-                    <GridView x:Key="DetailsView" AllowsColumnReorder="False" />
+                    <GridView x:Key="DetailsView" AllowsColumnReorder="True" />
                 </ListView.Resources>
             </ListView>
 

@@ -1434,6 +1434,18 @@ namespace Blockx.Views
         private void BuildDetailColumns()
         {
             var columns = DetailsView.Columns;
+            if (!_columnOrderHooked)
+            {
+                _columnOrderHooked = true;
+                columns.CollectionChanged += (_, e) =>
+                {
+                    if (!_buildingColumns && e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Move)
+                        SaveColumnOrder();
+                };
+            }
+            _buildingColumns = true;
+            try
+            {
             columns.Clear();
             _columnInfo.Clear();
             foreach (var kind in Tab.EffectiveColumns())
@@ -1451,7 +1463,32 @@ namespace Blockx.Views
                 _columnInfo[column] = info;
                 columns.Add(column);
             }
+            }
+            finally
+            {
+                _buildingColumns = false;
+            }
             UpdateSortIndicators();
+        }
+
+        private bool _columnOrderHooked;
+        private bool _buildingColumns;
+
+        /// <summary>Spaltenkopf an eine andere Stelle gezogen: Reihenfolge für diesen Tab merken.</summary>
+        private void SaveColumnOrder()
+        {
+            var order = DetailsView.Columns.Where(_columnInfo.ContainsKey).Select(c => _columnInfo[c].Column).ToList();
+            if (order.SequenceEqual(Tab.EffectiveColumns()))
+                return;
+            Tab.SetColumns(order);
+            _app.SaveSettingsDelayed();
+        }
+
+        private void ResetColumnOrder()
+        {
+            Tab.SetColumns(Tab.DefaultOrderOf(Tab.EffectiveColumns()));
+            BuildDetailColumns();
+            _app.SaveSettings();
         }
 
         /// <summary>Merkt sich die Spaltenbreiten des Tabs (nach dem Ziehen oder Doppelklick am Spaltenrand).</summary>
@@ -1490,8 +1527,7 @@ namespace Blockx.Views
                 chosen.Add(column);
             else if (!visible)
                 chosen.Remove(column);
-            var normalized = Enum.GetValues<DetailColumn>().Where(chosen.Contains).ToList();
-            Tab.VisibleColumns = normalized.SequenceEqual(FenceTab.DefaultColumns) ? null : normalized;
+            Tab.SetColumns(chosen); // neue Spalte ans Ende, sonst bleibt die eigene Reihenfolge
             BuildDetailColumns();
             _app.SaveSettings();
         }
@@ -1507,7 +1543,10 @@ namespace Blockx.Views
         private void AddColumnEntries(ItemsControl menu)
         {
             var shown = Tab.EffectiveColumns();
-            foreach (var info in DetailColumns)
+            // gezeigte Spalten in ihrer Reihenfolge, danach die ausgeblendeten
+            var ordered = shown.Select(c => DetailColumns.First(i => i.Column == c))
+                .Concat(DetailColumns.Where(i => !shown.Contains(i.Column)));
+            foreach (var info in ordered)
             {
                 bool visible = shown.Contains(info.Column);
                 var entry = MenuEntry(info.Title, () => SetColumnVisible(info.Column, !visible), info.Column != DetailColumn.Name);
@@ -1517,6 +1556,9 @@ namespace Blockx.Views
             }
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Spaltenbreiten zurücksetzen", ResetColumnWidths, Tab.ColumnWidths != null));
+            menu.Items.Add(MenuEntry("Reihenfolge zurücksetzen", ResetColumnOrder,
+                !shown.SequenceEqual(Tab.DefaultOrderOf(shown))));
+            menu.Items.Add(new MenuItem { Header = "Tipp: Spaltenkopf ziehen zum Verschieben", IsEnabled = false });
         }
 
         /// <summary>Klick auf einen Spaltenkopf sortiert nach dieser Spalte (erneuter Klick dreht die Richtung um).</summary>

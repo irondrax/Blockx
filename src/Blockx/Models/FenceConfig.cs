@@ -120,12 +120,28 @@ namespace Blockx.Models
         public static readonly IReadOnlyList<DetailColumn> DefaultColumns =
             new[] { DetailColumn.Name, DetailColumn.Modified, DetailColumn.Type, DetailColumn.Size };
 
-        /// <summary>Die angezeigten Spalten in fester Reihenfolge – Name immer dabei, keine doppelt.</summary>
+        /// <summary>
+        /// Die angezeigten Spalten in der gespeicherten Reihenfolge (per Ziehen am Spaltenkopf änderbar) –
+        /// Name immer dabei (fehlt er, vorne), keine doppelt, unbekannte Werte verworfen.
+        /// </summary>
         public List<DetailColumn> EffectiveColumns()
         {
-            var chosen = new HashSet<DetailColumn>(VisibleColumns ?? DefaultColumns) { DetailColumn.Name };
+            var result = (VisibleColumns ?? DefaultColumns).Where(Enum.IsDefined).Distinct().ToList();
+            if (!result.Contains(DetailColumn.Name))
+                result.Insert(0, DetailColumn.Name);
+            return result;
+        }
+
+        /// <summary>Die gewählten Spalten in der Standardreihenfolge (für „Reihenfolge zurücksetzen“).</summary>
+        public List<DetailColumn> DefaultOrderOf(IEnumerable<DetailColumn> columns)
+        {
+            var chosen = new HashSet<DetailColumn>(columns);
             return Enum.GetValues<DetailColumn>().Where(chosen.Contains).ToList();
         }
+
+        /// <summary>Speichert die Spalten (null, wenn es genau die Standardspalten in Standardreihenfolge sind).</summary>
+        public void SetColumns(List<DetailColumn> columns) =>
+            VisibleColumns = columns.SequenceEqual(DefaultColumns) ? null : columns;
     }
 
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>

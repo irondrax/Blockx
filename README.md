@@ -144,6 +144,7 @@ angezeigt und lässt sich scrollen.
 | Darstellungsstil ändern | Block‑Menü → *Ansicht* → *Symbole* / *Liste* / *Details* |
 | Kopfzeile ein-/ausblenden | Block‑Menü → *Ansicht* → *Kopfzeile anzeigen* (Detailansicht) |
 | Spalten auswählen | Rechtsklick auf einen Spaltenkopf oder Block‑Menü → *Ansicht* → *Spalten* (Detailansicht) |
+| Spalten anordnen | Spaltenkopf nach links oder rechts ziehen (je Tab gespeichert); zurück über *Spalten* → *Reihenfolge zurücksetzen* |
 | Symbolgröße ändern | <kbd>Strg</kbd> + Mausrad im Block oder Block‑Menü → *Ansicht* → *Symbolgröße* |
 | Reihenfolge ändern | Block‑Menü → *Sortieren nach*, in der Detailansicht Klick auf den Spaltenkopf |
 | Layout wiederherstellen | Einstellungen → *Layouts* → Snapshot anklicken (Rechtsklick → *Löschen*) |
@@ -469,6 +470,10 @@ installer/
     Programm aus dem Block starten. Danach zeigen alle Symbole weiter Hover, und Ziehen funktioniert. Hinge der
     Block doch einmal, löst eine Mausbewegung oder <kbd>F5</kbd> das; in `error.log` steht dann eine Zeile
     „Maus hing im Block …“.
+58. Detailansicht: Spaltenkopf *Größe* greifen und vor *Name* ziehen → Spalte wandert dorthin, der gezogene
+    Kopf ist dabei hervorgehoben. Ein einfacher Klick auf einen Spaltenkopf sortiert weiter. Blockx neu starten →
+    Reihenfolge bleibt; ein anderer Tab hat seine eigene. *Spalten* → *Erstellungsdatum* einblenden → kommt ans
+    Ende, die eigene Reihenfolge bleibt. *Spalten* → *Reihenfolge zurücksetzen* → Standardreihenfolge.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
 <kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.
