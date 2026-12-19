@@ -45,6 +45,7 @@ namespace Blockx
         private DispatcherTimer? _watchdog;
         private DispatcherTimer? _layoutTimer;
         private DispatcherTimer? _pruneTimer;
+        private DispatcherTimer? _memoryTimer;
         private SettingsWindow? _settingsWindow;
 
         /// <summary>Blockx wird gerade beendet (Tray → Beenden, Neustart nach Update) – keine Rückfragen mehr.</summary>
@@ -297,6 +298,15 @@ namespace Blockx
 
             // Speicher, den nur der Start gebraucht hat, an Windows zurückgeben
             ScheduleMemoryTrim(TimeSpan.FromSeconds(30));
+
+            // Speicherstand ins Protokoll: nach einer Minute, dann alle 10 Minuten
+            _memoryTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _memoryTimer.Tick += (_, _) =>
+            {
+                _memoryTimer.Interval = TimeSpan.FromMinutes(10);
+                LogMemory();
+            };
+            _memoryTimer.Start();
             UpdateRecycleBinWatch();
 
             _startupReport?.SetRest(clock.Elapsed);
@@ -554,6 +564,22 @@ namespace Blockx
         }
 
         /// <summary>Einmalig (nicht periodisch) aufräumen, sobald Blockx ruhig ist.</summary>
+        /// <summary>Speicherstand ins Protokoll (zum Nachvollziehen, was Blockx belegt).</summary>
+        private void LogMemory()
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                const double mb = 1024 * 1024;
+                Log.Info($"Speicher: Arbeitsspeicher {process.WorkingSet64 / mb:0} MB, privat {process.PrivateMemorySize64 / mb:0} MB, "
+                         + $"verwaltet {GC.GetTotalMemory(false) / mb:0} MB, Symbole im Cache {ShellIcons.CachedCount}, Blöcke {_windows.Count}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Speicherstand nicht lesbar", ex);
+            }
+        }
+
         private void ScheduleMemoryTrim(TimeSpan delay)
         {
             if (_trimTimer == null)
@@ -771,6 +797,8 @@ namespace Blockx
                 window.UpdatePrivacy();
                 window.UpdateTitle(); // Ordnerpfade in Tooltips verbergen/zeigen
             }
+            if (enabled)
+                ScheduleMemoryTrim(TimeSpan.FromSeconds(10)); // verborgene Inhalte: Speicher im Leerlauf freigeben
         }
 
         /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>
@@ -1924,7 +1952,10 @@ namespace Blockx
             animation.Completed += (_, _) =>
             {
                 if (IsHidden)
+                {
                     window.Hide();
+                    ScheduleMemoryTrim(TimeSpan.FromSeconds(5)); // ausgeblendet: Speicher im Leerlauf freigeben
+                }
             };
             window.BeginAnimation(UIElement.OpacityProperty, animation);
         }

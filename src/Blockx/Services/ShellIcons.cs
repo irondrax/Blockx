@@ -60,6 +60,9 @@ namespace Blockx.Services
 
         public static void Forget(string path) => Cache.Remove(path);
 
+        /// <summary>Anzahl der gespeicherten Symbole (für das Speicher-Protokoll).</summary>
+        public static int CachedCount => Cache.Count;
+
         private static ImageSource? Load(string path, bool logErrors)
         {
             IShellItemImageFactory? factory = null;

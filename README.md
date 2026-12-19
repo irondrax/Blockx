@@ -474,6 +474,9 @@ installer/
     Kopf ist dabei hervorgehoben. Ein einfacher Klick auf einen Spaltenkopf sortiert weiter. Blockx neu starten →
     Reihenfolge bleibt; ein anderer Tab hat seine eigene. *Spalten* → *Erstellungsdatum* einblenden → kommt ans
     Ende, die eigene Reihenfolge bleibt. *Spalten* → *Reihenfolge zurücksetzen* → Standardreihenfolge.
+59. Speicher: Nach einer Stunde Nutzung mit mehreren Blöcken in `error.log` die Zeilen „Speicher: …“ vergleichen.
+    Blöcke ausblenden (Tray → *Ausblenden*) und einige Sekunden warten, dann Privatmodus einschalten: Der
+    Arbeitsspeicher im Task-Manager sollte danach sinken, ohne dass Blöcke oder Symbole langsamer werden.
 
-Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
+Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
 <kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.

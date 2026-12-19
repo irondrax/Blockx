@@ -5,3 +5,8 @@
 - Eine neu eingeblendete Spalte kommt ans Ende, die eigene Reihenfolge bleibt erhalten.
 - Rechtsklick auf einen Spaltenkopf → *Reihenfolge zurücksetzen* stellt die Standardreihenfolge wieder her.
 - Ein einfacher Klick auf den Spaltenkopf sortiert weiterhin nach dieser Spalte.
+
+**Speicher**
+- Blockx gibt Speicher, den es nicht mehr braucht, schneller zurück: wenn Blöcke ausgeblendet werden oder der Privatmodus greift, im Leerlauf.
+- Das Hintergrundbild wird nicht mehr zusätzlich dauerhaft im Speicher gehalten.
+- Die Protokolldatei enthält nach einer Minute und danach alle 10 Minuten eine Zeile „Speicher: …“ mit Arbeitsspeicher, privatem Speicher und Anzahl der Symbole.

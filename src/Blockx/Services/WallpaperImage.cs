@@ -46,9 +46,6 @@ namespace Blockx.Services
         /// <summary>Das Bild (eingefroren, darf von allen Fenstern genutzt werden).</summary>
         public BitmapSource? Image { get; private set; }
 
-        private byte[]? _pixels;
-        private int _pixelWidth;
-        private int _pixelHeight;
 
         /// <summary>Linke obere Ecke des virtuellen Desktops in physischen Pixeln.</summary>
         internal NativeMethods.POINT Origin { get; private set; }
@@ -190,13 +187,6 @@ namespace Blockx.Services
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(visual);
             bitmap.Freeze();
-
-            // Pixel für die Farbanpassung der Blöcke einmal auslesen (Viertelgröße, ca. 1 MB)
-            var pixels = new byte[width * height * 4];
-            bitmap.CopyPixels(pixels, width * 4, 0);
-            _pixels = pixels;
-            _pixelWidth = width;
-            _pixelHeight = height;
 
             Image = bitmap;
             _signature = signature;
@@ -344,9 +334,11 @@ namespace Blockx.Services
         /// </summary>
         internal Color? AverageColor(NativeMethods.RECT rect)
         {
-            var pixels = _pixels;
-            int w = _pixelWidth, h = _pixelHeight;
-            if (pixels == null || w <= 0 || h <= 0)
+            var source = Image;
+            if (source == null)
+                return null;
+            int w = source.PixelWidth, h = source.PixelHeight;
+            if (w <= 0 || h <= 0)
                 return null;
 
             int x0 = Math.Clamp((int)((rect.Left - Origin.X) * Scale), 0, w);
@@ -356,13 +348,18 @@ namespace Blockx.Services
             if (x1 <= x0 || y1 <= y0)
                 return null;
 
+            // nur der Ausschnitt wird gelesen (nicht das ganze Bild dauerhaft im Speicher gehalten)
+            int areaW = x1 - x0, areaH = y1 - y0;
+            var pixels = new byte[areaW * areaH * 4];
+            source.CopyPixels(new Int32Rect(x0, y0, areaW, areaH), pixels, areaW * 4, 0);
+
             // höchstens einige tausend Stichproben – schnell genug für jede Mausbewegung
-            int step = Math.Max(1, (int)Math.Sqrt((x1 - x0) * (double)(y1 - y0) / 4000.0));
+            int step = Math.Max(1, (int)Math.Sqrt(areaW * (double)areaH / 4000.0));
             long r = 0, g = 0, b = 0, n = 0;
-            for (int y = y0; y < y1; y += step)
+            for (int y = 0; y < areaH; y += step)
             {
-                int row = y * w * 4;
-                for (int x = x0; x < x1; x += step)
+                int row = y * areaW * 4;
+                for (int x = 0; x < areaW; x += step)
                 {
                     int i = row + x * 4; // Pbgra32: Blau, Grün, Rot, Alpha
                     b += pixels[i];
