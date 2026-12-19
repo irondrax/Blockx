@@ -32,6 +32,9 @@ namespace Blockx.Models
         /// <summary>Doppelklick auf eine freie Stelle des Desktops blendet alle Blöcke aus/ein.</summary>
         public bool HideOnDesktopDoubleClick { get; set; } = true;
 
+        /// <summary>Endungen von Programmen (.exe, .msi …) in den Blöcken nicht anzeigen.</summary>
+        public bool HideProgramExtensions { get; set; }
+
         /// <summary>
         /// Neue Dateien auf dem Desktop landen automatisch in diesem Tab (Id von <see cref="FenceTab"/>).
         /// null = nicht einsortieren.

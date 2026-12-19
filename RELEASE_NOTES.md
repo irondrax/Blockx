@@ -6,6 +6,9 @@
 - Rechtsklick auf einen Spaltenkopf → *Reihenfolge zurücksetzen* stellt die Standardreihenfolge wieder her.
 - Ein einfacher Klick auf den Spaltenkopf sortiert weiterhin nach dieser Spalte.
 
+**Namen**
+- Neue Einstellung *Endungen von Programmen ausblenden* (Einstellungen → Allgemein): In den Blöcken steht bei .exe, .msi, .bat, .com und .cmd nur der Name. Die Dateien bleiben unverändert.
+
 **Speicher**
 - Blockx gibt Speicher, den es nicht mehr braucht, schneller zurück: wenn Blöcke ausgeblendet werden oder der Privatmodus greift, im Leerlauf.
 - Das Hintergrundbild wird nicht mehr zusätzlich dauerhaft im Speicher gehalten.

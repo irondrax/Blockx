@@ -132,6 +132,7 @@ namespace Blockx
             DispatcherUnhandledException += OnUnhandledException;
 
             Settings = SettingsStore.Load();
+            FenceItem.HideProgramExtensions = Settings.HideProgramExtensions;
 
             // Nach einem Absturz: versteckte Desktop-Symbole wiederherstellen
             if (Settings.DesktopIconsHiddenByBlockx)
@@ -786,6 +787,18 @@ namespace Blockx
         }
 
         /// <summary>Privatmodus ein-/ausschalten (Einstellungen oder Tray).</summary>
+        /// <summary>Programmendungen in den Blöcken ein- oder ausblenden; alle Blöcke zeigen danach die neuen Namen.</summary>
+        public void SetHideProgramExtensions(bool hide)
+        {
+            if (Settings.HideProgramExtensions == hide)
+                return;
+            Settings.HideProgramExtensions = hide;
+            FenceItem.HideProgramExtensions = hide;
+            SaveSettings();
+            foreach (var window in _windows)
+                window.ScheduleRefresh();
+        }
+
         public void SetPrivacyMode(bool enabled)
         {
             if (Settings.PrivacyMode == enabled)

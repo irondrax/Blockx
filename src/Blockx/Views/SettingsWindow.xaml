@@ -481,6 +481,21 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE8AC;" Style="{StaticResource CardIcon}" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="Endungen von Programmen ausblenden" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Bei .exe, .msi, .bat, .com und .cmd steht in den Blöcken nur der Name. Die Dateien bleiben unverändert." />
+                            </StackPanel>
+                            <CheckBox x:Name="ProgramExtensionsBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE72E;" Style="{StaticResource CardIcon}" />
                             <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                                 <TextBlock Text="Privatmodus für alle Blöcke" Style="{StaticResource CardTitle}" />
