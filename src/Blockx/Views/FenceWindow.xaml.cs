@@ -1189,6 +1189,7 @@ namespace Blockx.Views
             Resources["ItemFontSize"] = a.FontSize;
             Resources["ItemLineHeight"] = lineHeight;
             Resources["ItemTextMaxHeight"] = lineHeight * 2 + 1;
+            Resources["ItemTextMinHeight"] = lineHeight * 2; // immer zwei Zeilen, damit die Symbolreihen blockübergreifend fluchten
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;

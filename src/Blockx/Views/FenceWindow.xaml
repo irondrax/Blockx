@@ -181,6 +181,7 @@
                            TextWrapping="Wrap"
                            TextTrimming="CharacterEllipsis"
                            FontSize="{DynamicResource ItemFontSize}"
+                           MinHeight="{DynamicResource ItemTextMinHeight}"
                            MaxHeight="{DynamicResource ItemTextMaxHeight}"
                            LineHeight="{DynamicResource ItemLineHeight}"
                            LineStackingStrategy="BlockLineHeight"

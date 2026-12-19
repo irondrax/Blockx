@@ -482,6 +482,10 @@ installer/
     noch „bericht“, „setup.exe“ nur „setup“, und eine Verknüpfung „Spiel.lnk“ nur „Spiel“. Ordner bleiben
     unverändert, „.gitignore“ bleibt ganz. Ausschalten → Endungen sind wieder da. Die Suche findet weiterhin
     „bericht.pdf“ über „bericht“.
+61. Zwei Blöcke nebeneinander: einer mit kurzen Namen („Blockx“, „Shutdown“), einer mit langen („Clair Obscur
+    Expedition 33“). Die Symbolreihen liegen auf einer Linie. Schriftgröße in den Einstellungen ändern → die
+    Namen bleiben zweizeilig, die Reihen fluchten weiter. Detailansicht und Liste bleiben unverändert.
+
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
 <kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.
