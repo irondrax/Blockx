@@ -14,11 +14,9 @@ namespace Blockx.Views
     /// <summary>Eine Datei oder ein Ordner, der in einem Block angezeigt wird.</summary>
     public sealed class FenceItem : INotifyPropertyChanged
     {
-        private static readonly string[] HiddenExtensions = { ".lnk", ".url", ".pif", ".appref-ms" };
-        private static readonly string[] ProgramExtensions = { ".exe", ".com", ".bat", ".cmd", ".msi" };
 
-        /// <summary>Programmendungen ausblenden (Einstellung). Gilt für Blöcke, die danach neu aufgebaut werden.</summary>
-        public static bool HideProgramExtensions { get; set; }
+        /// <summary>Dateiendungen in den Blöcken ausblenden (Einstellung).</summary>
+        public static bool HideFileExtensions { get; set; }
         private static readonly Dictionary<string, string> TypeNames = new(StringComparer.OrdinalIgnoreCase);
 
         private ImageSource? _icon;
@@ -32,11 +30,7 @@ namespace Blockx.Views
             Modified = modified;
             Created = created;
             Extension = isDirectory ? "" : System.IO.Path.GetExtension(fileName).ToLowerInvariant();
-            bool hideExtension = HiddenExtensions.Contains(Extension)
-                                 || (HideProgramExtensions && ProgramExtensions.Contains(Extension));
-            DisplayName = !isDirectory && hideExtension
-                ? System.IO.Path.GetFileNameWithoutExtension(fileName)
-                : fileName;
+            DisplayName = ItemName.Display(fileName, isDirectory, HideFileExtensions);
         }
 
         public string Path { get; }

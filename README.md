@@ -71,7 +71,7 @@ angezeigt und lässt sich scrollen.
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
-- **Endungen ausblenden**: Einstellungen → *Allgemein* → *Endungen von Programmen ausblenden* – dann zeigen die Blöcke bei .exe, .msi, .bat, .com und .cmd nur den Namen.
+- **Endungen ausblenden**: Einstellungen → *Allgemein* → *Dateiendungen in Blöcken ausblenden* – dann zeigen die Blöcke bei allen Dateien (auch Verknüpfungen) nur den Namen, z. B. „bericht“ statt „bericht.pdf“. Ordner bleiben unverändert.
 - **Suchen im Block**: <kbd>Strg</kbd> + <kbd>F</kbd> oder Rechtsklick → *Suchen…* öffnet oben im Block ein
   Suchfeld. Schon beim Tippen bleiben nur passende Dateien stehen (Groß-/Kleinschreibung und Umlaute egal,
   mehrere Wörter in beliebiger Reihenfolge). <kbd>Enter</kbd> öffnet den Treffer, <kbd>Esc</kbd> zeigt wieder alles.
@@ -478,9 +478,10 @@ installer/
 59. Speicher: Nach einer Stunde Nutzung mit mehreren Blöcken in `error.log` die Zeilen „Speicher: …“ vergleichen.
     Blöcke ausblenden (Tray → *Ausblenden*) und einige Sekunden warten, dann Privatmodus einschalten: Der
     Arbeitsspeicher im Task-Manager sollte danach sinken, ohne dass Blöcke oder Symbole langsamer werden.
-60. Einstellungen → *Allgemein* → *Endungen von Programmen ausblenden* an: In einem Block zeigt „setup.exe“ nur noch
-    „setup“, Dateien wie „bericht.pdf“ bleiben unverändert. Ausschalten → Endung ist wieder da. Die Suche findet
-    weiterhin „setup.exe“ über „setup“.
+60. Einstellungen → *Allgemein* → *Dateiendungen in Blöcken ausblenden* an: In einem Block zeigt „bericht.pdf“ nur
+    noch „bericht“, „setup.exe“ nur „setup“, und eine Verknüpfung „Spiel.lnk“ nur „Spiel“. Ordner bleiben
+    unverändert, „.gitignore“ bleibt ganz. Ausschalten → Endungen sind wieder da. Die Suche findet weiterhin
+    „bericht.pdf“ über „bericht“.
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
 <kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.

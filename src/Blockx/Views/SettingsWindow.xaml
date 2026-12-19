@@ -483,10 +483,10 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE8AC;" Style="{StaticResource CardIcon}" />
                             <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
-                                <TextBlock Text="Endungen von Programmen ausblenden" Style="{StaticResource CardTitle}" />
-                                <TextBlock Style="{StaticResource Hint}" Text="Bei .exe, .msi, .bat, .com und .cmd steht in den Blöcken nur der Name. Die Dateien bleiben unverändert." />
+                                <TextBlock Text="Dateiendungen in Blöcken ausblenden" Style="{StaticResource CardTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Bei allen Dateien steht in den Blöcken nur der Name, z. B. „bericht“ statt „bericht.pdf“. Ordner bleiben unverändert. Die Suche findet weiterhin über den vollen Dateinamen." />
                             </StackPanel>
-                            <CheckBox x:Name="ProgramExtensionsBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
+                            <CheckBox x:Name="FileExtensionsBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
                         </Grid>
                     </Border>
                     <Border Style="{StaticResource Card}">

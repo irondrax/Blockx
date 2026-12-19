@@ -1,5 +1,6 @@
-**Neu in Blockx 1.7.4: Endungen von Programmen ausblenden**
+**Neu in Blockx 1.7.5: Alle Dateiendungen ausblenden**
 
 **Namen**
-- Neue Einstellung *Endungen von Programmen ausblenden* (Einstellungen → Allgemein): In den Blöcken steht bei .exe, .msi, .bat, .com und .cmd nur der Name. Die Dateien bleiben unverändert.
-- Die Suche findet weiterhin „setup.exe“, auch wenn du nur „setup“ eintippst.
+- Neue Einstellung *Dateiendungen in Blöcken ausblenden* (Einstellungen → Allgemein): In den Blöcken steht bei allen Dateien nur der Name, z. B. „bericht“ statt „bericht.pdf“. Das gilt auch für Verknüpfungen. Ordner bleiben unverändert.
+- Die Dateien selbst bleiben unverändert, und die Suche findet weiterhin über den vollen Dateinamen.
+- Ersetzt den Schalter aus 1.7.4 nahtlos: eine bereits eingeschaltete Einstellung bleibt eingeschaltet.

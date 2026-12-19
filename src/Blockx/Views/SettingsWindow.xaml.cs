@@ -173,7 +173,7 @@ namespace Blockx.Views
         {
             LoadAutostart();
             DoubleClickBox.IsChecked = _app.Settings.HideOnDesktopDoubleClick;
-            ProgramExtensionsBox.IsChecked = _app.Settings.HideProgramExtensions;
+            FileExtensionsBox.IsChecked = _app.Settings.HideFileExtensions;
             SnapBox.IsChecked = _app.Settings.SnapBlocks;
             SnapSizeBox.IsChecked = _app.Settings.SnapSizeToItems;
             PrivacyBox.IsChecked = _app.Settings.PrivacyMode;
@@ -414,7 +414,7 @@ namespace Blockx.Views
             var settings = _app.Settings;
             settings.Appearance = _current.Normalized();
             settings.HideOnDesktopDoubleClick = DoubleClickBox.IsChecked == true;
-            _app.SetHideProgramExtensions(ProgramExtensionsBox.IsChecked == true);
+            _app.SetHideFileExtensions(FileExtensionsBox.IsChecked == true);
             _app.UpdateDesktopHook();
             settings.SnapBlocks = SnapBox.IsChecked == true;
             settings.SnapSizeToItems = SnapSizeBox.IsChecked == true;
