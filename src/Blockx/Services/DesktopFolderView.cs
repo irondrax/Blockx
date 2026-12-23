@@ -194,9 +194,18 @@ namespace Blockx.Services
         /// Setzt Desktop-Symbole an Bildschirmpositionen (physische Pixel).
         /// </summary>
         /// <param name="centerOnPoint">true: das Symbol wird auf den Punkt zentriert, sonst ist der Punkt die linke obere Ecke.</param>
-        /// <returns>Anzahl der Symbole, die gefunden und gesetzt wurden.</returns>
-        internal static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint) =>
-            PositionItems(placements, centerOnPoint, recheck: false);
+        /// <param name="reportMissing">
+        /// Symbole melden, die in der Desktop-Ansicht fehlen. false, solange noch ein Versuch folgt –
+        /// neue Dateien erscheinen dort oft erst nach ein paar Sekunden.
+        /// </param>
+        /// <param name="optional">
+        /// Versteckte Dateien: Je nach Explorer-Einstellung zeigt der Desktop sie gar nicht. Sind sie da, werden sie
+        /// gesetzt; fehlen sie, gelten sie als erledigt.
+        /// </param>
+        /// <returns>Anzahl der erledigten Symbole (gesetzt oder zu Recht nicht vorhanden).</returns>
+        internal static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint,
+            bool reportMissing = true, IReadOnlySet<string>? optional = null) =>
+            PositionItems(placements, centerOnPoint, recheck: false, reportMissing, optional);
 
         /// <summary>Ein Symbol, das an einen Platz soll.</summary>
         private sealed record Placement(string Path, IntPtr Pidl, int ViewIndex, NativeMethods.POINT Screen, NativeMethods.POINT View)
@@ -204,7 +213,8 @@ namespace Blockx.Services
             public int ListIndex { get; set; } = -1;
         }
 
-        private static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint, bool recheck)
+        private static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint, bool recheck,
+            bool reportMissing, IReadOnlySet<string>? optional = null)
         {
             if (placements.Count == 0)
                 return 0;
@@ -259,11 +269,15 @@ namespace Blockx.Services
 
                 var items = new List<Placement>();
                 var missing = new List<string>();
+                int absent = 0; // versteckte Dateien, die der Desktop nicht zeigt
                 foreach (var (path, screenPoint) in placements)
                 {
                     if (!byPath.TryGetValue(path, out var found))
                     {
-                        missing.Add(path);
+                        if (optional?.Contains(path) == true)
+                            absent++;
+                        else
+                            missing.Add(path);
                         continue;
                     }
                     var pt = screenPoint;
@@ -281,14 +295,14 @@ namespace Blockx.Services
                 {
                     // Noch nicht mit einer womöglich falschen Umrechnung schieben – nach der Messung
                     // werden die Symbole gesetzt (Ereignis Calibrated)
-                    return items.Count;
+                    return items.Count + absent;
                 }
 
                 if (items.Count == 0)
                 {
-                    if (missing.Count > 0)
+                    if (missing.Count > 0 && reportMissing)
                         Problem($"Desktop-Symbole nicht in der Desktop-Ansicht gefunden ({count} Symbole dort): {string.Join(", ", missing.Take(5))}");
-                    return 0;
+                    return absent;
                 }
 
                 // 1. über die Desktop-Ansicht von Windows – so merkt sich Windows die Plätze auch
@@ -319,11 +333,11 @@ namespace Blockx.Services
 
                 if (failed.Count > 0)
                     Problem($"{failed.Count} von {items.Count} Desktop-Symbolen ließen sich nicht verschieben (Rückgabe 0x{hr:X8}). {DpiInfo(listView)}");
-                else if (missing.Count > 0)
+                else if (missing.Count > 0 && reportMissing)
                     Problem($"Desktop-Symbole nicht in der Desktop-Ansicht gefunden ({count} Symbole dort): {string.Join(", ", missing.Take(5))}");
                 else
                     LastProblem = null;
-                return items.Count - failed.Count;
+                return items.Count - failed.Count + absent;
             }
             catch (Exception ex)
             {
@@ -450,7 +464,7 @@ namespace Blockx.Services
                     _recheckTimer.Stop();
                     var again = _recheck.Select(kv => (kv.Key, kv.Value)).ToList();
                     _recheck.Clear();
-                    PositionItems(again, centerOnPoint: false, recheck: true);
+                    PositionItems(again, centerOnPoint: false, recheck: true, reportMissing: false);
                 };
             }
             _recheckTimer.Stop();
@@ -639,7 +653,7 @@ namespace Blockx.Services
             {
                 var deferred = _deferred.Select(kv => (kv.Key, kv.Value)).ToList();
                 _deferred.Clear();
-                PositionItems(deferred, centerOnPoint: false);
+                PositionItems(deferred, centerOnPoint: false, reportMissing: false); // danach ordnet Calibrated ohnehin neu an
             }
             Calibrated?.Invoke();
         }

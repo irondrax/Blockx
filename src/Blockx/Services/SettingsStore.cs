@@ -15,6 +15,9 @@ namespace Blockx.Services
 
         private static readonly string SettingsFile = Path.Combine(DataDirectory, "settings.json");
 
+        /// <summary>Ordner der Layout-Snapshots.</summary>
+        public static readonly string SnapshotDirectory = Path.Combine(DataDirectory, "Snapshots");
+
         internal static readonly JsonSerializerOptions Options = new()
         {
             WriteIndented = true,
@@ -26,22 +29,22 @@ namespace Blockx.Services
 
         public static AppSettings Load()
         {
-            try
+            var (state, settings, error) = SettingsReader.Read<AppSettings>(SettingsFile, Options, TimeSpan.FromSeconds(2));
+            if (settings != null)
+                return settings;
+
+            settings = new AppSettings();
+            if (state == SettingsReader.State.Unreadable)
             {
-                if (File.Exists(SettingsFile))
-                {
-                    var json = File.ReadAllText(SettingsFile);
-                    var settings = JsonSerializer.Deserialize<AppSettings>(json, Options);
-                    if (settings != null)
-                        return settings;
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error("Einstellungen konnten nicht geladen werden", ex);
+                // Nicht mit leeren Einstellungen weitermachen: die Blöcke aus dem neuesten Snapshot übernehmen
+                Log.Error("Einstellungen konnten nicht geladen werden", error);
                 TryBackupBrokenFile();
+                settings.Fences = SettingsReader.NewestFences(SnapshotDirectory, Options);
+                Log.Info(settings.Fences.Count > 0
+                    ? $"{settings.Fences.Count} Blöcke aus dem neuesten Snapshot übernommen."
+                    : "Kein Snapshot vorhanden – Blockx beginnt mit leeren Einstellungen.");
             }
-            return new AppSettings();
+            return settings;
         }
 
         /// <summary>Speichert sofort.</summary>

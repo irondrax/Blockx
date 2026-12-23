@@ -36,6 +36,7 @@ namespace Blockx
     {
         private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(160));
         private const int MaxLayoutRetries = 4;
+        private static readonly TimeSpan LayoutDelay = TimeSpan.FromMilliseconds(400);
 
         private readonly List<FenceWindow> _windows = new();
         private Mutex? _singleInstance;
@@ -78,7 +79,7 @@ namespace Blockx
 
         /// <summary>Gespeicherte Layouts (Einstellungen → Layouts).</summary>
         public LayoutSnapshots Snapshots { get; } =
-            new(Path.Combine(SettingsStore.DataDirectory, "Snapshots"), SettingsStore.Options);
+            new(SettingsStore.SnapshotDirectory, SettingsStore.Options);
 
         /// <summary>Alle offenen Blöcke.</summary>
         public IReadOnlyList<FenceWindow> Blocks => _windows;
@@ -177,7 +178,7 @@ namespace Blockx
                 _startupReport = new StartupReport(autostarted, startTick, settingsTime, firstBlockTime,
                     blocksTime - firstBlockTime, Math.Max(0, opened - 1), refreshBefore, _windows, Dispatcher);
 
-            _layoutTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _layoutTimer = new DispatcherTimer { Interval = LayoutDelay };
             _layoutTimer.Tick += (_, _) =>
             {
                 _layoutTimer.Stop();
@@ -564,7 +565,6 @@ namespace Blockx
                 FindOwner(ShellItems.RecycleBin)?.ScheduleRefresh();
         }
 
-        /// <summary>Einmalig (nicht periodisch) aufräumen, sobald Blockx ruhig ist.</summary>
         /// <summary>Speicherstand ins Protokoll (zum Nachvollziehen, was Blockx belegt).</summary>
         private void LogMemory()
         {
@@ -581,6 +581,7 @@ namespace Blockx
             }
         }
 
+        /// <summary>Einmalig (nicht periodisch) aufräumen, sobald Blockx ruhig ist.</summary>
         private void ScheduleMemoryTrim(TimeSpan delay)
         {
             if (_trimTimer == null)
@@ -644,6 +645,7 @@ namespace Blockx
             _snapshotTimer?.Stop();
             _updateTimer?.Stop();
             _trimTimer?.Stop();
+            _memoryTimer?.Stop();
             _newItemsTimer?.Stop();
             _recycleBinTimer?.Stop();
             _hook?.Dispose();
@@ -786,8 +788,7 @@ namespace Blockx
             Shutdown();
         }
 
-        /// <summary>Privatmodus ein-/ausschalten (Einstellungen oder Tray).</summary>
-        /// <summary>Programmendungen in den Blöcken ein- oder ausblenden; alle Blöcke zeigen danach die neuen Namen.</summary>
+        /// <summary>Dateiendungen in den Blöcken ein- oder ausblenden; alle Blöcke zeigen danach die neuen Namen.</summary>
         public void SetHideFileExtensions(bool hide)
         {
             if (Settings.HideFileExtensions == hide)
@@ -799,6 +800,7 @@ namespace Blockx
                 window.ScheduleRefresh();
         }
 
+        /// <summary>Privatmodus ein-/ausschalten (Einstellungen oder Tray).</summary>
         public void SetPrivacyMode(bool enabled)
         {
             if (Settings.PrivacyMode == enabled)
@@ -810,8 +812,6 @@ namespace Blockx
                 window.UpdatePrivacy();
                 window.UpdateTitle(); // Ordnerpfade in Tooltips verbergen/zeigen
             }
-            if (enabled)
-                ScheduleMemoryTrim(TimeSpan.FromSeconds(10)); // verborgene Inhalte: Speicher im Leerlauf freigeben
         }
 
         /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>
@@ -975,7 +975,7 @@ namespace Blockx
             {
                 tab.Items = tab.IsPortal
                     ? new List<string>() // Ordner-Tabs zeigen ihren Ordner, keine Desktop-Dateien
-                    : tab.Items.Where(p => DesktopFiles.Exists(p) && seen.Add(p)).ToList();
+                    : tab.Items.Where(p => !DesktopFiles.IsGone(p) && seen.Add(p)).ToList();
             }
         }
 
@@ -1307,7 +1307,7 @@ namespace Blockx
             {
                 int removed = 0;
                 foreach (var tab in window.Config.Tabs)
-                    removed += tab.Items.RemoveAll(p => !DesktopFiles.Exists(p));
+                    removed += tab.Items.RemoveAll(DesktopFiles.IsGone);
                 if (removed > 0)
                 {
                     changed = true;
@@ -1465,6 +1465,8 @@ namespace Blockx
         public void ScheduleLayout()
         {
             _layoutRetries = 0;
+            if (_layoutTimer != null)
+                _layoutTimer.Interval = LayoutDelay;
             RestartTimer(_layoutTimer);
         }
 
@@ -1476,6 +1478,7 @@ namespace Blockx
 
                 var spacing = DesktopFolderView.GetSpacing();
                 var placements = new List<(string, NativeMethods.POINT)>();
+                var hiddenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var window in _windows)
                 {
                     if (_hiddenMoving.Contains(window))
@@ -1488,14 +1491,22 @@ namespace Blockx
                     var paths = window.Config.Tabs.SelectMany(t => t.Items).Where(DesktopFiles.Exists).ToList();
                     var slots = IconSlots.Behind(rect.Left, rect.Top, rect.Right, rect.Bottom, spacing.X, spacing.Y, paths.Count);
                     for (int i = 0; i < paths.Count; i++)
+                    {
                         placements.Add((paths[i], new NativeMethods.POINT { X = slots[i].X, Y = slots[i].Y }));
+                        if (!ShellItems.IsVirtual(paths[i]) && IsHiddenOrSystem(paths[i]))
+                            hiddenFiles.Add(paths[i]);
+                    }
                 }
 
-                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: false);
+                bool lastAttempt = _layoutRetries >= MaxLayoutRetries;
+                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: false, reportMissing: lastAttempt, hiddenFiles);
 
-                // Neue Dateien erscheinen manchmal erst mit Verzögerung in der Desktop-Ansicht
-                if (placed < placements.Count && _layoutRetries < MaxLayoutRetries)
+                // Neue Dateien erscheinen manchmal erst mit Verzögerung in der Desktop-Ansicht –
+                // mit wachsendem Abstand erneut versuchen (0,4 / 0,8 / 1,6 / 3,2 s)
+                if (placed < placements.Count && !lastAttempt)
                 {
+                    if (_layoutTimer != null)
+                        _layoutTimer.Interval = LayoutDelay * (1 << _layoutRetries);
                     _layoutRetries++;
                     _layoutTimer?.Start();
                 }
@@ -1930,6 +1941,8 @@ namespace Blockx
         public void ToggleAll()
         {
             IsHidden = !IsHidden;
+            if (!IsHidden)
+                _trimTimer?.Stop(); // wieder in Gebrauch: jetzt keinen Speicher freigeben, das würde stocken
 
             foreach (var window in _windows)
             {

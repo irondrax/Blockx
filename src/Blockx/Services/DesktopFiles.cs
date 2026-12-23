@@ -61,6 +61,15 @@ namespace Blockx.Services
         public static bool Exists(string path) =>
             ShellItems.IsVirtual(path) ? ShellItems.IsShownOnDesktop(path) : File.Exists(path) || Directory.Exists(path);
 
+        /// <summary>
+        /// Gibt es die Datei wirklich nicht mehr? Ist schon ihr Ordner nicht erreichbar (Desktop auf einem
+        /// Netzlaufwerk, noch nicht bereit), ist das offen – dann behält sie ihren Platz im Block.
+        /// </summary>
+        public static bool IsGone(string path) =>
+            !Exists(path)
+            && (ShellItems.IsVirtual(path)
+                || Directory.Exists(Path.GetDirectoryName(path.TrimEnd(Path.DirectorySeparatorChar))));
+
         private void Watch(string folder)
         {
             try

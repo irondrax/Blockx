@@ -71,7 +71,7 @@ angezeigt und lässt sich scrollen.
   so lässt sich alles rückgängig machen. Aufbewahrt werden 30 tägliche und 20 weitere Snapshots.
 - **Farbe vom Hintergrundbild**: Einstellungen → *Design* → *Farbe an das Hintergrundbild anpassen* – jeder
   Block nimmt die Farbe des Bildausschnitts hinter sich an und passt sie beim Verschieben an.
-- **Endungen ausblenden**: Einstellungen → *Allgemein* → *Dateiendungen in Blöcken ausblenden* – dann zeigen die Blöcke bei allen Dateien (auch Verknüpfungen) nur den Namen, z. B. „bericht“ statt „bericht.pdf“. Ordner bleiben unverändert.
+- **Endungen ausblenden**: Einstellungen → *Allgemein* → *Dateiendungen in Blöcken ausblenden* – dann zeigen die Blöcke bei allen Dateien nur den Namen, z. B. „bericht“ statt „bericht.pdf“. Ordner bleiben unverändert, Verknüpfungen (`.lnk`, `.url`) stehen immer ohne Endung da.
 - **Suchen im Block**: <kbd>Strg</kbd> + <kbd>F</kbd> oder Rechtsklick → *Suchen…* öffnet oben im Block ein
   Suchfeld. Schon beim Tippen bleiben nur passende Dateien stehen (Groß-/Kleinschreibung und Umlaute egal,
   mehrere Wörter in beliebiger Reihenfolge). <kbd>Enter</kbd> öffnet den Treffer, <kbd>Esc</kbd> zeigt wieder alles.
@@ -476,15 +476,21 @@ installer/
     Reihenfolge bleibt; ein anderer Tab hat seine eigene. *Spalten* → *Erstellungsdatum* einblenden → kommt ans
     Ende, die eigene Reihenfolge bleibt. *Spalten* → *Reihenfolge zurücksetzen* → Standardreihenfolge.
 59. Speicher: Nach einer Stunde Nutzung mit mehreren Blöcken in `error.log` die Zeilen „Speicher: …“ vergleichen.
-    Blöcke ausblenden (Tray → *Ausblenden*) und einige Sekunden warten, dann Privatmodus einschalten: Der
-    Arbeitsspeicher im Task-Manager sollte danach sinken, ohne dass Blöcke oder Symbole langsamer werden.
+    Blöcke ausblenden (Tray → *Ausblenden*) und einige Sekunden warten: Der Arbeitsspeicher im Task-Manager
+    sollte danach sinken. Ausblenden und sofort wieder einblenden → nichts stockt.
 60. Einstellungen → *Allgemein* → *Dateiendungen in Blöcken ausblenden* an: In einem Block zeigt „bericht.pdf“ nur
     noch „bericht“, „setup.exe“ nur „setup“, und eine Verknüpfung „Spiel.lnk“ nur „Spiel“. Ordner bleiben
-    unverändert, „.gitignore“ bleibt ganz. Ausschalten → Endungen sind wieder da. Die Suche findet weiterhin
+    unverändert, „.gitignore“ bleibt ganz. Ausschalten → Endungen sind wieder da, nur
+    „Spiel“ (Verknüpfung) bleibt ohne „.lnk“. Die Suche findet weiterhin
     „bericht.pdf“ über „bericht“.
 61. Zwei Blöcke nebeneinander: einer mit kurzen Namen („Blockx“, „Shutdown“), einer mit langen („Clair Obscur
     Expedition 33“). Die Symbolreihen liegen auf einer Linie. Schriftgröße in den Einstellungen ändern → die
     Namen bleiben zweizeilig, die Reihen fluchten weiter. Detailansicht und Liste bleiben unverändert.
+62. <kbd>Strg</kbd> + <kbd>F</kbd> im Block, Rechtsklick ins Suchfeld → das Menü (Kopieren, Einfügen) bleibt offen, auch
+    wenn die Maus sich bewegt. Privatmodus an, Suche offen lassen und in ein anderes Fenster klicken → die Dateien
+    sind verdeckt; zurück ins Suchfeld klicken → wieder zu sehen. Eine neue Datei in einen Block einsortieren
+    lassen → ihr Symbol verschwindet hinter dem Block, in `error.log` steht keine Zeile „nicht in der
+    Desktop-Ansicht gefunden“.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

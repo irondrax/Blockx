@@ -234,7 +234,7 @@ namespace Blockx.Views
         /// <summary>Privatmodus: Inhalte zeigen, solange die Maus über dem Block ist (oder ein Menü offen ist).</summary>
         public void UpdatePrivacy()
         {
-            bool reveal = IsMouseOver || _menuOpen || SearchActive || _dragHover || _isDraggingOut
+            bool reveal = IsMouseOver || _menuOpen || (SearchActive && IsActive) || _dragHover || _isDraggingOut
                 || _movePending || _moveActive || _userMoving;
             ContentHidden = IsPrivate && !reveal;
         }
@@ -368,7 +368,7 @@ namespace Blockx.Views
             switch (msg)
             {
                 case NativeMethods.WM_MOUSEMOVE:
-                    // Win32 meldet Bewegungen auch dann, wenn WPFs Mauszustand hängt
+                    // Win32 meldet Bewegungen auch dann, wenn WPFs Mauszustand hängt –
                     // erst prüfen, wenn WPF die Bewegung selbst verarbeitet hat
                     if (((long)wParam & (NativeMethods.MK_LBUTTON | NativeMethods.MK_RBUTTON)) == 0
                         && (DateTime.UtcNow - _lastInputCheck).TotalMilliseconds >= 250)
@@ -843,6 +843,7 @@ namespace Blockx.Views
 
         private DateTime _lastInputCheck;
         private DateTime _lastStuckLog;
+        private bool _hoverLost;
 
         /// <summary>
         /// Prüft bei Mausbewegungen ohne gedrückte Taste, ob WPFs Mauszustand hängt: Maus noch eingefangen,
@@ -881,8 +882,13 @@ namespace Blockx.Views
                 {
                     var over = Mouse.DirectlyOver as DependencyObject;
                     // WPF hat die Bewegung schon verarbeitet: zeigt es trotzdem nicht auf diesen Block, hängt es
-                    if (IsMouseOverHwnd() && (over == null || !IsInThisWindow(over)))
+                    bool lost = IsMouseOverHwnd() && (over == null || !IsInThisWindow(over));
+                    if (lost)
+                        Mouse.Synchronize();
+                    // einmal kann ein Zufall sein (Maus gerade erst im Block) – erst beim zweiten Mal melden
+                    if (lost && _hoverLost)
                         problems.Add("Maus laut WPF über " + (over == null ? "nichts" : Describe(over)));
+                    _hoverLost = lost;
                 }
             }
             catch (Exception ex)
@@ -897,14 +903,13 @@ namespace Blockx.Views
             if ((DateTime.UtcNow - _lastStuckLog).TotalMinutes >= 1)
             {
                 _lastStuckLog = DateTime.UtcNow;
-                Log.Info($"Maus hing im Block {Config.DisplayName}: {string.Join("; ", problems)} – gelöst.");
+                Log.Info($"Maus hing im Block {Config.DisplayName}: {string.Join("; ", problems)} – zurückgesetzt.");
             }
         }
 
-        /// <summary>Liegt der Mauszeiger wirklich über diesem Fenster (laut Windows)?</summary>
+        /// <summary>Liegt der Mauszeiger wirklich über diesem Fenster – und kein anderes darüber (laut Windows)?</summary>
         private bool IsMouseOverHwnd() =>
-            NativeMethods.GetCursorPos(out var p) && NativeMethods.GetWindowRect(_hwnd, out var r)
-            && p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
+            _hwnd != IntPtr.Zero && NativeMethods.GetCursorPos(out var p) && NativeMethods.WindowFromPoint(p) == _hwnd;
 
         private bool IsInThisWindow(DependencyObject element)
         {
@@ -949,6 +954,8 @@ namespace Blockx.Views
                 var target = popup.PlacementTarget ?? popup.Parent as DependencyObject ?? popup;
                 if (!IsInThisWindow(target))
                     continue;
+                if (target is TextBox)
+                    continue; // Menü des Such- oder Umbenennen-Felds (Kopieren, Einfügen) – gewollt offen
                 var child = popup.Child?.GetType().Name ?? "Popup";
                 if ((popup.Child ?? popup.TemplatedParent) is ContextMenu menu)
                 {
@@ -1431,7 +1438,7 @@ namespace Blockx.Views
         //  Spalten der Detailansicht: Auswahl und Breiten je Tab
         // ---------------------------------------------------------------------
 
-        /// <summary>Baut die Spalten des Tabs: gewählte Spalten in fester Reihenfolge, gespeicherte Breiten.</summary>
+        /// <summary>Baut die Spalten des Tabs: gewählte Spalten in der gespeicherten Reihenfolge und Breite.</summary>
         private void BuildDetailColumns()
         {
             var columns = DetailsView.Columns;
@@ -1447,23 +1454,23 @@ namespace Blockx.Views
             _buildingColumns = true;
             try
             {
-            columns.Clear();
-            _columnInfo.Clear();
-            foreach (var kind in Tab.EffectiveColumns())
-            {
-                var info = DetailColumns.First(c => c.Column == kind);
-                double width = Tab.ColumnWidths != null && Tab.ColumnWidths.TryGetValue(kind, out var saved) && saved >= 16
-                    ? saved
-                    : info.DefaultWidth;
-                var column = new GridViewColumn
+                columns.Clear();
+                _columnInfo.Clear();
+                foreach (var kind in Tab.EffectiveColumns())
                 {
-                    Header = info.Title,
-                    Width = width,
-                    CellTemplate = (DataTemplate)FindResource(info.Template)
-                };
-                _columnInfo[column] = info;
-                columns.Add(column);
-            }
+                    var info = DetailColumns.First(c => c.Column == kind);
+                    double width = Tab.ColumnWidths != null && Tab.ColumnWidths.TryGetValue(kind, out var saved) && saved >= 16
+                        ? saved
+                        : info.DefaultWidth;
+                    var column = new GridViewColumn
+                    {
+                        Header = info.Title,
+                        Width = width,
+                        CellTemplate = (DataTemplate)FindResource(info.Template)
+                    };
+                    _columnInfo[column] = info;
+                    columns.Add(column);
+                }
             }
             finally
             {
@@ -2056,8 +2063,8 @@ namespace Blockx.Views
         public void OpenSearch()
         {
             SearchBar.Visibility = Visibility.Visible;
-            UpdatePrivacy();
             Activate();
+            UpdatePrivacy();
             SearchBox.Focus();
             SearchBox.SelectAll();
         }
@@ -2170,6 +2177,12 @@ namespace Blockx.Views
 
         private void OpenFolderButton_Click(object sender, RoutedEventArgs e) => OpenFolder();
 
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            SchedulePrivacyUpdate(); // zurück in der offenen Suche: Dateien wieder zeigen
+        }
+
         /// <summary>
         /// Klick auf den Desktop, in einen anderen Block oder in ein anderes Fenster: Auswahl aufheben –
         /// wie bei den Desktop-Symbolen. Nicht, solange ein Menü dieses Blocks offen ist oder gezogen wird.
@@ -2177,6 +2190,7 @@ namespace Blockx.Views
         protected override void OnDeactivated(EventArgs e)
         {
             base.OnDeactivated(e);
+            SchedulePrivacyUpdate(); // offene Suche zählt nur, solange der Block aktiv ist
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (IsActive || _menuOpen || _isDraggingOut || _lassoPending)

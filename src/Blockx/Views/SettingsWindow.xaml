@@ -500,7 +500,7 @@
                             <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                                 <TextBlock Text="Privatmodus für alle Blöcke" Style="{StaticResource CardTitle}" />
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen; fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus. Einzelne Blöcke: Rechtsklick → Privatmodus." />
+                                           Text="Statt der Dateien sind nur neutrale Platzhalter zu sehen; fährst du mit der Maus über einen Block, erscheinen seine Dateien. Schnell umschalten: Tray-Menü → Privatmodus. Einzelne Blöcke: Rechtsklick → Ansicht → Privatmodus." />
                             </StackPanel>
                             <CheckBox x:Name="PrivacyBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" Click="AnySettingChanged" />
                         </Grid>

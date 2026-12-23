@@ -14,9 +14,9 @@ namespace Blockx.Views
     /// <summary>Eine Datei oder ein Ordner, der in einem Block angezeigt wird.</summary>
     public sealed class FenceItem : INotifyPropertyChanged
     {
-
         /// <summary>Dateiendungen in den Blöcken ausblenden (Einstellung).</summary>
         public static bool HideFileExtensions { get; set; }
+
         private static readonly Dictionary<string, string> TypeNames = new(StringComparer.OrdinalIgnoreCase);
 
         private ImageSource? _icon;

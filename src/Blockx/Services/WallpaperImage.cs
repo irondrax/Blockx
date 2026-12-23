@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -45,7 +46,6 @@ namespace Blockx.Services
 
         /// <summary>Das Bild (eingefroren, darf von allen Fenstern genutzt werden).</summary>
         public BitmapSource? Image { get; private set; }
-
 
         /// <summary>Linke obere Ecke des virtuellen Desktops in physischen Pixeln.</summary>
         internal NativeMethods.POINT Origin { get; private set; }
@@ -350,25 +350,33 @@ namespace Blockx.Services
 
             // nur der Ausschnitt wird gelesen (nicht das ganze Bild dauerhaft im Speicher gehalten)
             int areaW = x1 - x0, areaH = y1 - y0;
-            var pixels = new byte[areaW * areaH * 4];
-            source.CopyPixels(new Int32Rect(x0, y0, areaW, areaH), pixels, areaW * 4, 0);
-
-            // höchstens einige tausend Stichproben – schnell genug für jede Mausbewegung
-            int step = Math.Max(1, (int)Math.Sqrt(areaW * (double)areaH / 4000.0));
-            long r = 0, g = 0, b = 0, n = 0;
-            for (int y = 0; y < areaH; y += step)
+            // Puffer wiederverwenden: beim Verschieben eines Blocks läuft das mehrmals pro Sekunde
+            var pixels = ArrayPool<byte>.Shared.Rent(areaW * areaH * 4);
+            try
             {
-                int row = y * areaW * 4;
-                for (int x = 0; x < areaW; x += step)
+                source.CopyPixels(new Int32Rect(x0, y0, areaW, areaH), pixels, areaW * 4, 0);
+
+                // höchstens einige tausend Stichproben – schnell genug für jede Mausbewegung
+                int step = Math.Max(1, (int)Math.Sqrt(areaW * (double)areaH / 4000.0));
+                long r = 0, g = 0, b = 0, n = 0;
+                for (int y = 0; y < areaH; y += step)
                 {
-                    int i = row + x * 4; // Pbgra32: Blau, Grün, Rot, Alpha
-                    b += pixels[i];
-                    g += pixels[i + 1];
-                    r += pixels[i + 2];
-                    n++;
+                    int row = y * areaW * 4;
+                    for (int x = 0; x < areaW; x += step)
+                    {
+                        int i = row + x * 4; // Pbgra32: Blau, Grün, Rot, Alpha
+                        b += pixels[i];
+                        g += pixels[i + 1];
+                        r += pixels[i + 2];
+                        n++;
+                    }
                 }
+                return n == 0 ? null : Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
             }
-            return n == 0 ? null : Color.FromRgb((byte)(r / n), (byte)(g / n), (byte)(b / n));
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(pixels);
+            }
         }
 
         private static string? FirstExisting(List<(NativeMethods.RECT Rect, string? Path)> monitors)
