@@ -782,6 +782,8 @@ namespace Blockx.Views
         private void OpenReleasePage_Click(object sender, RoutedEventArgs e) =>
             OpenUrl(_app.AvailableUpdate?.PageUrl ?? Updater.ReleasesPage);
 
+        private void OpenProjectPage_Click(object sender, RoutedEventArgs e) => OpenUrl(Updater.ProjectPage);
+
         private static void OpenUrl(string url)
         {
             try

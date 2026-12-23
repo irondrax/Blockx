@@ -731,6 +731,9 @@
                                 <TextBlock x:Name="VersionText" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,8" />
                                 <TextBlock TextWrapping="Wrap"
                                            Text="Ordnet Desktop-Dateien in Blöcken – die Dateien bleiben dabei ganz normal auf dem Desktop." />
+                                <TextBlock Margin="0,8,0,0">
+                                    <Hyperlink Click="OpenProjectPage_Click" ToolTip="https://github.com/irondrax/Blockx">Blockx auf GitHub</Hyperlink>
+                                </TextBlock>
                             </StackPanel>
                         </Grid>
                     </Border>

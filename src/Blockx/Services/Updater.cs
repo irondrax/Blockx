@@ -33,7 +33,10 @@ namespace Blockx.Services
         private const string InstallerUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{A61F2CCC-BF21-411B-AE7C-0F3F0304C5E5}_is1";
         private const string AfterUpdateArgument = "--after-update";
 
-        public static string ReleasesPage => $"https://github.com/{Owner}/{Repository}/releases";
+        /// <summary>Projektseite auf GitHub (Einstellungen → Info).</summary>
+        public static string ProjectPage => $"https://github.com/{Owner}/{Repository}";
+
+        public static string ReleasesPage => $"{ProjectPage}/releases";
 
         private static readonly HttpClient Http = CreateClient();
 
