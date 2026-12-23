@@ -18,6 +18,9 @@ namespace Blockx.Services
         // Ordner-Blöcke können viele Dateien zeigen -> Speicher begrenzen (je Symbol ca. 16 KB, höchstens ca. 24 MB)
         private const int MaxCacheEntries = 1500;
         private const int RequestSize = 64; // Pixel; wird mit 40 DIP angezeigt -> scharf bis 150 % Skalierung
+        /// <summary>Bis zu dieser Größe liefert Windows Symbole ohne große Fassung ohne Rahmen.</summary>
+        private const int SmallRequestSize = 48;
+
         /// <summary>
         /// Systemsymbole (Papierkorb, Dieser PC …) verkleinert Windows grob aus dem 256-Pixel-Bild (kantige Ränder) –
         /// deshalb groß holen und selbst sauber verkleinern.
@@ -66,15 +69,10 @@ namespace Blockx.Services
         private static ImageSource? Load(string path, bool logErrors)
         {
             IShellItemImageFactory? factory = null;
-            IntPtr hbm = IntPtr.Zero;
             try
             {
                 SHCreateItemFromParsingName(path, IntPtr.Zero, typeof(IShellItemImageFactory).GUID, out factory);
-                int request = ShellItems.IsVirtual(path) ? VirtualRequestSize : RequestSize;
-                var size = new NativeMethods.SIZE { cx = request, cy = request };
-                if (factory.GetImage(size, SIIGBF_RESIZETOFIT, out hbm) != 0 || hbm == IntPtr.Zero)
-                    return null;
-                return FromHBitmap(hbm);
+                return LoadImage(factory, ShellItems.IsVirtual(path) ? VirtualRequestSize : RequestSize);
             }
             catch (Exception ex)
             {
@@ -84,60 +82,104 @@ namespace Blockx.Services
             }
             finally
             {
-                if (hbm != IntPtr.Zero)
-                    NativeMethods.DeleteObject(hbm);
                 if (factory != null)
                     Marshal.ReleaseComObject(factory);
             }
         }
 
         /// <summary>
-        /// Wandelt ein 32-bit-HBITMAP mit Alphakanal in ein WPF-Bild um.
-        /// (Imaging.CreateBitmapSourceFromHBitmap verliert die Transparenz.)
+        /// Holt das Symbol in dieser Größe. Kleine Symbole ohne große Fassung setzt Windows in einen Rahmen –
+        /// dann wird stattdessen die kleine Fassung genommen, die Windows ohne Rahmen liefert.
         /// </summary>
-        private static BitmapSource FromHBitmap(IntPtr hbm)
+        private static BitmapSource? LoadImage(IShellItemImageFactory factory, int request)
         {
-            int read = NativeMethods.GetObject(hbm, Marshal.SizeOf<NativeMethods.DIBSECTION>(), out var ds);
-            var bm = ds.dsBm;
-
-            if (read > 0 && bm.bmBits != IntPtr.Zero && bm.bmBitsPixel == 32 && bm.bmWidth > 0 && bm.bmHeight > 0)
+            IntPtr hbm = GetBitmap(factory, request);
+            if (hbm == IntPtr.Zero)
+                return null;
+            try
             {
-                int width = bm.bmWidth;
-                int height = bm.bmHeight;
-                int stride = bm.bmWidthBytes;
-                var pixels = new byte[stride * height];
-                Marshal.Copy(bm.bmBits, pixels, 0, pixels.Length);
-
-                // Bottom-up-DIB (positive Höhe im Header) -> Zeilen umdrehen
-                if (read >= Marshal.SizeOf<NativeMethods.DIBSECTION>() && ds.dsBmih.biHeight > 0)
+                if (ReadPixels(hbm) is not var (pixels, width, height))
                 {
-                    var flipped = new byte[pixels.Length];
-                    for (int y = 0; y < height; y++)
-                        Buffer.BlockCopy(pixels, y * stride, flipped, (height - 1 - y) * stride, stride);
-                    pixels = flipped;
+                    var fallback = Imaging.CreateBitmapSourceFromHBitmap(hbm, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                    fallback.Freeze();
+                    return fallback;
+                }
+                if (request == RequestSize && IconPixels.HasShellFrame(pixels, width, height))
+                {
+                    if (ReadSmall(factory) is var (small, smallWidth, smallHeight))
+                        (pixels, width, height) = (small, smallWidth, smallHeight);
+                    else
+                        IconPixels.EraseShellFrame(pixels, width, height);
                 }
 
-                // Manche Symbole haben gar keinen Alphakanal -> dann deckend anzeigen
-                if (!IconPixels.HasAlpha(pixels))
-                    IconPixels.MakeOpaque(pixels);
-                else
-                    IconPixels.EnsurePremultiplied(pixels);
-
-                // Lückenlose Zeilen (32 bit: immer so), dann ggf. sauber auf die Anzeigegröße verkleinern
-                if (stride == width * 4)
-                {
-                    pixels = IconPixels.Downscale(pixels, width, height, RequestSize, out width, out height);
-                    stride = width * 4;
-                }
-
-                var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, stride);
+                // ggf. sauber auf die Anzeigegröße verkleinern
+                pixels = IconPixels.Downscale(pixels, width, height, RequestSize, out width, out height);
+                var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
                 bmp.Freeze();
                 return bmp;
             }
+            finally
+            {
+                NativeMethods.DeleteObject(hbm);
+            }
+        }
 
-            var fallback = Imaging.CreateBitmapSourceFromHBitmap(hbm, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            fallback.Freeze();
-            return fallback;
+        /// <summary>Die kleine Fassung des Symbols – null, wenn es sie nicht oder auch nur mit Rahmen gibt.</summary>
+        private static (byte[] Pixels, int Width, int Height)? ReadSmall(IShellItemImageFactory factory)
+        {
+            IntPtr hbm = GetBitmap(factory, SmallRequestSize);
+            if (hbm == IntPtr.Zero)
+                return null;
+            try
+            {
+                return ReadPixels(hbm) is var (pixels, width, height) && !IconPixels.HasShellFrame(pixels, width, height)
+                    ? (pixels, width, height)
+                    : null;
+            }
+            finally
+            {
+                NativeMethods.DeleteObject(hbm);
+            }
+        }
+
+        private static IntPtr GetBitmap(IShellItemImageFactory factory, int request)
+        {
+            var size = new NativeMethods.SIZE { cx = request, cy = request };
+            return factory.GetImage(size, SIIGBF_RESIZETOFIT, out var hbm) == 0 ? hbm : IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Liest ein 32-bit-HBITMAP mit Alphakanal als vormultiplizierte Pixel (B, G, R, A, von oben nach unten);
+        /// null bei anderen Formaten. (Imaging.CreateBitmapSourceFromHBitmap verliert die Transparenz.)
+        /// </summary>
+        private static (byte[] Pixels, int Width, int Height)? ReadPixels(IntPtr hbm)
+        {
+            int read = NativeMethods.GetObject(hbm, Marshal.SizeOf<NativeMethods.DIBSECTION>(), out var ds);
+            var bm = ds.dsBm;
+            int width = bm.bmWidth;
+            int height = bm.bmHeight;
+            int stride = width * 4; // 32 bit: Zeilen immer lückenlos
+            if (read <= 0 || bm.bmBits == IntPtr.Zero || bm.bmBitsPixel != 32 || width <= 0 || height <= 0 || bm.bmWidthBytes != stride)
+                return null;
+
+            var pixels = new byte[stride * height];
+            Marshal.Copy(bm.bmBits, pixels, 0, pixels.Length);
+
+            // Bottom-up-DIB (positive Höhe im Header) -> Zeilen umdrehen
+            if (read >= Marshal.SizeOf<NativeMethods.DIBSECTION>() && ds.dsBmih.biHeight > 0)
+            {
+                var flipped = new byte[pixels.Length];
+                for (int y = 0; y < height; y++)
+                    Buffer.BlockCopy(pixels, y * stride, flipped, (height - 1 - y) * stride, stride);
+                pixels = flipped;
+            }
+
+            // Manche Symbole haben gar keinen Alphakanal -> dann deckend anzeigen
+            if (!IconPixels.HasAlpha(pixels))
+                IconPixels.MakeOpaque(pixels);
+            else
+                IconPixels.EnsurePremultiplied(pixels);
+            return (pixels, width, height);
         }
     }
 }

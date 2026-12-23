@@ -491,6 +491,8 @@ installer/
     sind verdeckt; zurück ins Suchfeld klicken → wieder zu sehen. Eine neue Datei in einen Block einsortieren
     lassen → ihr Symbol verschwindet hinter dem Block, in `error.log` steht keine Zeile „nicht in der
     Desktop-Ansicht gefunden“.
+63. Programme, deren Symbol keine große Fassung hat (im Explorer unter *Extra große Symbole* klein in einem Rahmen):
+    Im Block erscheinen sie ohne Rahmen und so groß wie die anderen. Alle übrigen Symbole sehen aus wie vorher.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

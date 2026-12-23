@@ -53,6 +53,59 @@ namespace Blockx.Services
             return true;
         }
 
+        /// <summary>So weit innen (Pixel) muss hinter dem Rahmen alles leer sein.</summary>
+        private const int FrameGapFrom = 3, FrameGapTo = 5;
+
+        /// <summary>
+        /// Hat Windows ein kleines Symbol in einen Rahmen gesetzt? Fehlt einem Symbol die große Fassung, liefert Windows
+        /// es klein in der Mitte, mit einer dünnen, durchscheinenden Linie ringsum am Bildrand.
+        /// Erkannt wird nur genau das: gleichmäßige schwache Linie am Rand und dahinter ringsum nichts.
+        /// </summary>
+        public static bool HasShellFrame(byte[] pixels, int width, int height)
+        {
+            if (width != height || width < 32 || pixels.Length < width * height * 4)
+                return false;
+
+            int A(int side, int along, int depth)
+            {
+                int last = width - 1;
+                var (x, y) = side switch
+                {
+                    0 => (along, depth),
+                    1 => (along, last - depth),
+                    2 => (depth, along),
+                    _ => (last - depth, along)
+                };
+                return pixels[(y * width + x) * 4 + 3];
+            }
+
+            int min = 255, max = 0;
+            for (int side = 0; side < 4; side++)
+            {
+                for (int i = FrameGapFrom; i < width - FrameGapFrom; i++) // ohne die Ecken (abgerundet)
+                {
+                    int line = Math.Max(A(side, i, 0), A(side, i, 1));
+                    min = Math.Min(min, line);
+                    max = Math.Max(max, line);
+                    for (int depth = FrameGapFrom; depth <= FrameGapTo; depth++)
+                    {
+                        if (i >= depth && i < width - depth && A(side, i, depth) > 8)
+                            return false;
+                    }
+                }
+            }
+            return min >= 5 && max <= 160 && max - min <= 32;
+        }
+
+        /// <summary>Löscht den Rahmen am Bildrand (nur sinnvoll nach <see cref="HasShellFrame"/>).</summary>
+        public static void EraseShellFrame(byte[] pixels, int width, int height)
+        {
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                    if (Math.Min(Math.Min(x, y), Math.Min(width - 1 - x, height - 1 - y)) < FrameGapFrom)
+                        Array.Clear(pixels, (y * width + x) * 4, 4);
+        }
+
         /// <summary>
         /// Verkleinert ein (vormultipliziertes) Bild so, dass es in <paramref name="target"/> × <paramref name="target"/>
         /// passt – jedes Zielpixel ist der Mittelwert der Pixel, die es abdeckt (glatte Ränder). Kleinere Bilder
