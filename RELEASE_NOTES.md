@@ -1,5 +1,5 @@
-**Neu in Blockx 1.8.1: Position einzelner Blöcke sperren**
+**Neu in Blockx 1.8.1: Position der Blöcke sperren**
 
-- Rechtsklick auf einen Block → *Position sperren*: Der Block lässt sich nicht mehr verschieben, bis der Haken wieder weg ist. Das gilt auch für das Energie-Widget.
-- Alle Blöcke auf einen Blick: Einstellungen → *Allgemein* → *Anordnen* → *Position sperren*.
+- Alle Blöcke: Einstellungen → *Allgemein* → *Anordnen* → *Position aller Blöcke sperren*. Dann lässt sich kein Block mehr verschieben, auch das Energie-Widget nicht.
+- Einzelne Blöcke: Rechtsklick auf den Block → *Position sperren* oder über die Schalter an derselben Stelle in den Einstellungen.
 - Die Größe gesperrter Blöcke lässt sich weiterhin ändern.

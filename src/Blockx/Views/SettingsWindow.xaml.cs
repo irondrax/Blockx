@@ -228,9 +228,16 @@ namespace Blockx.Views
 
         private string? _locksShown;
 
+        private void LockAllBox_Click(object sender, RoutedEventArgs e) => _app.SetAllLocked(LockAllBox.IsChecked == true);
+
         /// <summary>Baut die Liste der Blöcke mit ihren Schaltern neu auf, wenn sich daran etwas geändert hat.</summary>
         public void RefreshLocks()
         {
+            // Alle gesperrt: die einzelnen Schalter ruhen, behalten aber ihren Stand
+            LockAllBox.IsChecked = _app.Settings.LockAllBlocks;
+            LockRows.IsEnabled = !_app.Settings.LockAllBlocks;
+            LockRows.Opacity = LockRows.IsEnabled ? 1 : 0.5;
+
             var blocks = _app.Settings.Fences
                 .Select(f => (f.Id, Name: f.IsWidget ? $"{f.Tab.Name} (Widget)" : string.Join(", ", f.Tabs.Select(t => t.Name)), f.Locked))
                 .ToList();

@@ -52,6 +52,12 @@ namespace Blockx.Models
         /// <summary>Privatmodus: Dateien in Blöcken erscheinen als Platzhalter, bis die Maus über dem Block ist.</summary>
         public bool PrivacyMode { get; set; }
 
+        /// <summary>
+        /// Kein Block lässt sich verschieben. Die Sperren einzelner Blöcke (<see cref="FenceConfig.Locked"/>)
+        /// bleiben davon unberührt und gelten wieder, sobald das hier aus ist.
+        /// </summary>
+        public bool LockAllBlocks { get; set; }
+
         /// <summary>Blöcke rasten beim Verschieben magnetisch an anderen Blöcken und am Bildschirmrand ein.</summary>
         public bool SnapBlocks { get; set; } = true;
 

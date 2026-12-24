@@ -1732,6 +1732,18 @@ namespace Blockx
             _settingsWindow?.RefreshLocks();
         }
 
+        /// <summary>Sperrt die Position aller Blöcke auf einmal oder hebt das wieder auf (Einstellungen).</summary>
+        public void SetAllLocked(bool locked)
+        {
+            if (Settings.LockAllBlocks == locked)
+                return;
+            Settings.LockAllBlocks = locked;
+            SaveSettings();
+            foreach (var window in _windows)
+                window.UpdateTitle(); // Griff anpassen
+            _settingsWindow?.RefreshLocks();
+        }
+
         // ---------- Widget-Blöcke ----------
 
         /// <summary>Der Block des Energie-Widgets, auch wenn er gerade einzeln ausgeblendet ist (null = nicht angelegt).</summary>

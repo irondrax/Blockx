@@ -433,7 +433,7 @@ namespace Blockx.Views
                     break;
                 case NativeMethods.WM_SYSCOMMAND:
                     // Gesperrt: auch nicht über den Windows-Befehl „Verschieben“
-                    if (Config.Locked && ((int)wParam.ToInt64() & 0xFFF0) == NativeMethods.SC_MOVE)
+                    if (IsLocked && ((int)wParam.ToInt64() & 0xFFF0) == NativeMethods.SC_MOVE)
                         handled = true;
                     break;
                 case NativeMethods.WM_ENTERSIZEMOVE:
@@ -833,9 +833,12 @@ namespace Blockx.Views
         // =====================================================================
 
         /// <summary>Linke Maustaste auf Titelleiste bzw. freier Fläche gedrückt: Verschieben vorbereiten.</summary>
+        /// <summary>Position gesperrt – nur dieser Block oder alle (Einstellungen)?</summary>
+        private bool IsLocked => _app.Settings.LockAllBlocks || Config.Locked;
+
         private void BeginMove()
         {
-            if (Config.Locked)
+            if (IsLocked)
                 return;
             if (_hwnd == IntPtr.Zero
                 || !NativeMethods.GetCursorPos(out _moveCursorStart)
@@ -1724,8 +1727,8 @@ namespace Blockx.Views
             TitleBar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
             MoveGrip.Visibility = showBar ? Visibility.Collapsed : Visibility.Visible;
             // Gesperrt: Der Griff verspricht kein Verschieben mehr (Doppelklick und Rechtsklick darauf gehen weiter)
-            MoveGrip.Cursor = Config.Locked ? null : Cursors.SizeAll;
-            MoveGrip.Child.Visibility = Config.Locked ? Visibility.Hidden : Visibility.Visible;
+            MoveGrip.Cursor = IsLocked ? null : Cursors.SizeAll;
+            MoveGrip.Child.Visibility = IsLocked ? Visibility.Hidden : Visibility.Visible;
             // Ohne Titelleiste nutzt ein Widget die ganze Höhe – seine freie Fläche verschiebt den Block ohnehin
             Grid.SetRow(WidgetHost, showBar ? 2 : 0);
             Grid.SetRowSpan(WidgetHost, showBar ? 1 : 3);
@@ -3336,10 +3339,14 @@ namespace Blockx.Views
 
         private MenuItem LockEntry()
         {
-            var entry = MenuEntry("Position sperren", () => _app.SetLocked(Config.Id, !Config.Locked));
+            bool all = _app.Settings.LockAllBlocks;
+            var entry = MenuEntry("Position sperren", () => _app.SetLocked(Config.Id, !Config.Locked), !all);
             entry.IsCheckable = true;
-            entry.IsChecked = Config.Locked;
-            entry.ToolTip = "Der Block lässt sich dann nicht mehr verschieben. Seine Größe bleibt änderbar.";
+            entry.IsChecked = IsLocked;
+            entry.ToolTip = all
+                ? "Alle Blöcke sind gesperrt. Ändern unter Einstellungen → Allgemein → Anordnen."
+                : "Der Block lässt sich dann nicht mehr verschieben. Seine Größe bleibt änderbar.";
+            ToolTipService.SetShowOnDisabled(entry, true);
             return entry;
         }
 

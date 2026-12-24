@@ -61,8 +61,9 @@ angezeigt und lässt sich scrollen.
   (daneben, darüber, darunter, Kanten bündig) und an den Bildschirmrändern ein – mit einem einstellbaren
   Abstand, damit sie sich nie berühren. Jeder Block bleibt einzeln verschiebbar; mit gedrückter
   <kbd>Strg</kbd>-Taste ganz ohne Magnet. Einstellungen → *Allgemein* → *Anordnen*.
-- **Position sperren**: Einzelne Blöcke (auch das Widget) lassen sich gegen Verschieben sperren – Rechtsklick auf den
-  Block → *Position sperren* oder Einstellungen → *Allgemein* → *Anordnen*. Die Größe bleibt änderbar.
+- **Position sperren**: Alle Blöcke auf einmal (Einstellungen → *Allgemein* → *Anordnen*) oder einzelne, auch das
+  Widget (dort oder Rechtsklick auf den Block → *Position sperren*), lassen sich gegen Verschieben sperren. Die Größe
+  bleibt änderbar.
 - **Größe rastet an den Symbolen ein**: Beim Ziehen am Rand passen immer ganze Symbolspalten und -zeilen in
   den Block – keine halb abgeschnittenen Symbole, kein leerer Rest. Liegt ein anderer Block in der Nähe, hat
   der Magnet Vorrang; mit <kbd>Strg</kbd> frei. Abschaltbar unter Einstellungen → *Allgemein* → *Anordnen*.
@@ -130,7 +131,7 @@ angezeigt und lässt sich scrollen.
 | Aktion | So geht's |
 |---|---|
 | Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
-| Position sperren | Block‑Menü → *Position sperren*, oder Einstellungen → *Allgemein* → *Anordnen* |
+| Position sperren | Ein Block: Block‑Menü → *Position sperren*; alle: Einstellungen → *Allgemein* → *Anordnen* → *Position aller Blöcke sperren* |
 | Dateien markieren | Wie im Explorer: auf freier Fläche im Block ein Auswahlrechteck aufziehen (scrollt am Rand mit), <kbd>Strg</kbd>+Klick bzw. <kbd>Umschalt</kbd>+Klick, <kbd>Strg</kbd>+<kbd>A</kbd>. Rechteck mit <kbd>Strg</kbd> = Auswahl umkehren, mit <kbd>Umschalt</kbd> = hinzufügen, <kbd>Esc</kbd> = abbrechen. Ein Klick auf den Desktop, in einen anderen Block oder ein anderes Fenster hebt die Markierung auf |
 | Block‑Größe ändern | Am Rand ziehen – rastet an ganzen Symbolspalten und -zeilen ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
@@ -518,8 +519,10 @@ installer/
     von selbst auf; Doppelklick auf *Neustarten* → Neustart. *Widget-Block entfernen…* und neu anlegen funktioniert.
 66. Rechtsklick auf einen Block → *Position sperren* → er lässt sich weder an der Titelleiste noch am Griff verschieben,
     andere Blöcke schon. Doppelklick auf den Titel, Tabs, Dateien ziehen und Größe ändern gehen weiter. Dasselbe beim
-    Energie-Widget. Einstellungen → *Allgemein* → *Anordnen* → *Position sperren*: Der Schalter des Blocks ist an und
+    Energie-Widget. Einstellungen → *Allgemein* → *Anordnen*: Der Schalter des Blocks ist an und
     folgt dem Menü sofort. Blockx neu starten → bleibt gesperrt. Schalter aus → wieder verschiebbar.
+    *Position aller Blöcke sperren* an → kein Block lässt sich verschieben, die einzelnen Schalter und der Menüeintrag
+    sind grau. Wieder aus → nur die einzeln gesperrten Blöcke bleiben fest.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
