@@ -11,6 +11,8 @@ namespace Blockx.Native
         public const int WM_LBUTTONDOWN = 0x0201;
         public const int WM_QUIT = 0x0012;
         public const int WM_COMMAND = 0x0111;
+        public const int WM_SYSCOMMAND = 0x0112;
+        public const int SC_MOVE = 0xF010;
         public const int WM_WINDOWPOSCHANGING = 0x0046;
         public const int WM_ENTERSIZEMOVE = 0x0231;
         public const int WM_EXITSIZEMOVE = 0x0232;

@@ -337,6 +337,7 @@ namespace Blockx.Views
                 _widget.AddMenuEntries(menu.Items);
                 menu.Items.Add(new Separator());
             }
+            menu.Items.Add(LockEntry());
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Widget ausblenden", () => _app.SetWidgetVisible(Config, false)));
@@ -429,6 +430,11 @@ namespace Blockx.Views
                     break;
                 case NativeMethods.WM_MOUSELEAVE:
                     Dispatcher.BeginInvoke(DispatcherPriority.Input, () => RecoverStuckInput(fromMouseMove: false));
+                    break;
+                case NativeMethods.WM_SYSCOMMAND:
+                    // Gesperrt: auch nicht über den Windows-Befehl „Verschieben“
+                    if (Config.Locked && ((int)wParam.ToInt64() & 0xFFF0) == NativeMethods.SC_MOVE)
+                        handled = true;
                     break;
                 case NativeMethods.WM_ENTERSIZEMOVE:
                     _userMoving = true;
@@ -829,6 +835,8 @@ namespace Blockx.Views
         /// <summary>Linke Maustaste auf Titelleiste bzw. freier Fläche gedrückt: Verschieben vorbereiten.</summary>
         private void BeginMove()
         {
+            if (Config.Locked)
+                return;
             if (_hwnd == IntPtr.Zero
                 || !NativeMethods.GetCursorPos(out _moveCursorStart)
                 || !NativeMethods.GetWindowRect(_hwnd, out _moveWindowStart))
@@ -1715,6 +1723,9 @@ namespace Blockx.Views
             TitleRow.Height = new GridLength(showBar ? 30 : 14);
             TitleBar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
             MoveGrip.Visibility = showBar ? Visibility.Collapsed : Visibility.Visible;
+            // Gesperrt: Der Griff verspricht kein Verschieben mehr (Doppelklick und Rechtsklick darauf gehen weiter)
+            MoveGrip.Cursor = Config.Locked ? null : Cursors.SizeAll;
+            MoveGrip.Child.Visibility = Config.Locked ? Visibility.Hidden : Visibility.Visible;
             // Ohne Titelleiste nutzt ein Widget die ganze Höhe – seine freie Fläche verschiebt den Block ohnehin
             Grid.SetRow(WidgetHost, showBar ? 2 : 0);
             Grid.SetRowSpan(WidgetHost, showBar ? 1 : 3);
@@ -3175,6 +3186,7 @@ namespace Blockx.Views
             AddTabEntries(tabs.Items);
             menu.Items.Add(tabs);
             menu.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
+            menu.Items.Add(LockEntry());
             menu.Items.Add(new Separator());
 
             // --- Allgemein ---
@@ -3320,6 +3332,15 @@ namespace Blockx.Views
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Desktop jetzt nach Regeln einsortieren…", _app.SortDesktopByRules));
             return menu;
+        }
+
+        private MenuItem LockEntry()
+        {
+            var entry = MenuEntry("Position sperren", () => _app.SetLocked(Config.Id, !Config.Locked));
+            entry.IsCheckable = true;
+            entry.IsChecked = Config.Locked;
+            entry.ToolTip = "Der Block lässt sich dann nicht mehr verschieben. Seine Größe bleibt änderbar.";
+            return entry;
         }
 
         private static MenuItem MenuEntry(string header, Action action, bool enabled = true, string? gesture = null)

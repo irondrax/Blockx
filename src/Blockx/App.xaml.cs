@@ -1662,6 +1662,7 @@ namespace Blockx
 
             foreach (var config in Settings.Fences.Where(f => !f.Hidden).ToList())
                 OpenWindow(config);
+            _settingsWindow?.RefreshLocks();
 
             var assigned = new HashSet<string>(Settings.Fences.SelectMany(f => f.Tabs).SelectMany(t => t.Items),
                 StringComparer.OrdinalIgnoreCase);
@@ -1717,6 +1718,18 @@ namespace Blockx
             if (IsHidden)
                 ToggleAll();
             OpenWindow(CreateFence(name));
+        }
+
+        /// <summary>Sperrt die Position eines Blocks oder gibt sie wieder frei (Block-Menü und Einstellungen).</summary>
+        public void SetLocked(string blockId, bool locked)
+        {
+            var config = Settings.Fences.FirstOrDefault(f => f.Id == blockId);
+            if (config == null || config.Locked == locked)
+                return;
+            config.Locked = locked;
+            SaveSettings();
+            _windows.FirstOrDefault(w => w.Config == config)?.UpdateTitle(); // Griff anpassen
+            _settingsWindow?.RefreshLocks();
         }
 
         // ---------- Widget-Blöcke ----------

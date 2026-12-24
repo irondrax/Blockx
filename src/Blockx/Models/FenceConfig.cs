@@ -185,6 +185,10 @@ namespace Blockx.Models
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Hidden { get; set; }
 
+        /// <summary>Position gesperrt: Der Block lässt sich nicht mit der Maus verschieben (die Größe bleibt änderbar).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Locked { get; set; }
+
         /// <summary>Widget-Block? Er hat immer genau einen Tab.</summary>
         [JsonIgnore]
         public bool IsWidget => Tabs.Count == 1 && Tabs[0].IsWidget;

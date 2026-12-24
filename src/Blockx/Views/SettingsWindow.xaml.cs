@@ -77,6 +77,7 @@ namespace Blockx.Views
                 _loading++;
                 RefreshNewItemsTarget();
                 RefreshRules();
+                RefreshLocks();
                 _loading--;
             };
             LoadDesign(_current);
@@ -219,6 +220,45 @@ namespace Blockx.Views
         {
             if (_newItemsLoaded && SelectedNewItemsTabId == _newItemsLoadedId)
                 LoadNewItemsTargets();
+        }
+
+        // ---------------------------------------------------------------------
+        //  Position einzelner Blöcke sperren
+        // ---------------------------------------------------------------------
+
+        private string? _locksShown;
+
+        /// <summary>Baut die Liste der Blöcke mit ihren Schaltern neu auf, wenn sich daran etwas geändert hat.</summary>
+        public void RefreshLocks()
+        {
+            var blocks = _app.Settings.Fences
+                .Select(f => (f.Id, Name: f.IsWidget ? $"{f.Tab.Name} (Widget)" : string.Join(", ", f.Tabs.Select(t => t.Name)), f.Locked))
+                .ToList();
+            // Unverändert: Schalter stehen lassen, damit Fokus und Animation erhalten bleiben
+            var state = JsonSerializer.Serialize(blocks.Select(b => new object[] { b.Id, b.Name, b.Locked }));
+            if (state == _locksShown)
+                return;
+            _locksShown = state;
+
+            LockRows.Children.Clear();
+            foreach (var (id, name, locked) in blocks)
+            {
+                var box = new CheckBox { IsChecked = locked, Style = (Style)FindResource("ToggleSwitch") };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Position von {name} sperren");
+                box.Click += (_, _) => _app.SetLocked(id, box.IsChecked == true);
+                DockPanel.SetDock(box, Dock.Right);
+
+                var row = new DockPanel { Margin = new Thickness(0, LockRows.Children.Count == 0 ? 0 : 8, 0, 0) };
+                row.Children.Add(box);
+                row.Children.Add(new TextBlock
+                {
+                    Text = name,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 16, 0)
+                });
+                LockRows.Children.Add(row);
+            }
         }
 
         // ---------------------------------------------------------------------
