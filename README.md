@@ -528,6 +528,9 @@ installer/
 68. Datei aus einem Block auf den Desktop ziehen und mit gehaltener Maustaste *Esc* drücken → sie bleibt im Block.
     Ordner-Block auf einem USB-Stick: Symbole von Hand umsortieren, Stick abziehen, zehn Sekunden warten, wieder
     einstecken → die Reihenfolge ist noch da. F5 und Tab-Wechsel → die Symbole flackern nicht.
+69. Block mit Symbolen so breit ziehen, dass genau drei nebeneinander passen, dann niedriger ziehen, bis die
+    Scrollleiste erscheint → es bleiben drei nebeneinander, die Leiste liegt am rechten Rand und lässt sich ziehen.
+    Ansicht *Liste* und *Details* → dort liegt sie weiter neben dem Text.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

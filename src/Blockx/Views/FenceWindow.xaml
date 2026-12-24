@@ -166,6 +166,32 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Symbolansicht: Die Scrollleiste liegt über dem rechten Rand und nimmt den Symbolen keine Breite weg.
+             Sonst fiele in einem genau passend breiten Block eine ganze Spalte weg, sobald sie erscheint. -->
+        <Style x:Key="OverlayScrollViewer" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid Background="{TemplateBinding Background}">
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                    Margin="{TemplateBinding Padding}"
+                                                    Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       HorizontalAlignment="Right"
+                                       Cursor="Arrow"
+                                       Minimum="0"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{TemplateBinding VerticalOffset}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="FenceItemTemplate">
             <StackPanel Width="{DynamicResource TileWidth}">
                 <Grid Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3">

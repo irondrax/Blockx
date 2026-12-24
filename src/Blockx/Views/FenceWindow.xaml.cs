@@ -769,6 +769,8 @@ namespace Blockx.Views
                 else if (!double.IsNaN(bar.Width) && bar.Width > 0)
                     scrollBar = bar.Width;
             }
+            if (Tab.View == ViewMode.Icons)
+                scrollBar = 0; // liegt über dem Rand (OverlayScrollViewer), kostet keine Breite
             bool barShown = viewer.ComputedVerticalScrollBarVisibility == Visibility.Visible;
 
             var heights = new List<double>(ItemsList.Items.Count);
@@ -1278,6 +1280,16 @@ namespace Blockx.Views
         /// <summary>Darstellungsstil des Blocks: Symbole, Liste oder Details.</summary>
         private void ApplyView()
         {
+            // Nur bei Symbolen: In „Liste“ und „Details“ würde die Leiste über dem Text liegen
+            bool overlay = Tab.View == ViewMode.Icons;
+            if (overlay != ItemsList.Resources.Contains(typeof(ScrollViewer)))
+            {
+                if (overlay)
+                    ItemsList.Resources[typeof(ScrollViewer)] = FindResource("OverlayScrollViewer");
+                else
+                    ItemsList.Resources.Remove(typeof(ScrollViewer));
+            }
+
             switch (Tab.View)
             {
                 case ViewMode.Details:
