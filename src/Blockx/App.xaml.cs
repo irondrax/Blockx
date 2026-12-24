@@ -8,7 +8,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Blockx.Models;
 using Blockx.Native;
@@ -34,7 +33,6 @@ namespace Blockx
     /// </summary>
     public partial class App : Application
     {
-        private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(160));
         private const int MaxLayoutRetries = 4;
         private static readonly TimeSpan LayoutDelay = TimeSpan.FromMilliseconds(400);
 
@@ -1640,7 +1638,7 @@ namespace Blockx
             if (IsHidden)
             {
                 ToggleAll();
-                RestoreDesktopIcons(); // gleich werden Symbole platziert – nicht auf das Einblenden warten
+                RestoreDesktopIcons(); // gleich werden Symbole platziert – nicht erst nach dem Zeichnen
             }
 
             // Alte Blöcke merken: Dateien, die danach in keinem Block mehr liegen, kommen sichtbar an ihre Stelle
@@ -2020,84 +2018,39 @@ namespace Blockx
         //  Alle Blöcke aus-/einblenden (Doppelklick auf den Desktop)
         // =====================================================================
 
-        /// <summary>Zählt jedes Aus-/Einblenden: Was von einem überholten Durchgang noch aussteht, verfällt.</summary>
-        private int _fadeRun;
-
+        /// <summary>Blendet alle Blöcke sofort aus bzw. ein, ohne Animation.</summary>
         public void ToggleAll()
         {
             IsHidden = !IsHidden;
-            int run = ++_fadeRun;
             if (IsHidden)
             {
-                foreach (var window in _windows)
-                    FadeOut(window, run);
-
-                // Die Desktop-Symbole werden immer mit ausgeblendet – sonst wären die Symbole
-                // zu sehen, die hinter den Blöcken liegen.
+                // Die Desktop-Symbole werden immer mit ausgeblendet, und zwar zuerst – sonst wären die
+                // Symbole zu sehen, die hinter den Blöcken liegen.
                 if (DesktopIcons.AreVisible())
                 {
                     DesktopIcons.SetVisible(false);
                     Settings.DesktopIconsHiddenByBlockx = true;
                     SaveSettings();
                 }
+                foreach (var window in _windows)
+                    window.Hide();
+                ScheduleMemoryTrim(TimeSpan.FromSeconds(5)); // ausgeblendet: Speicher im Leerlauf freigeben
             }
             else
             {
                 _trimTimer?.Stop(); // wieder in Gebrauch: jetzt keinen Speicher freigeben, das würde stocken
-                FadeInAll(run);
-            }
-        }
-
-        private void FadeOut(FenceWindow window, int run)
-        {
-            var animation = new DoubleAnimation(0, FadeDuration);
-            animation.Completed += (_, _) =>
-                // Erst das letzte, ganz durchsichtige Bild zeichnen lassen: Windows zeigt beim nächsten
-                // Einblenden zuerst das alte Bild des Fensters – ein Rest davon würde kurz aufblitzen
+                foreach (var window in _windows)
+                {
+                    window.Show();
+                    window.AttachToDesktop();
+                }
+                // Priorität unter „Render“: Symbole erst zurückholen, wenn die Blöcke gezeichnet sind und sie verdecken
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
                 {
-                    if (run != _fadeRun)
-                        return;
-                    window.Hide();
-                    ScheduleMemoryTrim(TimeSpan.FromSeconds(5)); // ausgeblendet: Speicher im Leerlauf freigeben
-                });
-            window.BeginAnimation(UIElement.OpacityProperty, animation);
-        }
-
-        /// <summary>
-        /// Blendet alle Blöcke gemeinsam ein: erst durchsichtig anzeigen und zeichnen lassen, dann die Animation
-        /// starten (sonst läuft sie schon, während noch gezeichnet wird, und springt), zuletzt die Desktop-Symbole.
-        /// </summary>
-        private void FadeInAll(int run)
-        {
-            foreach (var window in _windows)
-            {
-                if (window.IsVisible)
-                    continue; // blendet gerade noch aus -> von dort aus weiter
-                window.Opacity = 0; // vor dem Lösen der alten Animation, damit nie der volle Wert durchscheint
-                window.BeginAnimation(UIElement.OpacityProperty, null);
-                window.Show();
-                window.AttachToDesktop();
-            }
-
-            // Priorität unter „Render“: läuft erst, wenn die Blöcke einmal gezeichnet sind
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-            {
-                if (run != _fadeRun)
-                    return;
-                foreach (var window in _windows)
-                    window.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, FadeDuration));
-
-                // Die Symbole erst zurückholen, wenn die Blöcke sie wieder verdecken – vorher lägen sie sichtbar gestapelt
-                var timer = new DispatcherTimer { Interval = FadeDuration.TimeSpan + TimeSpan.FromMilliseconds(60) };
-                timer.Tick += (_, _) =>
-                {
-                    timer.Stop();
-                    if (run == _fadeRun)
+                    if (!IsHidden)
                         RestoreDesktopIcons();
-                };
-                timer.Start();
-            });
+                });
+            }
         }
 
         /// <summary>Blendet die Desktop-Symbole wieder ein, wenn Blockx sie ausgeblendet hat.</summary>

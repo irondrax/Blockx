@@ -523,9 +523,8 @@ installer/
     folgt dem Menü sofort. Blockx neu starten → bleibt gesperrt. Schalter aus → wieder verschiebbar.
     *Position aller Blöcke sperren* an → kein Block lässt sich verschieben, die einzelnen Schalter und der Menüeintrag
     sind grau. Wieder aus → nur die einzeln gesperrten Blöcke bleiben fest.
-67. Mehrmals auf den freien Desktop doppelklicken → alle Blöcke blenden gleichzeitig und ohne Sprung ein und aus, dahinter
-    blitzen keine gestapelten Symbole auf; die übrigen Desktop-Symbole erscheinen direkt danach. Während des Ausblendens
-    erneut doppelklicken → die Blöcke kommen fließend zurück. Eine Minute ausgeblendet lassen, dann einblenden → ebenso ruhig.
+67. Mehrmals auf den freien Desktop doppelklicken → alle Blöcke verschwinden und erscheinen sofort, ohne Animation;
+    dahinter blitzen keine gestapelten Symbole auf. Eine Minute ausgeblendet lassen, dann einblenden → ebenso.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
