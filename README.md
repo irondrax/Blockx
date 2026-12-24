@@ -43,6 +43,12 @@ angezeigt und lässt sich scrollen.
   Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
   der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
   werden in den Ordner verschoben (anderes Laufwerk oder <kbd>Strg</kbd>: kopiert).
+- **Widget-Block mit Energie-Widget**: zeigt die Laufzeit des PCs, wechselt den Energieplan (*Minimum*,
+  *Ausbalanciert*, *Maximum*) mit einem Klick und startet Ruhezustand, Neustart oder Herunterfahren mit einem
+  **Doppelklick**. Es sieht aus wie die übrigen Blöcke (Farbe, Unschärfe, Rahmen, Ecken, Schrift) und lässt sich genauso
+  verschieben, andocken und in der Größe ändern. Anlegen über Tray oder Block-Menü → *Neuer Widget-Block…*; einzeln
+  verbergen über Tray → *Energie-Widget*. Die Energiepläne ordnet Blockx nach Namen bzw. den Windows-Standardplänen zu,
+  ändern per Rechtsklick → *Energiepläne*. Ist der Ruhezustand in Windows abgeschaltet, steht dort *Energie sparen*.
 - **Tabs**: Ein Block kann mehrere Tabs haben – jeder mit eigenem
   Inhalt (Desktop-Dateien oder ein Ordner), eigener Sortierung und Ansicht. Die Reiter stehen in der
   Titelleiste, ein Klick wechselt den Tab. Zieht man Dateien über einen Reiter, öffnet sich dieser Tab
@@ -140,6 +146,8 @@ angezeigt und lässt sich scrollen.
 | Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
 | Ordner-Block anlegen | Tray oder Block‑Menü → *Neuer Ordner-Block…*, oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen* |
 | Ordner-Block entfernen | Block‑Menü → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert |
+| Widget-Block anlegen | Tray oder Block‑Menü → *Neuer Widget-Block…* |
+| Widget aus-/einblenden | Tray → *Energie-Widget*, oder Rechtsklick auf das Widget → *Widget ausblenden* |
 | In Unterordner wechseln | Doppelklick auf den Ordner im Ordner-Block; zurück mit dem Pfeil, <kbd>Rücktaste</kbd> oder <kbd>Alt</kbd> + <kbd>←</kbd> |
 | Ordner im Explorer öffnen | Ordner-Knopf rechts in der Titelleiste eines Ordner-Blocks |
 | Darstellungsstil ändern | Block‑Menü → *Ansicht* → *Symbole* / *Liste* / *Details* |
@@ -242,6 +250,7 @@ src/Blockx/
   Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/DesktopCover.cs    Deckt beim Verschieben die alte Stelle mit dem Hintergrundbild ab
+  Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
   Views/InputDialog        Namenseingabe
   Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
   Views/MenuIcons.cs       Symbole in den Kontextmenüs
@@ -261,6 +270,8 @@ src/Blockx/
   Services/FileOps         Verschieben/Kopieren/Papierkorb mit Windows-Dialogen
   Services/FolderProbe     Prüft Ordner auf Netzlaufwerken im Hintergrund (kein Hängen bei getrenntem NAS)
   Services/TrayIcon        Symbol und Menü im Infobereich (Windows-API, ohne WinForms)
+  Services/PowerPlans      Energiepläne lesen, wechseln, überwachen (Zuordnung: PowerPlanMap)
+  Services/PowerActions    Ruhezustand, Neustart, Herunterfahren
   Services/Autostart       Start mit Windows (geplante Aufgabe bei der Anmeldung, sonst Run-Eintrag)
   Services/Updater         Updates über GitHub-Releases suchen, laden, prüfen, installieren
   Services/SettingsStore   Einstellungen als JSON
@@ -494,6 +505,14 @@ installer/
 63. Programme, deren Symbol keine große Fassung hat (im Explorer unter *Extra große Symbole* klein in einem Rahmen):
     Im Block erscheinen sie ohne Rahmen und so groß wie die anderen. Alle übrigen Symbole sehen aus wie vorher.
 64. Einstellungen → *Info* → *Blockx auf GitHub* → die Projektseite öffnet sich im Browser.
+65. Tray → *Neuer Widget-Block…* → das Energie-Widget erscheint. Design ändern (Farbe, Unschärfe, Ecken) → es ändert
+    sich mit. An einer freien Stelle ziehen → es wandert und dockt an; am Rand ziehen → der Inhalt wächst mit. Alle drei
+    Energiepläne anklicken → der Strich wandert; den Plan in den Energieoptionen von Windows wechseln → der Strich folgt.
+    Rechtsklick → *Energiepläne* → anderen Plan zuordnen → gilt auch nach einem Neustart von Blockx. Eine Datei
+    hineinziehen → wird nicht angenommen. Doppelklick auf den Desktop → verschwindet mit allen Blöcken. Tray →
+    *Energie-Widget* → verschwindet einzeln und kommt an derselben Stelle zurück. Mit einem **einfachen** Klick auf
+    *Herunterfahren* passiert nichts. Offene Arbeit speichern, dann Doppelklick auf *Ruhezustand* → der PC schläft und wacht nicht
+    von selbst auf; Doppelklick auf *Neustarten* → Neustart. *Widget-Block entfernen…* und neu anlegen funktioniert.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

@@ -131,6 +131,7 @@ namespace Blockx.Services
                 (null, null, false),
                 ("Neuer Block…", _app.CreateFenceInteractive, false),
                 ("Neuer Ordner-Block…", _app.CreatePortalInteractive, false),
+                ("Neuer Widget-Block…", _app.CreateWidgetInteractive, false),
                 (_app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden", _app.ToggleAll, false),
                 ("Privatmodus", () => _app.SetPrivacyMode(!_app.Settings.PrivacyMode), _app.Settings.PrivacyMode),
                 ("Desktop-Symbole ordentlich anordnen", _app.ArrangeLooseIcons, false),
@@ -139,6 +140,14 @@ namespace Blockx.Services
                 ("Nach Updates suchen…", () => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true), false),
                 ("Beenden", _app.ExitApp, false)
             };
+
+            // Widget einzeln aus- und einblenden – nur, wenn es den Block gibt
+            if (_app.PowerWidgetBlock is { } widget)
+            {
+                bool shown = !widget.Hidden && !_app.IsHidden;
+                int privacy = entries.FindIndex(e => e.Text == "Privatmodus");
+                entries.Insert(privacy, ("Energie-Widget", () => _app.SetWidgetVisible(widget, !shown), shown));
+            }
 
             IntPtr menu = CreatePopupMenu();
             if (menu == IntPtr.Zero)

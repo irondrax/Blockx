@@ -153,8 +153,8 @@ namespace Blockx
 
             Wallpaper = new WallpaperImage(Dispatcher);
 
-            // Erster Start: einen leeren Block anlegen
-            if (Settings.Fences.Count == 0)
+            // Erster Start: einen leeren Block anlegen (ein Widget-Block allein zählt nicht)
+            if (Settings.Fences.All(f => f.IsWidget))
                 CreateFence("Blockx");
             SaveSettings();
             var settingsTime = clock.Elapsed;
@@ -164,7 +164,7 @@ namespace Blockx
             long refreshBefore = FenceWindow.LoadedRefreshTicks;
             var firstBlockTime = TimeSpan.Zero;
             int opened = 0;
-            foreach (var config in Settings.Fences.ToList())
+            foreach (var config in Settings.Fences.Where(f => !f.Hidden).ToList())
             {
                 OpenWindow(config);
                 if (++opened == 1)
@@ -928,7 +928,7 @@ namespace Blockx
         private void RestoreRecycledNames()
         {
             string? sid = null;
-            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => !t.IsPortal))
+            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
             {
                 for (int i = 0; i < tab.Items.Count; i++)
                 {
@@ -973,9 +973,9 @@ namespace Blockx
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs))
             {
-                tab.Items = tab.IsPortal
-                    ? new List<string>() // Ordner-Tabs zeigen ihren Ordner, keine Desktop-Dateien
-                    : tab.Items.Where(p => !DesktopFiles.IsGone(p) && seen.Add(p)).ToList();
+                tab.Items = tab.HoldsDesktopFiles
+                    ? tab.Items.Where(p => !DesktopFiles.IsGone(p) && seen.Add(p)).ToList()
+                    : new List<string>(); // Ordner-Tabs zeigen ihren Ordner, Widgets gar keine Dateien
             }
         }
 
@@ -992,7 +992,7 @@ namespace Blockx
         /// <summary>Ordnet Desktop-Dateien einem bestimmten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
         private void Assign(IEnumerable<string> paths, FenceWindow target, FenceTab targetTab)
         {
-            if (targetTab.IsPortal)
+            if (!targetTab.HoldsDesktopFiles)
                 return;
             var list = paths.Where(DesktopFiles.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (list.Count == 0)
@@ -1033,7 +1033,7 @@ namespace Blockx
             {
                 var tab = window.Config.Tabs.FirstOrDefault(t => t.Id == id);
                 if (tab != null)
-                    return tab.IsPortal ? null : (window, tab);
+                    return tab.HoldsDesktopFiles ? (window, tab) : null;
             }
             return null;
         }
@@ -1044,17 +1044,17 @@ namespace Blockx
             get
             {
                 var id = Settings.NewItemsTabId;
-                return id == null ? null : Settings.Fences.SelectMany(f => f.Tabs).FirstOrDefault(t => t.Id == id && !t.IsPortal);
+                return id == null ? null : Settings.Fences.SelectMany(f => f.Tabs).FirstOrDefault(t => t.Id == id && t.HoldsDesktopFiles);
             }
         }
 
         /// <summary>Ist dieser Tab das Ziel für neue Desktop-Dateien?</summary>
-        public bool IsNewItemsTarget(FenceTab tab) => Settings.NewItemsTabId == tab.Id && !tab.IsPortal;
+        public bool IsNewItemsTarget(FenceTab tab) => Settings.NewItemsTabId == tab.Id && tab.HoldsDesktopFiles;
 
         /// <summary>Legt fest, in welchen Tab neue Desktop-Dateien kommen (null = nicht einsortieren).</summary>
         public void SetNewItemsTarget(FenceTab? tab)
         {
-            string? id = tab != null && !tab.IsPortal ? tab.Id : null;
+            string? id = tab != null && tab.HoldsDesktopFiles ? tab.Id : null;
             if (Settings.NewItemsTabId == id)
                 return;
             Settings.NewItemsTabId = id;
@@ -1069,7 +1069,7 @@ namespace Blockx
             foreach (var config in Settings.Fences)
             {
                 // Blöcke mit Tabs: Tab samt seinem Block (alle Tabs), damit gleichnamige Tabs unterscheidbar sind
-                foreach (var tab in config.Tabs.Where(t => !t.IsPortal))
+                foreach (var tab in config.Tabs.Where(t => t.HoldsDesktopFiles))
                     yield return (tab, config.Tabs.Count > 1 ? $"{tab.Name}  (Block {config.DisplayName})" : tab.Name);
             }
         }
@@ -1137,7 +1137,7 @@ namespace Blockx
 
             // In welchem Tab liegt jede Desktop-Datei gerade?
             var currentTab = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => !t.IsPortal))
+            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
             {
                 foreach (var path in tab.Items)
                     currentTab.TryAdd(path, tab.Id);
@@ -1209,7 +1209,7 @@ namespace Blockx
         public void SetTypeRuleTarget(string category, FenceTab? tab)
         {
             var rules = Settings.TypeRules.Where(r => r.Category != category).ToList();
-            if (tab != null && !tab.IsPortal)
+            if (tab != null && tab.HoldsDesktopFiles)
                 rules.Add(new TypeRule { Category = category, TabId = tab.Id });
             SetTypeRules(rules);
         }
@@ -1320,8 +1320,8 @@ namespace Blockx
 
         private void RefreshAll()
         {
-            // Ordner-Blöcke überwachen ihren Ordner selbst
-            foreach (var window in _windows.Where(w => !w.Config.Tab.IsPortal))
+            // Ordner-Blöcke überwachen ihren Ordner selbst, Widgets haben keine Dateien
+            foreach (var window in _windows.Where(w => w.Config.Tab.HoldsDesktopFiles))
                 window.ScheduleRefresh();
         }
 
@@ -1656,11 +1656,11 @@ namespace Blockx
 
             Settings.Fences = LayoutSnapshots.CloneFences(snapshot.Fences, SettingsStore.Options);
             CleanUpAssignments();
-            if (Settings.Fences.Count == 0)
+            if (Settings.Fences.All(f => f.IsWidget))
                 CreateFence("Blockx");
             SaveSettings();
 
-            foreach (var config in Settings.Fences.ToList())
+            foreach (var config in Settings.Fences.Where(f => !f.Hidden).ToList())
                 OpenWindow(config);
 
             var assigned = new HashSet<string>(Settings.Fences.SelectMany(f => f.Tabs).SelectMany(t => t.Items),
@@ -1717,6 +1717,57 @@ namespace Blockx
             if (IsHidden)
                 ToggleAll();
             OpenWindow(CreateFence(name));
+        }
+
+        // ---------- Widget-Blöcke ----------
+
+        /// <summary>Der Block des Energie-Widgets, auch wenn er gerade einzeln ausgeblendet ist (null = nicht angelegt).</summary>
+        public FenceConfig? PowerWidgetBlock =>
+            Settings.Fences.FirstOrDefault(f => f.IsWidget && f.Tab.Widget == WidgetKinds.Power);
+
+        /// <summary>Legt den Widget-Block mit dem Energie-Widget an. Gibt es ihn schon, wird er nur eingeblendet.</summary>
+        public void CreateWidgetInteractive()
+        {
+            if (PowerWidgetBlock is { } existing)
+            {
+                SetWidgetVisible(existing, true);
+                return;
+            }
+
+            if (IsHidden)
+                ToggleAll();
+            var config = CreateFence("Energie");
+            config.Tab.Widget = WidgetKinds.Power;
+            config.TitleBar = TitleBarMode.Hide;
+            config.Width = 292;
+            config.Height = 200;
+            SaveSettings();
+            OpenWindow(config);
+        }
+
+        /// <summary>
+        /// Blendet einen Widget-Block einzeln ein oder aus. Ausgeblendet gibt es kein Fenster – Position und Größe
+        /// bleiben in den Einstellungen.
+        /// </summary>
+        public void SetWidgetVisible(FenceConfig config, bool visible)
+        {
+            if (visible && IsHidden)
+                ToggleAll();
+
+            var window = _windows.FirstOrDefault(w => w.Config == config);
+            config.Hidden = !visible;
+            SaveSettings();
+
+            if (visible && window == null)
+            {
+                OpenWindow(config);
+            }
+            else if (!visible && window != null)
+            {
+                _windows.Remove(window);
+                window.ReleaseResources();
+                window.Close();
+            }
         }
 
         // ---------- Ordner-Blöcke (zeigen einen beliebigen Ordner live an) ----------
@@ -1881,7 +1932,7 @@ namespace Blockx
         /// <summary>Fügt alle Tabs eines Blocks als Tabs in einen anderen Block ein; der erste Block verschwindet.</summary>
         public void MergeInto(FenceWindow source, FenceWindow target)
         {
-            if (source == target || !_windows.Contains(target))
+            if (source == target || !_windows.Contains(target) || source.Config.IsWidget || target.Config.IsWidget)
                 return;
 
             int first = target.Config.Tabs.Count;
@@ -1907,6 +1958,9 @@ namespace Blockx
             if (config.Tabs.Count > 1)
                 question = $"Block mit den Tabs {config.DisplayName} entfernen?\n\n" +
                            "Dateien auf dem Desktop bleiben dort und werden an der Stelle des Blocks abgelegt. Ordner von Ordner-Tabs bleiben unverändert.";
+            else if (config.IsWidget)
+                question = "Widget-Block entfernen?\n\nEr lässt sich über „Neuer Widget-Block…“ jederzeit neu anlegen. " +
+                           "Zum vorübergehenden Verbergen reicht „Widget ausblenden“.";
             else if (config.Tab.IsPortal)
                 question = $"Ordner-Block „{config.Tab.Name}“ entfernen?\n\nDer Ordner und alle Dateien darin bleiben unverändert erhalten:\n{config.Tab.PortalPath}";
             else

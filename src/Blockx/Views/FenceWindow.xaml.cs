@@ -105,6 +105,9 @@ namespace Blockx.Views
         private readonly Dictionary<string, string> _tabFolders = new();
         private int _dragSourceTab = -1;
 
+        // Widget-Block: das gezeigte Widget (null = normaler Block oder unbekanntes Widget)
+        private PowerWidget? _widget;
+
         /// <summary>Gesamtzeit (Stopwatch-Ticks), die das erste Einlesen der Blöcke gedauert hat – für die Startzeit im Protokoll.</summary>
         internal static long LoadedRefreshTicks;
 
@@ -134,6 +137,8 @@ namespace Blockx.Views
             };
             _currentFolder = config.Tab.PortalPath;
             ItemsList.ItemsSource = _items;
+            if (config.IsWidget)
+                CreateWidget();
             UpdateTitle();
             ApplyAppearance(app.Appearance);
             ApplyView();
@@ -292,6 +297,51 @@ namespace Blockx.Views
             _colorTimer.Stop();
             _lassoScrollTimer?.Stop();
             StopWatching();
+            _widget?.Stop();
+        }
+
+        // =====================================================================
+        //  Widget-Block
+        // =====================================================================
+
+        private void CreateWidget()
+        {
+            ItemsList.Visibility = Visibility.Collapsed;
+            EmptyState.Visibility = Visibility.Collapsed;
+            WidgetHost.Visibility = Visibility.Visible;
+            if (Tab.Widget == WidgetKinds.Power)
+            {
+                _widget = new PowerWidget(Tab, _app.SaveSettings);
+                WidgetHost.Child = _widget;
+                return;
+            }
+
+            // Von einer neueren Version angelegt: Block behalten, aber sagen, warum er leer ist
+            EmptyGlyph.Text = "\uE7BA";
+            EmptyHint.Text = "Dieses Widget kennt diese Version von Blockx nicht.";
+            EmptyTip.Visibility = Visibility.Collapsed;
+            EmptyState.Visibility = Visibility.Visible;
+        }
+
+        private void WidgetHost_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            BeginMove();
+            e.Handled = true;
+        }
+
+        private ContextMenu BuildWidgetMenu()
+        {
+            var menu = new ContextMenu();
+            if (_widget != null)
+            {
+                _widget.AddMenuEntries(menu.Items);
+                menu.Items.Add(new Separator());
+            }
+            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Widget ausblenden", () => _app.SetWidgetVisible(Config, false)));
+            menu.Items.Add(MenuEntry("Widget-Block entfernen…", () => _app.DeleteFence(this)));
+            return menu;
         }
 
         /// <summary>Fenster-Handle (bleibt gespeichert, auch wenn das Fenster von außen zerstört wurde).</summary>
@@ -1412,7 +1462,7 @@ namespace Blockx.Views
         /// <summary>Strg + Mausrad: Symbole dieses Blocks vergrößern/verkleinern.</summary>
         private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0)
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0 || Tab.IsWidget)
                 return;
             e.Handled = true;
             int current = Tab.IconSize == IconSizeChoice.Default ? (int)IconSizeChoice.Medium : (int)Tab.IconSize;
@@ -1665,6 +1715,9 @@ namespace Blockx.Views
             TitleRow.Height = new GridLength(showBar ? 30 : 14);
             TitleBar.Visibility = showBar ? Visibility.Visible : Visibility.Collapsed;
             MoveGrip.Visibility = showBar ? Visibility.Collapsed : Visibility.Visible;
+            // Ohne Titelleiste nutzt ein Widget die ganze Höhe – seine freie Fläche verschiebt den Block ohnehin
+            Grid.SetRow(WidgetHost, showBar ? 2 : 0);
+            Grid.SetRowSpan(WidgetHost, showBar ? 1 : 3);
             TabStrip.Visibility = hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             if (hasTabs)
                 RebuildTabStrip(title);
@@ -1840,6 +1893,8 @@ namespace Blockx.Views
         /// </param>
         private void Refresh(bool onlyIfChanged)
         {
+            if (Tab.IsWidget)
+                return; // zeigt keine Dateien
             List<FenceItem> list;
             string emptyText;
             if (Tab.IsPortal)
@@ -2062,6 +2117,8 @@ namespace Blockx.Views
 
         public void OpenSearch()
         {
+            if (Tab.IsWidget)
+                return;
             SearchBar.Visibility = Visibility.Visible;
             Activate();
             UpdatePrivacy();
@@ -2234,6 +2291,8 @@ namespace Blockx.Views
 
         public void BeginRename()
         {
+            if (Tab.IsWidget)
+                return;
             TitleEditor.Text = Tab.Name;
             TitleEditor.Visibility = Visibility.Visible;
             UpdateTitle(); // blendet die Titelleiste zum Umbenennen ein, Titel und Reiter aus
@@ -2337,6 +2396,8 @@ namespace Blockx.Views
 
         private DragDropEffects GetDropEffect(DragEventArgs e)
         {
+            if (Tab.IsWidget)
+                return DragDropEffects.None;
             var files = DraggedPaths(e.Data);
             if (files == null || files.Length == 0)
                 return DragDropEffects.None;
@@ -2917,6 +2978,13 @@ namespace Blockx.Views
             if (FindParent<TextBox>(e.OriginalSource as DependencyObject) != null)
                 return; // Umbenennen-Feld hat sein eigenes Menü
 
+            if (Tab.IsWidget)
+            {
+                ShowMenu(BuildWidgetMenu());
+                e.Handled = true;
+                return;
+            }
+
             var tabHeader = TabFromSource(e.OriginalSource);
             if (tabHeader != null)
             {
@@ -3112,6 +3180,7 @@ namespace Blockx.Views
             // --- Allgemein ---
             menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateFenceInteractive));
             menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
+            menu.Items.Add(MenuEntry("Neuer Widget-Block…", _app.CreateWidgetInteractive));
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
@@ -3142,7 +3211,7 @@ namespace Blockx.Views
                 items.Add(MenuEntry("Tab entfernen…", () => _app.RemoveTab(this)));
             }
 
-            var others = _app.Blocks.Where(w => w != this).ToList();
+            var others = _app.Blocks.Where(w => w != this && !w.Config.IsWidget).ToList();
             if (others.Count > 0)
             {
                 items.Add(new Separator());

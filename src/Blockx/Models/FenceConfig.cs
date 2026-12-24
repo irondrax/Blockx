@@ -93,6 +93,24 @@ namespace Blockx.Models
         [JsonIgnore]
         public bool IsPortal => !string.IsNullOrWhiteSpace(PortalPath);
 
+        /// <summary>
+        /// Widget-Block: welches Widget er zeigt (siehe <see cref="WidgetKinds"/>), null = kein Widget.
+        /// Bewusst ein Text und keine Aufzählung: Ein unbekanntes Widget macht die Einstellungen nicht unlesbar.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Widget { get; set; }
+
+        [JsonIgnore]
+        public bool IsWidget => !string.IsNullOrWhiteSpace(Widget);
+
+        /// <summary>Nimmt dieser Tab Desktop-Dateien auf? Ordner-Tabs und Widgets tun das nicht.</summary>
+        [JsonIgnore]
+        public bool HoldsDesktopFiles => !IsPortal && !IsWidget;
+
+        /// <summary>Energie-Widget: von Hand gewählter Energieplan je Stufe (was fehlt, ordnet Blockx selbst zu).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, Guid>? PowerPlans { get; set; }
+
         public SortMode SortBy { get; set; } = SortMode.Name;
         public bool SortDescending { get; set; }
 
@@ -144,6 +162,12 @@ namespace Blockx.Models
             VisibleColumns = columns.SequenceEqual(DefaultColumns) ? null : columns;
     }
 
+    /// <summary>Die Widgets, die ein Widget-Block zeigen kann.</summary>
+    public static class WidgetKinds
+    {
+        public const string Power = "power";
+    }
+
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>
     public sealed class FenceConfig
     {
@@ -156,6 +180,14 @@ namespace Blockx.Models
 
         /// <summary>Privatmodus dieses Blocks (Default = wie in den Einstellungen).</summary>
         public PrivacySetting Privacy { get; set; } = PrivacySetting.Default;
+
+        /// <summary>Einzeln ausgeblendet (nur Widget-Blöcke): es gibt kein Fenster, Position und Größe bleiben gespeichert.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Hidden { get; set; }
+
+        /// <summary>Widget-Block? Er hat immer genau einen Tab.</summary>
+        [JsonIgnore]
+        public bool IsWidget => Tabs.Count == 1 && Tabs[0].IsWidget;
 
         /// <summary>Index des gerade gezeigten Tabs.</summary>
         public int ActiveTab { get; set; }

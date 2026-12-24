@@ -622,6 +622,13 @@
                 </ListView.Resources>
             </ListView>
 
+            <!-- Widget-Block: das Widget statt der Dateiliste (Zeile setzt UpdateTitle). Freie Fläche verschiebt den Block. -->
+            <Border x:Name="WidgetHost"
+                    Grid.Row="2"
+                    Background="Transparent"
+                    Visibility="Collapsed"
+                    MouseLeftButtonDown="WidgetHost_MouseLeftButtonDown" />
+
             <!-- Auswahlrechteck: auf freier Fläche ziehen markiert Dateien und Ordner (wie im Explorer) -->
             <Canvas x:Name="SelectionLayer"
                     Grid.Row="2"
