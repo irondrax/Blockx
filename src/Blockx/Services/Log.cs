@@ -8,6 +8,9 @@ namespace Blockx.Services
     {
         private const long MaxSize = 1_000_000;
 
+        /// <summary>Gemeldet wird auch aus Hintergrund-Threads – gleichzeitig ginge sonst eine Meldung verloren.</summary>
+        private static readonly object WriteLock = new();
+
         /// <summary>
         /// Ist das Protokoll zu groß, wird es zu error.old.log (ein älteres wird ersetzt) – die letzten Meldungen
         /// bleiben so erhalten, insgesamt höchstens etwa doppelt so viel Platz.
@@ -33,8 +36,11 @@ namespace Blockx.Services
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
                 var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
-                Rotate(file, MaxSize);
-                File.AppendAllText(file, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}{Environment.NewLine}");
+                lock (WriteLock)
+                {
+                    Rotate(file, MaxSize);
+                    File.AppendAllText(file, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}{Environment.NewLine}");
+                }
             }
             catch
             {

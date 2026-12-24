@@ -54,8 +54,16 @@ namespace Blockx.Services
         {
             if (ShellItems.IsVirtual(path))
                 return true; // Papierkorb, Dieser PC … gehören zum Desktop selbst
+            // Nur Pfade vergleichen, ohne Zugriff auf den Datenträger: Beim Ziehen wird das für jede Datei ständig gefragt
             var parent = Path.GetDirectoryName(path.TrimEnd(Path.DirectorySeparatorChar));
-            return Folders.Any(f => FileOps.IsSamePath(parent, f));
+            return IsFolder(parent, Environment.SpecialFolder.DesktopDirectory)
+                   || IsFolder(parent, Environment.SpecialFolder.CommonDesktopDirectory);
+
+            static bool IsFolder(string? folder, Environment.SpecialFolder special)
+            {
+                var desktop = Environment.GetFolderPath(special, Environment.SpecialFolderOption.DoNotVerify);
+                return desktop.Length > 0 && FileOps.IsSamePath(folder, desktop);
+            }
         }
 
         public static bool Exists(string path) =>
@@ -70,7 +78,32 @@ namespace Blockx.Services
             && (ShellItems.IsVirtual(path)
                 || Directory.Exists(Path.GetDirectoryName(path.TrimEnd(Path.DirectorySeparatorChar))));
 
-        private void Watch(string folder)
+        private bool _disposed;
+
+        /// <summary>Die Überwachung ist abgebrochen (z. B. Desktop auf einem Netzlaufwerk, Verbindung weg): neu anmelden.</summary>
+        private void Restart(FileSystemWatcher watcher, string folder)
+        {
+            if (_disposed || !_watchers.Remove(watcher))
+                return;
+            watcher.Dispose();
+            if (Watch(folder, logErrors: false))
+            {
+                Resync?.Invoke();
+                return;
+            }
+            var retry = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = TimeSpan.FromSeconds(30) };
+            retry.Tick += (_, _) =>
+            {
+                if (!_disposed && !Watch(folder, logErrors: false))
+                    return; // Ordner noch nicht wieder da
+                retry.Stop();
+                if (!_disposed)
+                    Resync?.Invoke(); // was inzwischen geschah, nachholen
+            };
+            retry.Start();
+        }
+
+        private bool Watch(string folder, bool logErrors = true)
         {
             try
             {
@@ -87,15 +120,21 @@ namespace Blockx.Services
                 watcher.Error += (_, e) =>
                 {
                     Log.Error($"Überwachung des Desktops gestört: {folder}", e.GetException());
-                    Post(() => Resync?.Invoke());
+                    if (e.GetException() is InternalBufferOverflowException)
+                        Post(() => Resync?.Invoke());
+                    else
+                        Post(() => Restart(watcher, folder));
                 };
                 watcher.InternalBufferSize = 64 * 1024;
                 watcher.EnableRaisingEvents = true;
                 _watchers.Add(watcher);
+                return true;
             }
             catch (Exception ex)
             {
-                Log.Error($"Desktop-Ordner kann nicht überwacht werden: {folder}", ex);
+                if (logErrors)
+                    Log.Error($"Desktop-Ordner kann nicht überwacht werden: {folder}", ex);
+                return false;
             }
         }
 
@@ -103,6 +142,7 @@ namespace Blockx.Services
 
         public void Dispose()
         {
+            _disposed = true;
             foreach (var watcher in _watchers)
             {
                 watcher.EnableRaisingEvents = false;

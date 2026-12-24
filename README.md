@@ -525,6 +525,9 @@ installer/
     sind grau. Wieder aus → nur die einzeln gesperrten Blöcke bleiben fest.
 67. Mehrmals auf den freien Desktop doppelklicken → alle Blöcke verschwinden und erscheinen sofort, ohne Animation;
     dahinter blitzen keine gestapelten Symbole auf. Eine Minute ausgeblendet lassen, dann einblenden → ebenso.
+68. Datei aus einem Block auf den Desktop ziehen und mit gehaltener Maustaste *Esc* drücken → sie bleibt im Block.
+    Ordner-Block auf einem USB-Stick: Symbole von Hand umsortieren, Stick abziehen, zehn Sekunden warten, wieder
+    einstecken → die Reihenfolge ist noch da. F5 und Tab-Wechsel → die Symbole flackern nicht.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

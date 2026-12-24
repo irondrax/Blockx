@@ -64,7 +64,7 @@ namespace Blockx.Services
             {
                 var xml = TaskXml();
                 var command = xml == null ? null : CommandFromTaskXml(xml);
-                if (command != null && SamePath(command, ExePath))
+                if (command != null && SamePath(command, ExePath) && !IsDisabled(xml!))
                     return true;
                 return RunValuePointsHere(out _);
             }
@@ -211,6 +211,21 @@ namespace Blockx.Services
 
         /// <summary>Stammt die Aufgabe von einer älteren Version (andere Priorität)?</summary>
         internal static bool NeedsUpdate(string xml) => TaskSettingsFromXml(xml).Priority != TaskPriority;
+
+        /// <summary>Hat jemand die Aufgabe in der Aufgabenplanung deaktiviert? Dann startet Blockx nicht mit Windows.</summary>
+        internal static bool IsDisabled(string xml)
+        {
+            try
+            {
+                XNamespace ns = TaskNamespace;
+                var enabled = XDocument.Parse(xml).Root?.Element(ns + "Settings")?.Element(ns + "Enabled")?.Value.Trim();
+                return enabled is "false" or "0";
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         private static bool TryRegisterTask(out Exception? error)
         {

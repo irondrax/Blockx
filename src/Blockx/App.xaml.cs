@@ -661,7 +661,7 @@ namespace Blockx
 
             if (_singleInstance != null)
             {
-                SettingsStore.Save(Settings);
+                SettingsStore.SaveOnExit(Settings);
                 _singleInstance.ReleaseMutex();
                 _singleInstance.Dispose();
             }

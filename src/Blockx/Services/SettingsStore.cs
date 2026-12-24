@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Windows.Threading;
 using Blockx.Models;
 
@@ -27,6 +28,10 @@ namespace Blockx.Services
         private static DispatcherTimer? _saveTimer;
         private static AppSettings? _pending;
 
+        /// <summary>So oft in Folge ist das Speichern gescheitert (z. B. Datei vom Virenscanner gesperrt).</summary>
+        private static int _failures;
+        private const int MaxRetries = 10;
+
         public static AppSettings Load()
         {
             var (state, settings, error) = SettingsReader.Read<AppSettings>(SettingsFile, Options, TimeSpan.FromSeconds(2));
@@ -47,11 +52,29 @@ namespace Blockx.Services
             return settings;
         }
 
-        /// <summary>Speichert sofort.</summary>
+        /// <summary>Speichert sofort. Ist die Datei gerade gesperrt, versucht Blockx es kurz darauf erneut.</summary>
         public static void Save(AppSettings settings)
         {
             _saveTimer?.Stop();
             _pending = null;
+            if (TrySave(settings))
+                return;
+            _pending = settings;
+            if (_failures <= MaxRetries)
+                StartTimer();
+        }
+
+        /// <summary>Beim Beenden: Es gibt kein Später mehr, darum kurz warten und gleich noch einmal versuchen.</summary>
+        public static void SaveOnExit(AppSettings settings)
+        {
+            _saveTimer?.Stop();
+            _pending = null;
+            for (int attempt = 0; attempt < 5 && !TrySave(settings); attempt++)
+                Thread.Sleep(100);
+        }
+
+        private static bool TrySave(AppSettings settings)
+        {
             try
             {
                 Directory.CreateDirectory(DataDirectory);
@@ -64,10 +87,14 @@ namespace Blockx.Services
                     stream.Flush(flushToDisk: true);
                 }
                 File.Move(tmp, SettingsFile, overwrite: true);
+                _failures = 0;
+                return true;
             }
             catch (Exception ex)
             {
-                Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
+                if (_failures++ == 0)
+                    Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
+                return false;
             }
         }
 
@@ -75,6 +102,11 @@ namespace Blockx.Services
         public static void SaveDelayed(AppSettings settings)
         {
             _pending = settings;
+            StartTimer();
+        }
+
+        private static void StartTimer()
+        {
             if (_saveTimer == null)
             {
                 _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
@@ -87,13 +119,6 @@ namespace Blockx.Services
             }
             _saveTimer.Stop();
             _saveTimer.Start();
-        }
-
-        /// <summary>Schreibt ausstehende Änderungen sofort (beim Beenden).</summary>
-        public static void Flush()
-        {
-            if (_pending != null)
-                Save(_pending);
         }
 
         private static void TryBackupBrokenFile()

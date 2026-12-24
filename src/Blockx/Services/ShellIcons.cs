@@ -61,6 +61,14 @@ namespace Blockx.Services
             return image;
         }
 
+        /// <summary>Das Symbol, wenn es schon geladen ist (sofort, ohne Windows zu fragen) – sonst false.</summary>
+        public static bool TryGetLoaded(string path, DateTime lastWrite, out ImageSource? image)
+        {
+            bool loaded = Cache.TryGet(path, out var cached) && cached.Stamp == lastWrite;
+            image = loaded ? cached.Image : null;
+            return loaded;
+        }
+
         public static void Forget(string path) => Cache.Remove(path);
 
         /// <summary>Anzahl der gespeicherten Symbole (für das Speicher-Protokoll).</summary>

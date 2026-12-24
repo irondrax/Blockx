@@ -357,8 +357,9 @@ namespace Blockx.Views
                 }
                 if (target.SelectedItem == null)
                     target.SelectedIndex = 0;
-                if (extensions != null)
-                    extensions.Text = rule?.Extensions ?? "";
+                // Ohne Ziel wird die Regel nicht gespeichert – schon Getipptes trotzdem stehen lassen
+                if (extensions != null && rule != null)
+                    extensions.Text = rule.Extensions ?? "";
             }
             _rulesLoaded = RulesJson(ReadRules());
             _loading--;

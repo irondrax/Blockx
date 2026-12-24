@@ -158,7 +158,7 @@ namespace Blockx.Services
                     var buffer = new byte[81920];
                     long received = 0;
                     int read;
-                    while ((read = await source.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
+                    while ((read = await ReadWithTimeoutAsync(source, buffer, cancel).ConfigureAwait(false)) > 0)
                     {
                         await target.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
                         received += read;
@@ -191,6 +191,21 @@ namespace Blockx.Services
             }
 
             UpdateInstalledVersion(folder, update.Version);
+        }
+
+        /// <summary>Liest das nächste Stück. Kommt eine Minute lang nichts, ist die Verbindung hängen geblieben.</summary>
+        private static async Task<int> ReadWithTimeoutAsync(Stream source, byte[] buffer, CancellationToken cancel)
+        {
+            using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            stalled.CancelAfter(TimeSpan.FromMinutes(1));
+            try
+            {
+                return await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+            {
+                throw new IOException("Die Verbindung zu GitHub ist hängen geblieben.");
+            }
         }
 
         /// <summary>

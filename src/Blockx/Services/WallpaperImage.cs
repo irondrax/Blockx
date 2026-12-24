@@ -72,6 +72,9 @@ namespace Blockx.Services
         private bool _forceReload;
         private string? _signature;
 
+        private const int MaxLoadRetries = 3;
+        private int _loadRetries;
+
         public void ScheduleReload()
         {
             _reloadTimer.Stop();
@@ -174,11 +177,27 @@ namespace Blockx.Services
 
             // Viertelgroße Bilder je Bildschirm (bei „Span“ eins für alle)
             var images = new List<LoadedImage?>();
+            bool failed = false;
             if (position == WallpaperPosition.Span)
-                images.Add(LoadImage(FirstExisting(monitors), width));
+            {
+                var path = FirstExisting(monitors);
+                images.Add(LoadImage(path, width));
+                failed = path != null && images[0] == null;
+            }
             else
-                foreach (var (r, path) in monitors)
-                    images.Add(LoadImage(ResolvePath(path), (int)Math.Ceiling((r.Right - r.Left) * Scale)));
+            {
+                // Zeigen mehrere Bildschirme dasselbe Bild in derselben Größe, reicht es einmal im Speicher
+                var loaded = new Dictionary<(string?, int), LoadedImage?>();
+                foreach (var (r, original) in monitors)
+                {
+                    var path = ResolvePath(original);
+                    var key = (path, (int)Math.Ceiling((r.Right - r.Left) * Scale));
+                    if (!loaded.TryGetValue(key, out var image))
+                        loaded[key] = image = LoadImage(path, key.Item2);
+                    images.Add(image);
+                    failed |= path != null && image == null;
+                }
+            }
 
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
@@ -190,6 +209,17 @@ namespace Blockx.Services
 
             Image = bitmap;
             _signature = signature;
+            if (!failed)
+            {
+                _loadRetries = 0;
+            }
+            else if (_loadRetries < MaxLoadRetries)
+            {
+                // Windows schreibt das Bild vielleicht gerade noch – gleich noch einmal versuchen
+                _loadRetries++;
+                _signature = null;
+                ScheduleReload();
+            }
             _scene = scene;
             _quarterImages = images;
             PrepareFullResolution(scene);
@@ -220,8 +250,14 @@ namespace Blockx.Services
                 }
                 else
                 {
+                    var loaded = new Dictionary<(string?, int, int), LoadedImage?>();
                     foreach (var (r, path) in scene.Monitors)
-                        images.Add(LoadImageFor(ResolvePath(path), r.Right - r.Left, r.Bottom - r.Top));
+                    {
+                        var key = (ResolvePath(path), r.Right - r.Left, r.Bottom - r.Top);
+                        if (!loaded.TryGetValue(key, out var image))
+                            loaded[key] = image = LoadImageFor(key.Item1, key.Item2, key.Item3);
+                        images.Add(image);
+                    }
                 }
                 _dispatcher.BeginInvoke(() =>
                 {

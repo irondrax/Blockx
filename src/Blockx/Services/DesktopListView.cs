@@ -23,6 +23,8 @@ namespace Blockx.Services
         private readonly IntPtr _process;
         private readonly IntPtr _buffer;
         private List<string?>? _allNames;
+        /// <summary>Der Explorer hat nicht rechtzeitig geantwortet – ab dann nichts mehr fragen.</summary>
+        private bool _unresponsive;
 
         private DesktopListView(IntPtr listView, IntPtr process, IntPtr buffer)
         {
@@ -66,12 +68,24 @@ namespace Blockx.Services
 
         public void Dispose()
         {
-            NativeMethods.VirtualFreeEx(_process, _buffer, UIntPtr.Zero, NativeMethods.MEM_RELEASE);
+            // Nach einer Zeitüberschreitung bearbeitet der Explorer die Anfrage womöglich noch und schreibt in den
+            // Puffer. Ihn dann freizugeben, könnte den Explorer abstürzen lassen – lieber 4 KB dort liegen lassen.
+            if (!_unresponsive)
+                NativeMethods.VirtualFreeEx(_process, _buffer, UIntPtr.Zero, NativeMethods.MEM_RELEASE);
             NativeMethods.CloseHandle(_process);
         }
 
-        private bool Send(int msg, IntPtr wParam, IntPtr lParam, out IntPtr result) =>
-            NativeMethods.SendMessageTimeout(_listView, msg, wParam, lParam, NativeMethods.SMTO_ABORTIFHUNG, TimeoutMs, out result) != IntPtr.Zero;
+        private bool Send(int msg, IntPtr wParam, IntPtr lParam, out IntPtr result)
+        {
+            result = IntPtr.Zero;
+            // Sonst würde jedes weitere Symbol Blockx erneut bis zu einer Sekunde aufhalten
+            if (_unresponsive)
+                return false;
+            if (NativeMethods.SendMessageTimeout(_listView, msg, wParam, lParam, NativeMethods.SMTO_ABORTIFHUNG, TimeoutMs, out result) != IntPtr.Zero)
+                return true;
+            _unresponsive = true;
+            return false;
+        }
 
         private bool Write(int offset, byte[] data) =>
             NativeMethods.WriteProcessMemory(_process, _buffer + offset, data, (UIntPtr)data.Length, out _);

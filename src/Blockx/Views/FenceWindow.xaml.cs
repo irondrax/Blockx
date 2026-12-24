@@ -74,6 +74,7 @@ namespace Blockx.Views
         private FenceItem? _pressedItem;
         private bool _deferSelection;
         private bool _isDraggingOut;
+        private bool _dragCancelled; // mit Esc abgebrochen
 
         // Ordner-Block
         private string? _currentFolder;
@@ -182,6 +183,8 @@ namespace Blockx.Views
                 SetBinDropTarget(null);
             };
             Drop += OnDrop;
+            // Mit Esc abgebrochen: Die Datei bleibt im Block, auch wenn die Maus gerade über dem Desktop steht
+            ItemsList.QueryContinueDrag += (_, e) => _dragCancelled |= e.EscapePressed;
             PreviewMouseRightButtonUp += OnRightClick;
             // Spaltenbreite in der Detailansicht gezogen -> merken (der Griff am Spaltenkopf ist ein Thumb)
             ItemsList.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, e) =>
@@ -289,9 +292,16 @@ namespace Blockx.Views
 
         private GridView DetailsView => (GridView)ItemsList.Resources["DetailsView"];
 
+        /// <summary>
+        /// Fenster aufgegeben: Eine verspätete Ordner-Meldung darf die Überwachung nicht wieder starten,
+        /// sonst bliebe das geschlossene Fenster für immer im Speicher.
+        /// </summary>
+        private bool _released;
+
         /// <summary>Beendet die Ordner-Überwachung (das Fenster wird geschlossen oder ersetzt).</summary>
         public void ReleaseResources()
         {
+            _released = true;
             _retryTimer.Stop();
             _refreshTimer.Stop();
             _colorTimer.Stop();
@@ -832,10 +842,10 @@ namespace Blockx.Views
         //  Eigenes Verschieben – ohne Snap/Kacheln von Windows 11
         // =====================================================================
 
-        /// <summary>Linke Maustaste auf Titelleiste bzw. freier Fläche gedrückt: Verschieben vorbereiten.</summary>
         /// <summary>Position gesperrt – nur dieser Block oder alle (Einstellungen)?</summary>
         private bool IsLocked => _app.Settings.LockAllBlocks || Config.Locked;
 
+        /// <summary>Linke Maustaste auf Titelleiste bzw. freier Fläche gedrückt: Verschieben vorbereiten.</summary>
         private void BeginMove()
         {
             if (IsLocked)
@@ -1854,7 +1864,8 @@ namespace Blockx.Views
             if (tab.IsPortal)
             {
                 _currentFolder = _tabFolders.TryGetValue(tab.Id, out var folder)
-                                 && Directory.Exists(folder) && FileOps.IsSubPathOf(folder, tab.PortalPath!)
+                                 && FileOps.IsSubPathOf(folder, tab.PortalPath!)
+                                 && FolderProbe.Exists(folder, Dispatcher, ScheduleRefresh) != false
                     ? folder
                     : tab.PortalPath;
             }
@@ -1879,6 +1890,8 @@ namespace Blockx.Views
 
         public void ScheduleRefresh()
         {
+            if (_released)
+                return;
             _refreshTimer.Stop();
             _refreshTimer.Start();
         }
@@ -1907,10 +1920,11 @@ namespace Blockx.Views
         /// </param>
         private void Refresh(bool onlyIfChanged)
         {
-            if (Tab.IsWidget)
-                return; // zeigt keine Dateien
+            if (_released || Tab.IsWidget)
+                return; // geschlossen bzw. zeigt keine Dateien
             List<FenceItem> list;
             string emptyText;
+            bool complete = true;
             if (Tab.IsPortal)
             {
                 // Unterordner verschwunden? -> zurück zum Ordner des Blocks
@@ -1923,7 +1937,8 @@ namespace Blockx.Views
                 // Netzlaufwerke werden im Hintergrund geprüft – ein ausgeschaltetes NAS darf Blockx nicht anhalten
                 bool? reachable = FolderProbe.Exists(_currentFolder!, Dispatcher, ScheduleRefresh);
                 bool exists = false;
-                list = reachable == true ? ReadFolder(_currentFolder!, out exists) : new List<FenceItem>();
+                complete = false;
+                list = reachable == true ? ReadFolder(_currentFolder!, out exists, out complete) : new List<FenceItem>();
                 emptyText = exists ? "Dieser Ordner ist leer"
                     : reachable == null ? "Ordner wird geöffnet …"
                     : $"Ordner nicht gefunden:\n{_currentFolder}";
@@ -1938,7 +1953,9 @@ namespace Blockx.Views
             var sorted = Tab.SortBy == SortMode.Custom
                 ? CustomOrder.Apply(FenceItem.Sort(list, SortMode.Name, false), i => i.Path, Tab.CustomOrder)
                 : FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
-            PruneOrder(list);
+            // Ordner gerade nicht erreichbar (USB-Stick, Netzlaufwerk): die eigene Reihenfolge behalten
+            if (complete)
+                PruneOrder(list);
             if (onlyIfChanged && !_scrollToTop && _emptyText == emptyText && FenceItem.SameContent(_items, sorted))
                 return;
 
@@ -1994,10 +2011,12 @@ namespace Blockx.Views
         }
 
         /// <summary>Liest einen Ordner wie der Explorer (ohne versteckte und Systemdateien).</summary>
-        private static List<FenceItem> ReadFolder(string folder, out bool exists)
+        /// <param name="complete">false, wenn das Lesen mittendrin gescheitert ist.</param>
+        private static List<FenceItem> ReadFolder(string folder, out bool exists, out bool complete)
         {
             var list = new List<FenceItem>();
             exists = false;
+            complete = false;
             try
             {
                 var dir = new DirectoryInfo(folder);
@@ -2012,6 +2031,7 @@ namespace Blockx.Views
                 };
                 foreach (var info in dir.EnumerateFileSystemInfos("*", options))
                     list.Add(FenceItem.From(info));
+                complete = true;
             }
             catch (Exception ex)
             {
@@ -2276,6 +2296,12 @@ namespace Blockx.Views
             int generation = ++_iconGeneration;
             foreach (var item in _items.ToList())
             {
+                // Schon geladen (Aktualisieren, Tab-Wechsel): sofort zeigen, damit nichts kurz verschwindet
+                if (ShellIcons.TryGetLoaded(item.Path, item.Modified, out var loaded))
+                {
+                    item.Icon = loaded;
+                    continue;
+                }
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
                 {
                     if (generation == _iconGeneration)
@@ -2470,7 +2496,7 @@ namespace Blockx.Views
             var sources = files.Select(f => f.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).ToList();
             if (sources.All(f => FileOps.IsSamePath(Path.GetDirectoryName(f), folder)))
                 return DragDropEffects.None; // liegt schon hier
-            if (sources.Any(f => Directory.Exists(f) && FileOps.IsSubPathOf(folder, f)))
+            if (sources.Any(f => FileOps.IsSubPathOf(folder, f) && Directory.Exists(f))) // Pfadvergleich zuerst, der ist schnell
                 return DragDropEffects.None; // Ordner in sich selbst
 
             bool ctrl = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
@@ -2659,6 +2685,7 @@ namespace Blockx.Views
                 data.SetData(DataFormats.FileDrop, files);
             data.SetData(BlockxItemsFormat, paths); // samt Papierkorb & Co. – für andere Blöcke
 
+            _dragCancelled = false;
             _isDraggingOut = true;
             _dragSourceTab = Config.ActiveTab;
             try
@@ -2667,7 +2694,7 @@ namespace Blockx.Views
 
                 // Auf den freien Desktop gezogen? -> aus dem Block nehmen und dort ablegen
                 // (bei Ordner-Blöcken verschiebt/kopiert der Desktop die Dateien selbst)
-                if (!Tab.IsPortal
+                if (!_dragCancelled && !Tab.IsPortal
                     && NativeMethods.GetCursorPos(out var cursor)
                     && DesktopHook.IsDesktopWindow(NativeMethods.WindowFromPoint(cursor)))
                 {
