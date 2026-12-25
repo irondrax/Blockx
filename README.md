@@ -560,6 +560,8 @@ installer/
     solange die Maus darüber ist oder geschrieben wird. Zweite Notiz anlegen → eigener Text. Entfernen → Textdatei im Papierkorb.
 74. Update von 1.9 oder älter: Alle Blöcke sind mit Dateien, Tabs, Position und Ansicht da, ein früher gesichertes Layout
     lässt sich wiederherstellen. Unter `%APPDATA%\Blockx` liegt `settings-1.9.json`.
+75. Energie-Widget über einem dunklen, einem hellen und einem bunten Teil des Hintergrundbilds → alle Texte sind gut zu lesen,
+    auch die nicht aktiven Energiepläne. Der aktive Plan hat ein helles Feld und einen Strich. Kein Text ist abgeschnitten.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

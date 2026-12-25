@@ -6,12 +6,12 @@
     <!-- Energie-Widget: Laufzeit, Energieplan (Klick), Ruhezustand/Neustarten/Herunterfahren (Doppelklick).
          Schrift, Textschatten und Hover kommen vom Block. Feste Zeichenfläche, die Viewbox passt sie an die Blockgröße an. -->
     <UserControl.Resources>
-        <!-- Stufe des Energieplans: kleine Kachel, Text darunter, neutraler Strich unter dem aktiven Plan.
+        <!-- Stufe des Energieplans: kleine Kachel, Text darunter, der aktive Plan hat ein helles Feld und einen Strich.
              Content = Beschriftung, Tag = Symbol, Background = Kachelfarbe -->
         <Style x:Key="PlanTile" TargetType="RadioButton">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Width" Value="88" />
-            <Setter Property="Height" Value="52" />
+            <Setter Property="Height" Value="54" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -26,11 +26,11 @@
                                 </Border>
                                 <TextBlock x:Name="Label"
                                            Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontSize="10.7" Opacity="0.65" Margin="0,29,0,0"
+                                           FontSize="12.5" FontWeight="SemiBold" Margin="0,28,0,0"
                                            HorizontalAlignment="Center" VerticalAlignment="Top"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Effect="{DynamicResource ItemTextEffect}" />
-                                <Rectangle x:Name="Mark" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,0,4"
+                                <Rectangle x:Name="Mark" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,0,3"
                                            VerticalAlignment="Bottom" Visibility="Hidden"
                                            Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" Opacity="0.9" />
                             </Grid>
@@ -43,11 +43,11 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ActiveTabBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Label" Property="Opacity" Value="1" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ActiveTabBrush}" />
                                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -72,7 +72,7 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontSize="12" Margin="0,57,0,0"
+                                           FontSize="13.5" FontWeight="SemiBold" Margin="0,55,0,0"
                                            HorizontalAlignment="Center" VerticalAlignment="Top"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Effect="{DynamicResource ItemTextEffect}" />
@@ -95,13 +95,13 @@
     <Viewbox Stretch="Uniform">
         <Canvas Width="290" Height="198">
             <!-- Kopfzeile: Laufzeit, rechts der Hinweis über einem Befehl -->
-            <TextBlock Canvas.Left="13" Canvas.Top="11" Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14.5" Opacity="0.67"
+            <TextBlock Canvas.Left="13" Canvas.Top="11" Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14.5"
                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                        Effect="{DynamicResource ItemTextEffect}" />
-            <TextBlock x:Name="UptimeLabel" Canvas.Left="33" Canvas.Top="10" FontSize="12" Text="Laufzeit"
+            <TextBlock x:Name="UptimeLabel" Canvas.Left="33" Canvas.Top="9" FontSize="13.5" FontWeight="SemiBold" Text="Laufzeit"
                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                        Effect="{DynamicResource ItemTextEffect}" />
-            <TextBlock Canvas.Right="11" Canvas.Top="11" FontSize="10.7" Text="Doppelklick"
+            <TextBlock Canvas.Right="11" Canvas.Top="10" FontSize="12" FontWeight="SemiBold" Text="Doppelklick"
                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                        Effect="{DynamicResource ItemTextEffect}">
                 <TextBlock.Style>
@@ -109,26 +109,26 @@
                         <Setter Property="Opacity" Value="0" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsMouseOver, ElementName=SleepTile}" Value="True">
-                                <Setter Property="Opacity" Value="0.67" />
+                                <Setter Property="Opacity" Value="1" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsMouseOver, ElementName=RestartTile}" Value="True">
-                                <Setter Property="Opacity" Value="0.67" />
+                                <Setter Property="Opacity" Value="1" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsMouseOver, ElementName=ShutdownTile}" Value="True">
-                                <Setter Property="Opacity" Value="0.67" />
+                                <Setter Property="Opacity" Value="1" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
 
-            <Rectangle Canvas.Left="7" Canvas.Top="37" Width="276" Height="1" Opacity="0.11"
+            <Rectangle Canvas.Left="7" Canvas.Top="37" Width="276" Height="1" Opacity="0.2"
                        Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
-            <Rectangle Canvas.Left="7" Canvas.Top="100" Width="276" Height="1" Opacity="0.11"
+            <Rectangle Canvas.Left="7" Canvas.Top="100" Width="276" Height="1" Opacity="0.2"
                        Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
 
             <!-- Energieplan: Klick -->
-            <RadioButton x:Name="MinimumTile" Style="{StaticResource PlanTile}" Canvas.Left="9" Canvas.Top="45"
+            <RadioButton x:Name="MinimumTile" Style="{StaticResource PlanTile}" Canvas.Left="9" Canvas.Top="42"
                     Content="Minimum" Tag="&#xE8BE;" GroupName="MinimumTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -137,7 +137,7 @@
                     </LinearGradientBrush>
                 </RadioButton.Background>
             </RadioButton>
-            <RadioButton x:Name="BalancedTile" Style="{StaticResource PlanTile}" Canvas.Left="101" Canvas.Top="45"
+            <RadioButton x:Name="BalancedTile" Style="{StaticResource PlanTile}" Canvas.Left="101" Canvas.Top="42"
                     Content="Ausbalanciert" Tag="&#xEC49;" GroupName="BalancedTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -146,7 +146,7 @@
                     </LinearGradientBrush>
                 </RadioButton.Background>
             </RadioButton>
-            <RadioButton x:Name="MaximumTile" Style="{StaticResource PlanTile}" Canvas.Left="193" Canvas.Top="45"
+            <RadioButton x:Name="MaximumTile" Style="{StaticResource PlanTile}" Canvas.Left="193" Canvas.Top="42"
                     Content="Maximum" Tag="&#xE945;" GroupName="MaximumTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
