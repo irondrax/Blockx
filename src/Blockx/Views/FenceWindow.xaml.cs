@@ -108,6 +108,7 @@ namespace Blockx.Views
 
         // Widget-Block: das gezeigte Widget (null = normaler Block oder unbekanntes Widget)
         private PowerWidget? _widget;
+        private NoteWidget? _note;
 
         /// <summary>Gesamtzeit (Stopwatch-Ticks), die das erste Einlesen der Blöcke gedauert hat – für die Startzeit im Protokoll.</summary>
         internal static long LoadedRefreshTicks;
@@ -244,7 +245,7 @@ namespace Blockx.Views
         /// <summary>Privatmodus: Inhalte zeigen, solange die Maus über dem Block ist (oder ein Menü offen ist).</summary>
         public void UpdatePrivacy()
         {
-            bool reveal = IsMouseOver || _menuOpen || (SearchActive && IsActive) || _dragHover || _isDraggingOut
+            bool reveal = IsMouseOver || _menuOpen || (SearchActive && IsActive) || _note?.IsEditing == true || _dragHover || _isDraggingOut
                 || _movePending || _moveActive || _userMoving;
             ContentHidden = IsPrivate && !reveal;
         }
@@ -310,6 +311,7 @@ namespace Blockx.Views
             _lassoScrollTimer?.Stop();
             StopWatching();
             _widget?.Stop();
+            _note?.Stop();
         }
 
         // =====================================================================
@@ -325,6 +327,13 @@ namespace Blockx.Views
             {
                 _widget = new PowerWidget(Tab, _app.SaveSettings);
                 WidgetHost.Child = _widget;
+                return;
+            }
+            if (Tab.Widget == WidgetKinds.Note)
+            {
+                _note = new NoteWidget(Tab.Id);
+                WidgetHost.Child = _note;
+                _note.IsKeyboardFocusWithinChanged += (_, _) => SchedulePrivacyUpdate();
                 return;
             }
 
@@ -348,6 +357,15 @@ namespace Blockx.Views
             {
                 _widget.AddMenuEntries(menu.Items);
                 menu.Items.Add(new Separator());
+            }
+            if (_note != null)
+            {
+                menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
+                var titleBar = MenuEntry("Titelleiste anzeigen",
+                    () => SetTitleBarMode(IsTitleBarShown ? TitleBarMode.Hide : TitleBarMode.Show));
+                titleBar.IsCheckable = true;
+                titleBar.IsChecked = IsTitleBarShown;
+                menu.Items.Add(titleBar);
             }
             menu.Items.Add(LockEntry());
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
@@ -1753,9 +1771,11 @@ namespace Blockx.Views
             // Gesperrt: Der Griff verspricht kein Verschieben mehr (Doppelklick und Rechtsklick darauf gehen weiter)
             MoveGrip.Cursor = IsLocked ? null : Cursors.SizeAll;
             MoveGrip.Child.Visibility = IsLocked ? Visibility.Hidden : Visibility.Visible;
-            // Ohne Titelleiste nutzt ein Widget die ganze Höhe – seine freie Fläche verschiebt den Block ohnehin
-            Grid.SetRow(WidgetHost, showBar ? 2 : 0);
-            Grid.SetRowSpan(WidgetHost, showBar ? 1 : 3);
+            // Ohne Titelleiste nutzt ein Widget die ganze Höhe – seine freie Fläche verschiebt den Block ohnehin.
+            // Eine Notiz hat keine freie Fläche, sie lässt den Griff oben frei.
+            bool wholeBlock = !showBar && Tab.Widget != WidgetKinds.Note;
+            Grid.SetRow(WidgetHost, wholeBlock ? 0 : 2);
+            Grid.SetRowSpan(WidgetHost, wholeBlock ? 3 : 1);
             TabStrip.Visibility = hasTabs && !editing ? Visibility.Visible : Visibility.Collapsed;
             if (hasTabs)
                 RebuildTabStrip(title);
@@ -2345,7 +2365,7 @@ namespace Blockx.Views
 
         public void BeginRename()
         {
-            if (Tab.IsWidget)
+            if (Tab.IsWidget && _note == null)
                 return;
             TitleEditor.Text = Tab.Name;
             TitleEditor.Visibility = Visibility.Visible;

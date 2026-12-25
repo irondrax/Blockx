@@ -166,6 +166,9 @@ namespace Blockx.Models
     public static class WidgetKinds
     {
         public const string Power = "power";
+
+        /// <summary>Notizen: Der Text liegt in einer eigenen Datei, benannt nach der Id des Tabs.</summary>
+        public const string Note = "note";
     }
 
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>

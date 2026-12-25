@@ -1,4 +1,6 @@
-**Neu in Blockx 1.9.2: Teilen bei Verknüpfungen**
+**Neu in Blockx 1.10.0: Notizen**
 
-- *Teilen…* ist bei Verknüpfungen jetzt ausgegraut, weil Windows sie nicht teilen kann. Bisher kam die Meldung „Zugriff verweigert“.
-- Gibt Windows eine andere Datei nicht zum Teilen frei, nennt die Meldung jetzt ihren Namen.
+- Neues Widget für Notizen: *Neuer Widget-Block…* → *Notizen*. Einfach hineinschreiben, Blockx speichert von selbst.
+- Du kannst mehrere Notizen anlegen, umbenennen und einzeln über das Tray-Menü aus- und einblenden. Sie sehen aus wie deine übrigen Blöcke.
+- Der Text liegt getrennt vom Layout. Ein älteres Layout wiederherzustellen ändert deine Notizen nicht.
+- Entfernst du eine Notiz, kommt ihr Text in den Papierkorb.

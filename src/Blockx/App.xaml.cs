@@ -638,6 +638,8 @@ namespace Blockx
 
         protected override void OnExit(ExitEventArgs e)
         {
+            foreach (var window in _windows)
+                window.ReleaseResources(); // sichert auch gerade geschriebene Notizen
             _watchdog?.Stop();
             _monitorTimer?.Stop();
             _snapshotTimer?.Stop();
@@ -1751,8 +1753,37 @@ namespace Blockx
         public FenceConfig? PowerWidgetBlock =>
             Settings.Fences.FirstOrDefault(f => f.IsWidget && f.Tab.Widget == WidgetKinds.Power);
 
-        /// <summary>Legt den Widget-Block mit dem Energie-Widget an. Gibt es ihn schon, wird er nur eingeblendet.</summary>
+        /// <summary>Fragt, welches Widget es sein soll, und legt seinen Block an.</summary>
         public void CreateWidgetInteractive()
+        {
+            var choice = Dialogs.Show(null, "Welches Widget?\n\nNotizen: Text schreiben, der von selbst gespeichert wird.\n" +
+                                            "Energie: Laufzeit, Energieplan und Herunterfahren.", "Neuer Widget-Block",
+                MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes, "Notizen", "Energie");
+            if (choice == MessageBoxResult.Yes)
+                CreateNoteWidget();
+            else if (choice == MessageBoxResult.No)
+                CreatePowerWidget();
+        }
+
+        /// <summary>Legt einen Notiz-Block an. Davon kann es beliebig viele geben.</summary>
+        private void CreateNoteWidget()
+        {
+            var name = InputDialog.Ask("Neue Notiz", "Name der Notiz:", "Notizen");
+            if (name == null)
+                return;
+            if (IsHidden)
+                ToggleAll();
+            var config = CreateFence(name);
+            config.Tab.Widget = WidgetKinds.Note;
+            config.TitleBar = TitleBarMode.Show;
+            config.Width = 300;
+            config.Height = 260;
+            SaveSettings();
+            OpenWindow(config);
+        }
+
+        /// <summary>Legt den Widget-Block mit dem Energie-Widget an. Gibt es ihn schon, wird er nur eingeblendet.</summary>
+        private void CreatePowerWidget()
         {
             if (PowerWidgetBlock is { } existing)
             {
@@ -1984,6 +2015,9 @@ namespace Blockx
             if (config.Tabs.Count > 1)
                 question = $"Block mit den Tabs {config.DisplayName} entfernen?\n\n" +
                            "Dateien auf dem Desktop bleiben dort und werden an der Stelle des Blocks abgelegt. Ordner von Ordner-Tabs bleiben unverändert.";
+            else if (config.Tab.Widget == WidgetKinds.Note)
+                question = $"Notiz „{config.Tab.Name}“ entfernen?\n\nDer Text kommt als Textdatei in den Papierkorb. " +
+                           "Zum vorübergehenden Verbergen reicht „Widget ausblenden“.";
             else if (config.IsWidget)
                 question = "Widget-Block entfernen?\n\nEr lässt sich über „Neuer Widget-Block…“ jederzeit neu anlegen. " +
                            "Zum vorübergehenden Verbergen reicht „Widget ausblenden“.";
@@ -2009,6 +2043,9 @@ namespace Blockx
             window.ReleaseResources();
             window.Close();
             SaveSettings();
+
+            if (config.Tab.Widget == WidgetKinds.Note)
+                FileOps.Recycle(new[] { NoteWidget.Store.PathOf(config.Tab.Id) }); // Closed hat Ungespeichertes schon gesichert
 
             if (items.Count > 0 && topLeft != null)
                 DesktopFolderView.PlaceItemsInGrid(items, topLeft.Value, width);

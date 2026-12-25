@@ -49,6 +49,9 @@ angezeigt und lässt sich scrollen.
   verschieben, andocken und in der Größe ändern. Anlegen über Tray oder Block-Menü → *Neuer Widget-Block…*; einzeln
   verbergen über Tray → *Energie-Widget*. Die Energiepläne ordnet Blockx nach Namen bzw. den Windows-Standardplänen zu,
   ändern per Rechtsklick → *Energiepläne*. Ist der Ruhezustand in Windows abgeschaltet, steht dort *Energie sparen*.
+- **Notizen**: *Neuer Widget-Block…* → *Notizen* legt einen Block zum Schreiben an, auf Wunsch mehrere. Der Text wird beim
+  Schreiben von selbst gespeichert (je Notiz eine Textdatei unter `%APPDATA%\Blockx\Notizen`). Umbenennen per Doppelklick auf
+  den Titel, einzeln verbergen über das Tray-Menü. Beim Entfernen kommt der Text in den Papierkorb.
 - **Tabs**: Ein Block kann mehrere Tabs haben – jeder mit eigenem
   Inhalt (Desktop-Dateien oder ein Ordner), eigener Sortierung und Ansicht. Die Reiter stehen in der
   Titelleiste, ein Klick wechselt den Tab. Zieht man Dateien über einen Reiter, öffnet sich dieser Tab
@@ -154,7 +157,7 @@ angezeigt und lässt sich scrollen.
 | Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
 | Ordner-Block anlegen | Tray oder Block‑Menü → *Neuer Ordner-Block…*, oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen* |
 | Ordner-Block entfernen | Block‑Menü → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert |
-| Widget-Block anlegen | Tray oder Block‑Menü → *Neuer Widget-Block…* |
+| Widget-Block anlegen | Tray oder Block‑Menü → *Neuer Widget-Block…* → *Notizen* oder *Energie* |
 | Widget aus-/einblenden | Tray → *Energie-Widget*, oder Rechtsklick auf das Widget → *Widget ausblenden* |
 | In Unterordner wechseln | Doppelklick auf den Ordner im Ordner-Block; zurück mit dem Pfeil, <kbd>Rücktaste</kbd> oder <kbd>Alt</kbd> + <kbd>←</kbd> |
 | Ordner im Explorer öffnen | Ordner-Knopf rechts in der Titelleiste eines Ordner-Blocks |
@@ -258,6 +261,7 @@ src/Blockx/
   Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
   Views/FenceItem.cs       Eine Datei im Block + Sortierung
   Views/DesktopCover.cs    Deckt beim Verschieben die alte Stelle mit dem Hintergrundbild ab
+  Views/NoteWidget         Notiz-Widget eines Widget-Blocks (Text aus Services/NoteStore)
   Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
   Views/InputDialog        Namenseingabe
   Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
@@ -516,7 +520,7 @@ installer/
 63. Programme, deren Symbol keine große Fassung hat (im Explorer unter *Extra große Symbole* klein in einem Rahmen):
     Im Block erscheinen sie ohne Rahmen und so groß wie die anderen. Alle übrigen Symbole sehen aus wie vorher.
 64. Einstellungen → *Info* → *Blockx auf GitHub* → die Projektseite öffnet sich im Browser.
-65. Tray → *Neuer Widget-Block…* → das Energie-Widget erscheint. Design ändern (Farbe, Unschärfe, Ecken) → es ändert
+65. Tray → *Neuer Widget-Block…* → *Energie* → das Energie-Widget erscheint. Design ändern (Farbe, Unschärfe, Ecken) → es ändert
     sich mit. An einer freien Stelle ziehen → es wandert und dockt an; am Rand ziehen → der Inhalt wächst mit. Alle drei
     Energiepläne anklicken → der Strich wandert; den Plan in den Energieoptionen von Windows wechseln → der Strich folgt.
     Rechtsklick → *Energiepläne* → anderen Plan zuordnen → gilt auch nach einem Neustart von Blockx. Eine Datei
@@ -549,6 +553,11 @@ installer/
     und ist wieder normal. *Kopieren* und in B einfügen → in B liegt „… - Kopie“, das Original bleibt in A. Dateien im
     Explorer kopieren bzw. ausschneiden und in einen Block und einen Ordner-Block einfügen. Ausschneiden, dann
     <kbd>Esc</kbd> oder irgendwo Text kopieren → das Symbol ist wieder normal. Nur Text kopiert → *Einfügen* ist grau.
+73. Tray → *Neuer Widget-Block…* → *Notizen* → Namen eingeben, mehrere Zeilen mit Umlauten schreiben. Blockx sofort beenden und neu
+    starten → der Text ist da. Viel Text → es lässt sich scrollen. Doppelklick auf den Titel → umbenennen. Titelleiste
+    ausblenden (Rechtsklick auf den Titel) → am Griff oben lässt sich der Block weiter verschieben. Tray → *Notiz „…“* → verschwindet und kommt mit
+    Text zurück. Layout sichern, Text ändern, Layout wiederherstellen → der **neue** Text bleibt. Privatmodus an → der Text ist nur zu sehen,
+    solange die Maus darüber ist oder geschrieben wird. Zweite Notiz anlegen → eigener Text. Entfernen → Textdatei im Papierkorb.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

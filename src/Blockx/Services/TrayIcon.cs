@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Blockx.Models;
 using Blockx.Native;
 
 namespace Blockx.Services
@@ -141,12 +142,14 @@ namespace Blockx.Services
                 ("Beenden", _app.ExitApp, false)
             };
 
-            // Widget einzeln aus- und einblenden – nur, wenn es den Block gibt
-            if (_app.PowerWidgetBlock is { } widget)
+            // Widgets einzeln aus- und einblenden – nur, wenn es den Block gibt
+            foreach (var widget in _app.Settings.Fences.Where(f => f.IsWidget))
             {
                 bool shown = !widget.Hidden && !_app.IsHidden;
                 int privacy = entries.FindIndex(e => e.Text == "Privatmodus");
-                entries.Insert(privacy, ("Energie-Widget", () => _app.SetWidgetVisible(widget, !shown), shown));
+                string name = widget.Tab.Widget == WidgetKinds.Power ? "Energie-Widget"
+                    : $"Notiz „{widget.Tab.Name.Replace("&", "&&")}“"; // & wäre im Menü eine Tastenmarke
+                entries.Insert(privacy, (name, () => _app.SetWidgetVisible(widget, !shown), shown));
             }
 
             IntPtr menu = CreatePopupMenu();
