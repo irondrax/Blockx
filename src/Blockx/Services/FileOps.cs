@@ -29,7 +29,8 @@ namespace Blockx.Services
         /// Die Zielpfade, die wirklich übertragen wurden – nicht die, bei denen der Nutzer „nicht ersetzen“
         /// gewählt hat (dort liegt weiterhin die alte, gleichnamige Datei).
         /// </returns>
-        public static List<string> TransferInto(IEnumerable<string> sources, string targetFolder, bool copy)
+        /// <param name="duplicate">Beim Kopieren in denselben Ordner eine Datei „… - Kopie“ anlegen (Einfügen).</param>
+        public static List<string> TransferInto(IEnumerable<string> sources, string targetFolder, bool copy, bool duplicate = false)
         {
             Directory.CreateDirectory(targetFolder);
             var done = new List<string>();
@@ -41,7 +42,8 @@ namespace Blockx.Services
                     continue;
 
                 // nichts tun, wenn die Datei schon in diesem Ordner liegt
-                if (IsSamePath(Path.GetDirectoryName(source), targetFolder))
+                bool sameFolder = IsSamePath(Path.GetDirectoryName(source), targetFolder);
+                if (sameFolder && !(copy && duplicate))
                     continue;
 
                 // einen Ordner nicht in sich selbst verschieben
@@ -49,7 +51,10 @@ namespace Blockx.Services
                     continue;
 
                 bool fromRecycleBin = RecycleBinEntry.IsRecycledItem(source);
-                var destination = Path.Combine(targetFolder, TargetName(source));
+                var name = TargetName(source);
+                if (sameFolder)
+                    name = FileClipboard.CopyName(name, Directory.Exists(source), n => Path.Exists(Path.Combine(targetFolder, n)));
+                var destination = Path.Combine(targetFolder, name);
                 bool existedBefore = File.Exists(destination) || Directory.Exists(destination);
                 var sourceStamp = Stamp(source);
                 try

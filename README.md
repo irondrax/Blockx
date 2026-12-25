@@ -141,7 +141,8 @@ angezeigt und lässt sich scrollen.
 | Tab‑Menü | Rechtsklick auf einen Reiter: umbenennen, verschieben, als eigenen Block lösen, entfernen |
 | Blöcke zusammenlegen | Block‑Menü → *Tabs* → *Als Tab in anderen Block einfügen* |
 | Datei öffnen | Doppelklick oder <kbd>Enter</kbd> |
-| Ausschneiden, Kopieren | <kbd>Strg</kbd> + <kbd>X</kbd> / <kbd>C</kbd> oder Rechtsklick auf die Datei, dann im Explorer oder auf dem Desktop einfügen |
+| Ausschneiden, Kopieren | <kbd>Strg</kbd> + <kbd>X</kbd> / <kbd>C</kbd> oder Rechtsklick auf die Datei. Ausgeschnittenes ist blass, <kbd>Esc</kbd> nimmt es zurück |
+| Einfügen | <kbd>Strg</kbd> + <kbd>V</kbd> oder Rechtsklick auf die freie Fläche im Block → *Einfügen* (auch Dateien aus dem Explorer) |
 | Mit anderem Programm öffnen | Rechtsklick auf die Datei → *Öffnen mit…* (nicht bei Programmen und Verknüpfungen) |
 | Datei teilen | Rechtsklick auf die Datei → *Teilen…* öffnet das Teilen-Fenster von Windows (z. B. *Link zu Windows*) |
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
@@ -260,8 +261,9 @@ src/Blockx/
   Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
   Views/InputDialog        Namenseingabe
   Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
-  Services/FileClipboard.cs  Ausschneiden, Kopieren, „Öffnen mit…“
-  Services/ShellShare.cs   Teilen-Fenster von Windows öffnen
+  Services/FileClipboard.cs  Regeln für Ausschneiden, Kopieren, „Öffnen mit…“
+  Services/ClipboardFiles.cs Dateien in der Zwischenablage, ausgeschnittene Symbole
+  Services/WindowsShare.cs Teilen-Fenster von Windows öffnen
   Views/MenuIcons.cs       Symbole in den Kontextmenüs
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
@@ -476,7 +478,7 @@ installer/
     Knöpfen (z. B. *Entfernen*/*Abbrechen*), Standardknopf in der Akzentfarbe; <kbd>Enter</kbd> wählt ihn,
     <kbd>Esc</kbd> bricht ab. *Neuer Block…* → Eingabefenster im gleichen Stil.
 55. Block-Menü (Rechtsklick auf freie Fläche): oben *Suchen…*, dann *Ansicht* (mit Symbolgröße, Titelleiste,
-    Privatmodus), *Sortieren nach*, *Aktualisieren*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
+    Privatmodus), *Sortieren nach*, *Aktualisieren*, *Einfügen*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
     *Tabs*, *Umbenennen*; dann *Neuer Block…*, *Einstellungen*; ganz unten *Block entfernen…*. Rechtsklick auf
     eine Datei: *Ausschneiden*, *Kopieren*, *Umbenennen*, *Teilen…*, *Löschen*, darunter *Aus Block entfernen* und *Eigenschaften*.
 56. Suchen: in einem Block mit vielen Dateien <kbd>Strg</kbd> + <kbd>F</kbd> → Suchfeld oben, Platzhalter
@@ -542,6 +544,10 @@ installer/
     Blöcke bleiben bedienbar, Abbrechen zeigt keine Meldung. Bei einer Verknüpfung ist der Eintrag grau. *Löschen* → Papierkorb.
 71. Rechtsklick auf ein Bild im Block → *Teilen…* → das Teilen-Fenster von Windows erscheint im Vordergrund; *Link zu Windows*
     wählen → das Bild kommt am Handy an. Dasselbe mit zwei markierten Dateien. Bei einem Ordner ist der Eintrag grau.
+72. In Block A eine Datei *Ausschneiden* → ihr Symbol wird blass. In Block B <kbd>Strg</kbd> + <kbd>V</kbd> → sie wandert nach B
+    und ist wieder normal. *Kopieren* und in B einfügen → in B liegt „… - Kopie“, das Original bleibt in A. Dateien im
+    Explorer kopieren bzw. ausschneiden und in einen Block und einen Ordner-Block einfügen. Ausschneiden, dann
+    <kbd>Esc</kbd> oder irgendwo Text kopieren → das Symbol ist wieder normal. Nur Text kopiert → *Einfügen* ist grau.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

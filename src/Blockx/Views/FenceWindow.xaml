@@ -116,6 +116,15 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Dateisymbol: ausgeschnitten = blass wie im Explorer -->
+        <Style x:Key="ItemIcon" TargetType="Image" BasedOn="{StaticResource PrivateContent}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCut}" Value="True">
+                    <Setter Property="Opacity" Value="0.45" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="PrivatePlaceholder" TargetType="Border">
             <Setter Property="Visibility" Value="Collapsed" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -195,7 +204,7 @@
         <DataTemplate x:Key="FenceItemTemplate">
             <StackPanel Width="{DynamicResource TileWidth}">
                 <Grid Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3">
-                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}"
+                    <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}"
                            RenderOptions.BitmapScalingMode="HighQuality" />
                     <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="6" Margin="3" />
                 </Grid>
@@ -221,7 +230,7 @@
         <DataTemplate x:Key="FenceListTemplate">
             <StackPanel Orientation="Horizontal">
                 <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
-                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
                     <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Margin="1" />
                 </Grid>
                 <Grid VerticalAlignment="Center">
@@ -333,7 +342,7 @@
         <DataTemplate x:Key="NameCellTemplate">
             <StackPanel Orientation="Horizontal">
                 <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
-                    <Image Source="{Binding Icon}" Style="{StaticResource PrivateContent}" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
                     <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Margin="1" />
                 </Grid>
                 <Grid VerticalAlignment="Center">

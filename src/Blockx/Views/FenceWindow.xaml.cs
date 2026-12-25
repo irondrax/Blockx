@@ -206,6 +206,8 @@ namespace Blockx.Views
             // Akzentfarbe von Windows geändert -> Auswahl, Reiter-Strich usw. nachziehen
             SystemTheme.Changed += UpdateStateBrushes;
             Closed += (_, _) => SystemTheme.Changed -= UpdateStateBrushes;
+            ClipboardFiles.CutChanged += UpdateCutMarks;
+            Closed += (_, _) => ClipboardFiles.CutChanged -= UpdateCutMarks;
             MouseMove += (_, _) => ContinueMove();
             MouseEnter += (_, _) => UpdatePrivacy();
             MouseLeave += (_, _) => SchedulePrivacyUpdate();
@@ -2920,6 +2922,9 @@ namespace Blockx.Views
                 case Key.X when Keyboard.Modifiers == ModifierKeys.Control && selected.Count > 0:
                     CopyItems(selected, cut: true);
                     break;
+                case Key.V when Keyboard.Modifiers == ModifierKeys.Control:
+                    PasteItems();
+                    break;
                 case Key.F5:
                     RefreshAndReset();
                     break;
@@ -2928,6 +2933,9 @@ namespace Blockx.Views
                     break;
                 case Key.Escape when SearchActive:
                     CloseSearch();
+                    break;
+                case Key.Escape when ClipboardFiles.AnyCut:
+                    ClipboardFiles.CancelCut();
                     break;
                 default:
                     return;
@@ -3020,7 +3028,7 @@ namespace Blockx.Views
             ScheduleRefresh();
         }
 
-        /// <summary>Legt die Dateien in die Zwischenablage – zum Einfügen im Explorer, auf dem Desktop oder in anderen Programmen.</summary>
+        /// <summary>Legt die Dateien in die Zwischenablage – zum Einfügen in Blöcken, im Explorer oder in anderen Programmen.</summary>
         private static void CopyItems(IReadOnlyCollection<FenceItem> items, bool cut)
         {
             var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToArray(); // Systemsymbole sind keine Dateien
@@ -3028,25 +3036,79 @@ namespace Blockx.Views
                 return;
             try
             {
-                var data = new DataObject();
-                data.SetData(DataFormats.FileDrop, paths);
-                data.SetData(FileClipboard.DropEffectFormat, new MemoryStream(FileClipboard.DropEffect(cut)));
-                Clipboard.SetDataObject(data, copy: true); // bleibt auch nach dem Beenden von Blockx erhalten
+                ClipboardFiles.Put(paths, cut);
             }
             catch (Exception ex)
             {
-                Log.Error("Zwischenablage nicht verfügbar", ex);
-                Dialogs.Show(null, $"Die Zwischenablage ist gerade nicht verfügbar.\n\n{ex.Message}", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                ShowClipboardError(ex);
             }
         }
 
-        private void ShareItems(IReadOnlyCollection<FenceItem> items)
+        private static void ShowClipboardError(Exception ex)
+        {
+            Log.Error("Zwischenablage nicht verfügbar", ex);
+            Dialogs.Show(null, $"Die Zwischenablage ist gerade nicht verfügbar.\n\n{ex.Message}", "Blockx",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        /// <summary>
+        /// Fügt Dateien aus der Zwischenablage ein: ausgeschnittene kommen in diesen Block, von kopierten entsteht
+        /// eine Kopie (im angezeigten Ordner bzw. auf dem Desktop).
+        /// </summary>
+        private void PasteItems()
+        {
+            string[] files;
+            bool cut;
+            uint sequence;
+            try
+            {
+                files = ClipboardFiles.Read(out cut, out sequence);
+            }
+            catch (Exception ex)
+            {
+                ShowClipboardError(ex);
+                return;
+            }
+            var folder = Tab.IsPortal ? _currentFolder : DesktopFiles.UserDesktop;
+            if (files.Length == 0 || Tab.IsWidget || folder == null || !Directory.Exists(folder))
+                return;
+            if (files.Any(f => FileOps.IsSubPathOf(folder, f)))
+            {
+                Dialogs.Show(null, "Ein Ordner lässt sich nicht in sich selbst einfügen.", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (cut)
+            {
+                AcceptFiles(files, copy: false);
+                // Alles angekommen: Ausschneiden ist erledigt. Abgebrochenes bleibt in der Zwischenablage.
+                if (files.All(f => !DesktopFiles.Exists(f)
+                                   || (Tab.IsPortal ? FileOps.IsSamePath(Path.GetDirectoryName(f), folder) : DesktopFiles.IsOnDesktop(f))))
+                    ClipboardFiles.Clear(sequence);
+                return;
+            }
+
+            var placed = FileOps.TransferInto(files, folder, copy: true, duplicate: true);
+            InsertDropped(placed, null);
+            if (Tab.IsPortal)
+                ScheduleRefresh();
+            else
+                _app.Assign(placed, this);
+        }
+
+        private void UpdateCutMarks()
+        {
+            foreach (var item in _items)
+                item.IsCut = ClipboardFiles.IsCut(item.Path);
+        }
+
+        private async void ShareItems(IReadOnlyCollection<FenceItem> items)
         {
             var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToList();
             if (paths.Count == 0)
                 return;
-            if (ShellShare.Show(paths, _hwnd) is { } problem)
+            if (await WindowsShare.ShowAsync(paths, _hwnd) is { } problem)
                 Dialogs.Show(null, $"Teilen ist nicht möglich.\n\n{problem}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -3283,6 +3345,7 @@ namespace Blockx.Views
             sort.Items.Add(DirectionEntry("Absteigend", true));
             menu.Items.Add(sort);
             menu.Items.Add(MenuEntry("Aktualisieren", RefreshAndReset, true, "F5"));
+            menu.Items.Add(MenuEntry("Einfügen", PasteItems, ClipboardFiles.HasFiles(), "Strg+V"));
             menu.Items.Add(new Separator());
 
             // --- Ordner ---

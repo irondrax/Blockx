@@ -20,6 +20,7 @@ namespace Blockx.Views
         private static readonly Dictionary<string, string> TypeNames = new(StringComparer.OrdinalIgnoreCase);
 
         private ImageSource? _icon;
+        private bool _isCut;
 
         private FenceItem(string path, string fileName, bool isDirectory, long size, DateTime modified, DateTime created = default)
         {
@@ -31,6 +32,7 @@ namespace Blockx.Views
             Created = created;
             Extension = isDirectory ? "" : System.IO.Path.GetExtension(fileName).ToLowerInvariant();
             DisplayName = ItemName.Display(fileName, isDirectory, HideFileExtensions);
+            _isCut = ClipboardFiles.IsCut(path);
         }
 
         public string Path { get; }
@@ -73,6 +75,20 @@ namespace Blockx.Views
                 if (!ReferenceEquals(_icon, value))
                 {
                     _icon = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
+        /// <summary>Ausgeschnitten und noch nicht eingefügt: Das Symbol ist blass wie im Explorer.</summary>
+        public bool IsCut
+        {
+            get => _isCut;
+            set
+            {
+                if (_isCut != value)
+                {
+                    _isCut = value;
                     OnPropertyChanged();
                 }
             }
