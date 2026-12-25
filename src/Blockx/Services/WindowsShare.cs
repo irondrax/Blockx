@@ -29,7 +29,7 @@ namespace Blockx.Services
         {
             try
             {
-                var files = await Task.Run(() => paths.Select(LoadFile).ToArray());
+                var files = await Task.Run(() => paths.Select(OpenFile).ToArray());
                 _session?.Close();
                 _session = null;
                 var session = new Session(files, paths.Count == 1 ? System.IO.Path.GetFileName(paths[0]) : $"{paths.Count} Dateien");
@@ -50,6 +50,18 @@ namespace Blockx.Services
             {
                 Log.Error("Teilen fehlgeschlagen", ex);
                 return ex.Message;
+            }
+        }
+
+        private static object OpenFile(string path)
+        {
+            try
+            {
+                return LoadFile(path);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                throw new InvalidOperationException($"Windows gibt diese Datei nicht zum Teilen frei:\n{System.IO.Path.GetFileName(path)}", ex);
             }
         }
 

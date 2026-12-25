@@ -1,5 +1,4 @@
-**Neu in Blockx 1.9.1: Einfügen in Blöcke, Teilen repariert**
+**Neu in Blockx 1.9.2: Teilen bei Verknüpfungen**
 
-- *Einfügen* (Strg+V) in jeden Block, auch per Rechtsklick auf die freie Fläche. Ausgeschnittene Dateien wandern in den Block, von kopierten entsteht eine Kopie. Das geht auch mit Dateien aus dem Explorer.
-- Ausgeschnittene Symbole sind blass wie in Windows, bis du sie einfügst oder etwas anderes kopierst. Esc nimmt das Ausschneiden zurück.
-- *Teilen…* benutzt jetzt die offizielle Windows-Schnittstelle. Bisher kam die Meldung „Ungültiges Fensterhandle“.
+- *Teilen…* ist bei Verknüpfungen jetzt ausgegraut, weil Windows sie nicht teilen kann. Bisher kam die Meldung „Zugriff verweigert“.
+- Gibt Windows eine andere Datei nicht zum Teilen frei, nennt die Meldung jetzt ihren Namen.

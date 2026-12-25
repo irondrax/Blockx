@@ -3261,10 +3261,11 @@ namespace Blockx.Views
                 menu.Items.Add(MenuEntry("Kopieren", () => CopyItems(selected, cut: false), true, "Strg+C"));
                 menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1 && !first.IsVirtual, "F2"));
                 bool filesOnly = selected.All(i => i.IsVirtual || !i.IsDirectory);
-                var share = MenuEntry("Teilen…", () => ShareItems(selected), filesOnly);
-                share.ToolTip = filesOnly
-                    ? "Teilen-Fenster von Windows, z. B. für Link zu Windows."
-                    : "Ordner lassen sich in Windows nicht teilen.";
+                bool shareable = selected.All(i => i.IsVirtual || FileClipboard.CanShare(i.Extension));
+                var share = MenuEntry("Teilen…", () => ShareItems(selected), filesOnly && shareable);
+                share.ToolTip = !filesOnly ? "Ordner lassen sich in Windows nicht teilen."
+                    : !shareable ? "Verknüpfungen lassen sich in Windows nicht teilen, nur die Datei selbst."
+                    : "Teilen-Fenster von Windows, z. B. für Link zu Windows.";
                 ToolTipService.SetShowOnDisabled(share, true);
                 menu.Items.Add(share);
                 var delete = MenuEntry("Löschen", () => RecycleItems(selected), true, "Entf");

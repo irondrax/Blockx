@@ -144,7 +144,7 @@ angezeigt und lässt sich scrollen.
 | Ausschneiden, Kopieren | <kbd>Strg</kbd> + <kbd>X</kbd> / <kbd>C</kbd> oder Rechtsklick auf die Datei. Ausgeschnittenes ist blass, <kbd>Esc</kbd> nimmt es zurück |
 | Einfügen | <kbd>Strg</kbd> + <kbd>V</kbd> oder Rechtsklick auf die freie Fläche im Block → *Einfügen* (auch Dateien aus dem Explorer) |
 | Mit anderem Programm öffnen | Rechtsklick auf die Datei → *Öffnen mit…* (nicht bei Programmen und Verknüpfungen) |
-| Datei teilen | Rechtsklick auf die Datei → *Teilen…* öffnet das Teilen-Fenster von Windows (z. B. *Link zu Windows*) |
+| Datei teilen | Rechtsklick auf die Datei → *Teilen…* öffnet das Teilen-Fenster von Windows (z. B. *Link zu Windows*), nicht bei Ordnern und Verknüpfungen |
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
 | Datei löschen | <kbd>Entf</kbd> (in den Papierkorb) |
 | Alles auswählen | <kbd>Strg</kbd> + <kbd>A</kbd> |
@@ -543,7 +543,8 @@ installer/
     mit mehreren markierten Dateien. *Öffnen mit…* bei einem Textdokument → der Windows-Dialog erscheint im Vordergrund,
     Blöcke bleiben bedienbar, Abbrechen zeigt keine Meldung. Bei einer Verknüpfung ist der Eintrag grau. *Löschen* → Papierkorb.
 71. Rechtsklick auf ein Bild im Block → *Teilen…* → das Teilen-Fenster von Windows erscheint im Vordergrund; *Link zu Windows*
-    wählen → das Bild kommt am Handy an. Dasselbe mit zwei markierten Dateien. Bei einem Ordner ist der Eintrag grau.
+    wählen → das Bild kommt am Handy an. Dasselbe mit zwei markierten Dateien. Bei Ordnern und
+    Verknüpfungen ist der Eintrag grau.
 72. In Block A eine Datei *Ausschneiden* → ihr Symbol wird blass. In Block B <kbd>Strg</kbd> + <kbd>V</kbd> → sie wandert nach B
     und ist wieder normal. *Kopieren* und in B einfügen → in B liegt „… - Kopie“, das Original bleibt in A. Dateien im
     Explorer kopieren bzw. ausschneiden und in einen Block und einen Ordner-Block einfügen. Ausschneiden, dann

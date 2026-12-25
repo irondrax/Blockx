@@ -38,5 +38,9 @@ namespace Blockx.Services
         };
 
         public static bool CanOpenWith(string extension) => !NotOpenable.Contains(extension);
+
+        /// <summary>Verknüpfungen kann die Windows-Schnittstelle zum Teilen nicht öffnen („Zugriff verweigert“).</summary>
+        public static bool CanShare(string extension) =>
+            !extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".url", StringComparison.OrdinalIgnoreCase);
     }
 }
