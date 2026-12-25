@@ -36,7 +36,7 @@ namespace Blockx
         private const int MaxLayoutRetries = 4;
         private static readonly TimeSpan LayoutDelay = TimeSpan.FromMilliseconds(400);
 
-        private readonly List<FenceWindow> _windows = new();
+        private readonly List<BlockWindow> _windows = new();
         private Mutex? _singleInstance;
         private TrayIcon? _tray;
         private DesktopHook? _hook;
@@ -67,7 +67,7 @@ namespace Blockx
         public AppSettings Settings { get; private set; } = new();
 
         /// <summary>Gemeinsames Aussehen aller Blöcke.</summary>
-        public FenceAppearance Appearance => Settings.Appearance ??= new FenceAppearance();
+        public BlockAppearance Appearance => Settings.Appearance ??= new BlockAppearance();
 
         /// <summary>Hintergrundbild für den Glaseffekt.</summary>
         public WallpaperImage? Wallpaper { get; private set; }
@@ -80,7 +80,7 @@ namespace Blockx
             new(SettingsStore.SnapshotDirectory, SettingsStore.Options);
 
         /// <summary>Alle offenen Blöcke.</summary>
-        public IReadOnlyList<FenceWindow> Blocks => _windows;
+        public IReadOnlyList<BlockWindow> Blocks => _windows;
 
         /// <summary>Sind die Blöcke gerade ausgeblendet?</summary>
         public bool IsHidden { get; private set; }
@@ -131,7 +131,7 @@ namespace Blockx
             DispatcherUnhandledException += OnUnhandledException;
 
             Settings = SettingsStore.Load();
-            FenceItem.HideFileExtensions = Settings.HideFileExtensions;
+            BlockItem.HideFileExtensions = Settings.HideFileExtensions;
 
             // Nach einem Absturz: versteckte Desktop-Symbole wiederherstellen
             if (Settings.DesktopIconsHiddenByBlockx)
@@ -141,7 +141,7 @@ namespace Blockx
             }
 
             // Ältere Einstellungen: jeder Block bekommt seinen Inhalt als ersten Tab
-            foreach (var config in Settings.Fences)
+            foreach (var config in Settings.Blocks)
                 config.EnsureTabs();
 
             MigrateFromFolders();
@@ -152,17 +152,17 @@ namespace Blockx
             Wallpaper = new WallpaperImage(Dispatcher);
 
             // Erster Start: einen leeren Block anlegen (ein Widget-Block allein zählt nicht)
-            if (Settings.Fences.All(f => f.IsWidget))
-                CreateFence("Blockx");
+            if (Settings.Blocks.All(f => f.IsWidget))
+                CreateBlock("Blockx");
             SaveSettings();
             var settingsTime = clock.Elapsed;
 
             // WPF liest und zeichnet einen Block schon beim Anzeigen – der erste Block trägt dazu den
             // einmaligen Start von WPF (Design, Schriften, Grafik)
-            long refreshBefore = FenceWindow.LoadedRefreshTicks;
+            long refreshBefore = BlockWindow.LoadedRefreshTicks;
             var firstBlockTime = TimeSpan.Zero;
             int opened = 0;
-            foreach (var config in Settings.Fences.Where(f => !f.Hidden).ToList())
+            foreach (var config in Settings.Blocks.Where(f => !f.Hidden).ToList())
             {
                 OpenWindow(config);
                 if (++opened == 1)
@@ -371,7 +371,7 @@ namespace Blockx
             private readonly DispatcherTimer _fallback;
 
             public StartupReport(bool autostarted, long startTick, TimeSpan settings, TimeSpan firstBlock, TimeSpan otherBlocks,
-                int otherCount, long refreshBefore, IReadOnlyList<FenceWindow> blocks, Dispatcher dispatcher)
+                int otherCount, long refreshBefore, IReadOnlyList<BlockWindow> blocks, Dispatcher dispatcher)
             {
                 _autostarted = autostarted;
                 _startTick = startTick;
@@ -380,7 +380,7 @@ namespace Blockx
                 _otherBlocks = otherBlocks;
                 _otherCount = otherCount;
                 _refreshBefore = refreshBefore;
-                _refreshAfterBlocks = FenceWindow.LoadedRefreshTicks;
+                _refreshAfterBlocks = BlockWindow.LoadedRefreshTicks;
                 _pending = blocks.Count;
                 foreach (var block in blocks)
                     block.ContentRendered += OnRendered;
@@ -400,7 +400,7 @@ namespace Blockx
 
             private void OnRendered(object? sender, EventArgs e)
             {
-                if (sender is FenceWindow block)
+                if (sender is BlockWindow block)
                     block.ContentRendered -= OnRendered;
                 if (--_pending == 0 && _visibleTick == 0)
                     MarkVisible();
@@ -411,7 +411,7 @@ namespace Blockx
                 _visibleTick = Environment.TickCount64;
                 _visibleTime = DateTime.Now;
                 _visibleSample = NativeMethods.TakeStartSample();
-                _refreshAtVisible = FenceWindow.LoadedRefreshTicks;
+                _refreshAtVisible = BlockWindow.LoadedRefreshTicks;
                 Write();
             }
 
@@ -673,7 +673,7 @@ namespace Blockx
         /// <summary>Beenden über das Tray-Menü.</summary>
         public void ExitApp()
         {
-            bool anyItems = Settings.Fences.Any(f => f.Tabs.Any(t => t.Items.Count > 0));
+            bool anyItems = Settings.Blocks.Any(f => f.Tabs.Any(t => t.Items.Count > 0));
             bool arrange = false;
             if (anyItems)
             {
@@ -794,7 +794,7 @@ namespace Blockx
             if (Settings.HideFileExtensions == hide)
                 return;
             Settings.HideFileExtensions = hide;
-            FenceItem.HideFileExtensions = hide;
+            BlockItem.HideFileExtensions = hide;
             SaveSettings();
             foreach (var window in _windows)
                 window.ScheduleRefresh();
@@ -815,7 +815,7 @@ namespace Blockx
         }
 
         /// <summary>Zeigt ein Design probeweise auf allen Blöcken an (ohne zu speichern).</summary>
-        public void PreviewAppearance(FenceAppearance appearance)
+        public void PreviewAppearance(BlockAppearance appearance)
         {
             foreach (var window in _windows)
                 window.ApplyAppearance(appearance);
@@ -829,11 +829,11 @@ namespace Blockx
         {
             if (Settings.Appearance == null)
             {
-                var appearance = new FenceAppearance();
-                var first = Settings.Fences.FirstOrDefault(f => f.Color != null || f.Opacity != null);
+                var appearance = new BlockAppearance();
+                var first = Settings.Blocks.FirstOrDefault(f => f.Color != null || f.Opacity != null);
                 if (first != null)
                 {
-                    if (FenceAppearance.TryParseColor(first.Color) != null)
+                    if (BlockAppearance.TryParseColor(first.Color) != null)
                         appearance.Color = first.Color!;
                     if (first.Opacity is double opacity)
                         appearance.Opacity = opacity;
@@ -842,10 +842,10 @@ namespace Blockx
             }
             Settings.Appearance = Settings.Appearance.Normalized();
 
-            foreach (var fence in Settings.Fences)
+            foreach (var block in Settings.Blocks)
             {
-                fence.Color = null;
-                fence.Opacity = null;
+                block.Color = null;
+                block.Opacity = null;
             }
         }
 
@@ -880,7 +880,7 @@ namespace Blockx
         private void MigrateFromFolders()
         {
             var desktop = DesktopFiles.UserDesktop;
-            foreach (var config in Settings.Fences)
+            foreach (var config in Settings.Blocks)
             {
                 if (string.IsNullOrEmpty(config.FolderPath))
                     continue;
@@ -928,7 +928,7 @@ namespace Blockx
         private void RestoreRecycledNames()
         {
             string? sid = null;
-            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
+            foreach (var tab in Settings.Blocks.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
             {
                 for (int i = 0; i < tab.Items.Count; i++)
                 {
@@ -971,7 +971,7 @@ namespace Blockx
         private void CleanUpAssignments()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs))
+            foreach (var tab in Settings.Blocks.SelectMany(f => f.Tabs))
             {
                 tab.Items = tab.HoldsDesktopFiles
                     ? tab.Items.Where(p => !DesktopFiles.IsGone(p) && seen.Add(p)).ToList()
@@ -983,14 +983,14 @@ namespace Blockx
         //  Zuordnung Desktop-Datei <-> Block
         // =====================================================================
 
-        private FenceWindow? FindOwner(string path) =>
+        private BlockWindow? FindOwner(string path) =>
             _windows.FirstOrDefault(w => w.Config.Tabs.Any(t => t.Items.Contains(path, StringComparer.OrdinalIgnoreCase)));
 
         /// <summary>Ordnet Desktop-Dateien dem gezeigten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
-        public void Assign(IEnumerable<string> paths, FenceWindow target) => Assign(paths, target, target.Config.Tab);
+        public void Assign(IEnumerable<string> paths, BlockWindow target) => Assign(paths, target, target.Config.Tab);
 
         /// <summary>Ordnet Desktop-Dateien einem bestimmten Tab eines Blocks zu (und entfernt sie aus allen anderen Tabs).</summary>
-        private void Assign(IEnumerable<string> paths, FenceWindow target, FenceTab targetTab)
+        private void Assign(IEnumerable<string> paths, BlockWindow target, BlockTab targetTab)
         {
             if (!targetTab.HoldsDesktopFiles)
                 return;
@@ -1022,10 +1022,10 @@ namespace Blockx
         // =====================================================================
 
         /// <summary>Block und Tab, in die neue Desktop-Dateien kommen (null = aus oder Ziel gibt es nicht mehr).</summary>
-        private (FenceWindow Window, FenceTab Tab)? FindNewItemsTarget() => FindTarget(Settings.NewItemsTabId);
+        private (BlockWindow Window, BlockTab Tab)? FindNewItemsTarget() => FindTarget(Settings.NewItemsTabId);
 
         /// <summary>Block und Tab mit dieser Id, sofern er Dateien aufnehmen kann (kein Ordner-Portal).</summary>
-        private (FenceWindow Window, FenceTab Tab)? FindTarget(string? id)
+        private (BlockWindow Window, BlockTab Tab)? FindTarget(string? id)
         {
             if (id == null)
                 return null;
@@ -1039,20 +1039,20 @@ namespace Blockx
         }
 
         /// <summary>Der Tab, in den neue Desktop-Dateien kommen (null = aus oder Ziel gibt es nicht mehr).</summary>
-        public FenceTab? NewItemsTab
+        public BlockTab? NewItemsTab
         {
             get
             {
                 var id = Settings.NewItemsTabId;
-                return id == null ? null : Settings.Fences.SelectMany(f => f.Tabs).FirstOrDefault(t => t.Id == id && t.HoldsDesktopFiles);
+                return id == null ? null : Settings.Blocks.SelectMany(f => f.Tabs).FirstOrDefault(t => t.Id == id && t.HoldsDesktopFiles);
             }
         }
 
         /// <summary>Ist dieser Tab das Ziel für neue Desktop-Dateien?</summary>
-        public bool IsNewItemsTarget(FenceTab tab) => Settings.NewItemsTabId == tab.Id && tab.HoldsDesktopFiles;
+        public bool IsNewItemsTarget(BlockTab tab) => Settings.NewItemsTabId == tab.Id && tab.HoldsDesktopFiles;
 
         /// <summary>Legt fest, in welchen Tab neue Desktop-Dateien kommen (null = nicht einsortieren).</summary>
-        public void SetNewItemsTarget(FenceTab? tab)
+        public void SetNewItemsTarget(BlockTab? tab)
         {
             string? id = tab != null && tab.HoldsDesktopFiles ? tab.Id : null;
             if (Settings.NewItemsTabId == id)
@@ -1064,9 +1064,9 @@ namespace Blockx
         }
 
         /// <summary>Alle Tabs, die neue Desktop-Dateien aufnehmen können, mit Anzeigenamen.</summary>
-        public IEnumerable<(FenceTab Tab, string Name)> NewItemsTargets()
+        public IEnumerable<(BlockTab Tab, string Name)> NewItemsTargets()
         {
-            foreach (var config in Settings.Fences)
+            foreach (var config in Settings.Blocks)
             {
                 // Blöcke mit Tabs: Tab samt seinem Block (alle Tabs), damit gleichnamige Tabs unterscheidbar sind
                 foreach (var tab in config.Tabs.Where(t => t.HoldsDesktopFiles))
@@ -1081,7 +1081,7 @@ namespace Blockx
             var fallback = FindNewItemsTarget();
             var rules = Settings.TypeRules;
 
-            var groups = new Dictionary<FenceTab, (FenceWindow Window, List<string> Paths)>();
+            var groups = new Dictionary<BlockTab, (BlockWindow Window, List<string> Paths)>();
             foreach (var path in paths)
             {
                 if (!DesktopFiles.Exists(path)
@@ -1137,7 +1137,7 @@ namespace Blockx
 
             // In welchem Tab liegt jede Desktop-Datei gerade?
             var currentTab = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var tab in Settings.Fences.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
+            foreach (var tab in Settings.Blocks.SelectMany(f => f.Tabs).Where(t => t.HoldsDesktopFiles))
             {
                 foreach (var path in tab.Items)
                     currentTab.TryAdd(path, tab.Id);
@@ -1187,7 +1187,7 @@ namespace Blockx
 
             try
             {
-                Snapshots.Create(Settings.Fences, SnapshotKind.BeforeRules, DateTime.Now, skipIfUnchanged: false);
+                Snapshots.Create(Settings.Blocks, SnapshotKind.BeforeRules, DateTime.Now, skipIfUnchanged: false);
             }
             catch (Exception ex)
             {
@@ -1206,7 +1206,7 @@ namespace Blockx
             Settings.TypeRules.FirstOrDefault(r => r.Category == category)?.TabId;
 
         /// <summary>Setzt das Ziel einer Gruppe (Block-Menü). null nimmt die Regel weg.</summary>
-        public void SetTypeRuleTarget(string category, FenceTab? tab)
+        public void SetTypeRuleTarget(string category, BlockTab? tab)
         {
             var rules = Settings.TypeRules.Where(r => r.Category != category).ToList();
             if (tab != null && tab.HoldsDesktopFiles)
@@ -1336,10 +1336,10 @@ namespace Blockx
         private DispatcherTimer? _liveMoveTimer;
 
         /// <summary>Blöcke, die gerade bewegt werden, mit ihren Symbolen (null = Mitziehen nicht möglich).</summary>
-        private readonly Dictionary<FenceWindow, List<string>?> _liveMoving = new();
+        private readonly Dictionary<BlockWindow, List<string>?> _liveMoving = new();
 
         /// <summary>Blöcke, deren Symbole während der Bewegung außerhalb aller Monitore liegen.</summary>
-        private readonly HashSet<FenceWindow> _hiddenMoving = new();
+        private readonly HashSet<BlockWindow> _hiddenMoving = new();
 
         /// <summary>Deckt die alte Stelle eines bewegten Blocks kurz mit dem Hintergrundbild ab.</summary>
         private DesktopCover? _cover;
@@ -1350,7 +1350,7 @@ namespace Blockx
         /// verschwinden seine Desktop-Symbole außerhalb aller Monitore; nur wenn Windows das nicht
         /// zulässt, folgen sie dem Block stattdessen.
         /// </summary>
-        public void OnBlockMoving(FenceWindow window)
+        public void OnBlockMoving(BlockWindow window)
         {
             if (!_liveMoving.ContainsKey(window))
             {
@@ -1394,7 +1394,7 @@ namespace Blockx
         }
 
         /// <summary>Der Nutzer hat den Block losgelassen: Symbole gleich endgültig (mit Nachprüfung) anordnen.</summary>
-        public void EndBlockMove(FenceWindow window)
+        public void EndBlockMove(BlockWindow window)
         {
             _cover?.HideAfter(TimeSpan.FromMilliseconds(400));
             if (!_liveMoving.Remove(window))
@@ -1418,7 +1418,7 @@ namespace Blockx
         /// Gibt der Block die Stelle frei, sieht man dort Hintergrund – auch wenn der Explorer die weggeräumten
         /// Symbole noch nicht neu gezeichnet hat.
         /// </summary>
-        private void CoverOldPlace(FenceWindow window)
+        private void CoverOldPlace(BlockWindow window)
         {
             try
             {
@@ -1609,7 +1609,7 @@ namespace Blockx
             try
             {
                 if (!Snapshots.HasDaily(DateTime.Today))
-                    Snapshots.Create(Settings.Fences, SnapshotKind.Daily, DateTime.Now, skipIfUnchanged: true);
+                    Snapshots.Create(Settings.Blocks, SnapshotKind.Daily, DateTime.Now, skipIfUnchanged: true);
                 _snapshotCheckedDay = DateTime.Today;
             }
             catch (Exception ex)
@@ -1620,7 +1620,7 @@ namespace Blockx
 
         /// <summary>Speichert das aktuelle Layout sofort (Knopf in den Einstellungen).</summary>
         public LayoutSnapshot? CreateManualSnapshot() =>
-            Snapshots.Create(Settings.Fences, SnapshotKind.Manual, DateTime.Now, skipIfUnchanged: false);
+            Snapshots.Create(Settings.Blocks, SnapshotKind.Manual, DateTime.Now, skipIfUnchanged: false);
 
         /// <summary>
         /// Stellt ein gespeichertes Layout wieder her: Blöcke, Positionen, Tabs, Dateien, Ansicht und Sortierung.
@@ -1630,7 +1630,7 @@ namespace Blockx
         {
             try
             {
-                Snapshots.Create(Settings.Fences, SnapshotKind.BeforeRestore, DateTime.Now, skipIfUnchanged: true);
+                Snapshots.Create(Settings.Blocks, SnapshotKind.BeforeRestore, DateTime.Now, skipIfUnchanged: true);
             }
             catch (Exception ex)
             {
@@ -1657,17 +1657,17 @@ namespace Blockx
             }
             _windows.Clear();
 
-            Settings.Fences = LayoutSnapshots.CloneFences(snapshot.Fences, SettingsStore.Options);
+            Settings.Blocks = LayoutSnapshots.CloneBlocks(snapshot.Blocks, SettingsStore.Options);
             CleanUpAssignments();
-            if (Settings.Fences.All(f => f.IsWidget))
-                CreateFence("Blockx");
+            if (Settings.Blocks.All(f => f.IsWidget))
+                CreateBlock("Blockx");
             SaveSettings();
 
-            foreach (var config in Settings.Fences.Where(f => !f.Hidden).ToList())
+            foreach (var config in Settings.Blocks.Where(f => !f.Hidden).ToList())
                 OpenWindow(config);
             _settingsWindow?.RefreshLocks();
 
-            var assigned = new HashSet<string>(Settings.Fences.SelectMany(f => f.Tabs).SelectMany(t => t.Items),
+            var assigned = new HashSet<string>(Settings.Blocks.SelectMany(f => f.Tabs).SelectMany(t => t.Items),
                 StringComparer.OrdinalIgnoreCase);
             foreach (var (items, topLeft, width) in oldBlocks)
             {
@@ -1683,9 +1683,9 @@ namespace Blockx
         //  Blöcke verwalten
         // =====================================================================
 
-        private FenceWindow OpenWindow(FenceConfig config)
+        private BlockWindow OpenWindow(BlockConfig config)
         {
-            var window = new FenceWindow(this, config);
+            var window = new BlockWindow(this, config);
             _windows.Add(window);
             window.Show();
             if (IsHidden)
@@ -1693,13 +1693,13 @@ namespace Blockx
             return window;
         }
 
-        private FenceConfig CreateFence(string name, string? portalPath = null)
+        private BlockConfig CreateBlock(string name, string? portalPath = null)
         {
             var work = SystemParameters.WorkArea;
-            double offset = (Settings.Fences.Count % 8) * 32;
-            var config = new FenceConfig
+            double offset = (Settings.Blocks.Count % 8) * 32;
+            var config = new BlockConfig
             {
-                Tabs = { new FenceTab { Name = name, PortalPath = portalPath } },
+                Tabs = { new BlockTab { Name = name, PortalPath = portalPath } },
                 Left = work.Left + 80 + offset,
                 Top = work.Top + 80 + offset
             };
@@ -1708,25 +1708,25 @@ namespace Blockx
                 config.Width = 380;
                 config.Height = 280;
             }
-            Settings.Fences.Add(config);
+            Settings.Blocks.Add(config);
             SaveSettings();
             return config;
         }
 
-        public void CreateFenceInteractive()
+        public void CreateBlockInteractive()
         {
             var name = InputDialog.Ask("Neuer Block", "Name des neuen Blocks:", "Neuer Block");
             if (name == null)
                 return;
             if (IsHidden)
                 ToggleAll();
-            OpenWindow(CreateFence(name));
+            OpenWindow(CreateBlock(name));
         }
 
         /// <summary>Sperrt die Position eines Blocks oder gibt sie wieder frei (Block-Menü und Einstellungen).</summary>
         public void SetLocked(string blockId, bool locked)
         {
-            var config = Settings.Fences.FirstOrDefault(f => f.Id == blockId);
+            var config = Settings.Blocks.FirstOrDefault(f => f.Id == blockId);
             if (config == null || config.Locked == locked)
                 return;
             config.Locked = locked;
@@ -1750,8 +1750,8 @@ namespace Blockx
         // ---------- Widget-Blöcke ----------
 
         /// <summary>Der Block des Energie-Widgets, auch wenn er gerade einzeln ausgeblendet ist (null = nicht angelegt).</summary>
-        public FenceConfig? PowerWidgetBlock =>
-            Settings.Fences.FirstOrDefault(f => f.IsWidget && f.Tab.Widget == WidgetKinds.Power);
+        public BlockConfig? PowerWidgetBlock =>
+            Settings.Blocks.FirstOrDefault(f => f.IsWidget && f.Tab.Widget == WidgetKinds.Power);
 
         /// <summary>Fragt, welches Widget es sein soll, und legt seinen Block an.</summary>
         public void CreateWidgetInteractive()
@@ -1773,7 +1773,7 @@ namespace Blockx
                 return;
             if (IsHidden)
                 ToggleAll();
-            var config = CreateFence(name);
+            var config = CreateBlock(name);
             config.Tab.Widget = WidgetKinds.Note;
             config.TitleBar = TitleBarMode.Show;
             config.Width = 300;
@@ -1793,7 +1793,7 @@ namespace Blockx
 
             if (IsHidden)
                 ToggleAll();
-            var config = CreateFence("Energie");
+            var config = CreateBlock("Energie");
             config.Tab.Widget = WidgetKinds.Power;
             config.TitleBar = TitleBarMode.Hide;
             config.Width = 292;
@@ -1806,7 +1806,7 @@ namespace Blockx
         /// Blendet einen Widget-Block einzeln ein oder aus. Ausgeblendet gibt es kein Fenster – Position und Größe
         /// bleiben in den Einstellungen.
         /// </summary>
-        public void SetWidgetVisible(FenceConfig config, bool visible)
+        public void SetWidgetVisible(BlockConfig config, bool visible)
         {
             if (visible && IsHidden)
                 ToggleAll();
@@ -1846,11 +1846,11 @@ namespace Blockx
 
             if (IsHidden)
                 ToggleAll();
-            OpenWindow(CreateFence(PortalName(folder), folder));
+            OpenWindow(CreateBlock(PortalName(folder), folder));
         }
 
         /// <summary>Lässt einen Ordner-Block einen anderen Ordner anzeigen.</summary>
-        public void ChangePortalFolder(FenceWindow window)
+        public void ChangePortalFolder(BlockWindow window)
         {
             var tab = window.Config.Tab;
             var folder = AskForFolder("Anderen Ordner für diesen Ordner-Tab wählen", tab.PortalPath);
@@ -1909,7 +1909,7 @@ namespace Blockx
         }
 
         /// <summary>Benennt den gezeigten Tab um (bei nur einem Tab ist das der Name des Blocks).</summary>
-        public void RenameFence(FenceWindow window, string newName)
+        public void RenameBlock(BlockWindow window, string newName)
         {
             window.Config.Tab.Name = newName;
             window.UpdateTitle();
@@ -1918,30 +1918,30 @@ namespace Blockx
 
         // ---------- Tabs ----------
 
-        public void AddTabInteractive(FenceWindow window)
+        public void AddTabInteractive(BlockWindow window)
         {
             var name = InputDialog.Ask("Neuer Tab", "Name des neuen Tabs:", "Neuer Tab");
             if (name != null)
-                window.AddTab(new FenceTab { Name = name });
+                window.AddTab(new BlockTab { Name = name });
         }
 
-        public void AddPortalTabInteractive(FenceWindow window)
+        public void AddPortalTabInteractive(BlockWindow window)
         {
             var folder = AskForFolder("Ordner für den neuen Ordner-Tab wählen", null);
             if (folder == null)
                 return;
             folder = NormalizeFolder(folder);
             if (CheckPortalFolder(folder))
-                window.AddTab(new FenceTab { Name = PortalName(folder), PortalPath = folder });
+                window.AddTab(new BlockTab { Name = PortalName(folder), PortalPath = folder });
         }
 
         /// <summary>Entfernt den gezeigten Tab. Seine Desktop-Dateien kommen rechts neben dem Block auf den Desktop.</summary>
-        public void RemoveTab(FenceWindow window)
+        public void RemoveTab(BlockWindow window)
         {
             var config = window.Config;
             if (config.Tabs.Count <= 1)
             {
-                DeleteFence(window);
+                DeleteBlock(window);
                 return;
             }
 
@@ -1962,7 +1962,7 @@ namespace Blockx
         }
 
         /// <summary>Macht aus dem gezeigten Tab einen eigenen Block, etwas versetzt neben dem alten.</summary>
-        public void DetachTab(FenceWindow window)
+        public void DetachTab(BlockWindow window)
         {
             var config = window.Config;
             if (config.Tabs.Count <= 1)
@@ -1972,7 +1972,7 @@ namespace Blockx
             config.Tabs.Remove(tab);
             window.OnTabsChanged();
 
-            var detached = new FenceConfig
+            var detached = new BlockConfig
             {
                 Tabs = { tab },
                 Left = window.Left + 40,
@@ -1980,14 +1980,14 @@ namespace Blockx
                 Width = window.ActualWidth,
                 Height = window.ActualHeight
             };
-            Settings.Fences.Add(detached);
+            Settings.Blocks.Add(detached);
             SaveSettings();
             OpenWindow(detached);
             ScheduleLayout(); // Desktop-Symbole wandern mit dem Tab in den neuen Block
         }
 
         /// <summary>Fügt alle Tabs eines Blocks als Tabs in einen anderen Block ein; der erste Block verschwindet.</summary>
-        public void MergeInto(FenceWindow source, FenceWindow target)
+        public void MergeInto(BlockWindow source, BlockWindow target)
         {
             if (source == target || !_windows.Contains(target) || source.Config.IsWidget || target.Config.IsWidget)
                 return;
@@ -1996,7 +1996,7 @@ namespace Blockx
             target.Config.Tabs.AddRange(source.Config.Tabs);
             source.Config.Tabs.Clear();
 
-            Settings.Fences.Remove(source.Config);
+            Settings.Blocks.Remove(source.Config);
             _windows.Remove(source);
             source.ReleaseResources();
             source.Close();
@@ -2008,7 +2008,7 @@ namespace Blockx
         }
 
         /// <summary>Entfernt einen Block. Die Dateien bleiben auf dem Desktop und werden dort sichtbar abgelegt.</summary>
-        public void DeleteFence(FenceWindow window)
+        public void DeleteBlock(BlockWindow window)
         {
             var config = window.Config;
             string question;
@@ -2038,7 +2038,7 @@ namespace Blockx
                 width = rect.Right - rect.Left;
             }
 
-            Settings.Fences.Remove(config);
+            Settings.Blocks.Remove(config);
             _windows.Remove(window);
             window.ReleaseResources();
             window.Close();

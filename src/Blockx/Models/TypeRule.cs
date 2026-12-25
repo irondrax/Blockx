@@ -9,7 +9,7 @@ namespace Blockx.Models
         /// <summary>Nur bei „Eigene“: Endungen, getrennt durch Semikolon, Komma oder Leerzeichen (z. B. „.pdf; .docx“).</summary>
         public string? Extensions { get; set; }
 
-        /// <summary>Ziel-Tab (Id von <see cref="FenceTab"/>).</summary>
+        /// <summary>Ziel-Tab (Id von <see cref="BlockTab"/>).</summary>
         public string TabId { get; set; } = "";
     }
 }

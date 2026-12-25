@@ -7,11 +7,14 @@ namespace Blockx.Services
 {
     /// <summary>
     /// Erkennt andere Programme, die selbst über die Desktop-Symbole bestimmen (Stardock Fences).
-    /// Fences hängt sich in den Explorer ein und zeigt die Symbole, die es kennt, weiter an seinen
+    /// Es hängt sich in den Explorer ein und zeigt die Symbole, die es kennt, weiter an seinen
     /// eigenen Plätzen an – egal, wohin Blockx sie legt.
     /// </summary>
     internal static class DesktopRivals
     {
+        /// <summary>Fremdes Produkt, hat mit Blockx nichts zu tun. Der Name steht nur hier, um es zu erkennen und vor dem Konflikt zu warnen.</summary>
+        private const string ProductName = "Stardock Fences";
+
         internal sealed record Finding(string Name, bool Running, string Evidence);
 
         /// <summary>Ergebnis der letzten Suche (null = nichts gefunden oder noch nicht gesucht).</summary>
@@ -40,24 +43,24 @@ namespace Blockx.Services
             });
         }
 
-        private static bool IsFences(string? text) =>
+        private static bool IsOtherOrganizer(string? text) =>
             text != null && text.IndexOf("fences", StringComparison.OrdinalIgnoreCase) >= 0;
 
         private static Finding? Detect()
         {
             int self = Environment.ProcessId;
 
-            // 1. eigener Prozess von Fences
+            // 1. eigener Prozess
             foreach (var process in Process.GetProcesses())
             {
                 using (process)
                 {
-                    if (process.Id != self && IsFences(process.ProcessName))
-                        return new Finding("Stardock Fences", true, $"Prozess „{process.ProcessName}“");
+                    if (process.Id != self && IsOtherOrganizer(process.ProcessName))
+                        return new Finding(ProductName, true, $"Prozess „{process.ProcessName}“");
                 }
             }
 
-            // 2. Fences läuft im Explorer selbst (eingebundene Bibliothek)
+            // 2. läuft im Explorer selbst (eingebundene Bibliothek)
             foreach (var explorer in Process.GetProcessesByName("explorer"))
             {
                 using (explorer)
@@ -66,8 +69,8 @@ namespace Blockx.Services
                     {
                         foreach (ProcessModule module in explorer.Modules)
                         {
-                            if (IsFences(module.ModuleName))
-                                return new Finding("Stardock Fences", true, $"im Explorer geladen: {module.ModuleName}");
+                            if (IsOtherOrganizer(module.ModuleName))
+                                return new Finding(ProductName, true, $"im Explorer geladen: {module.ModuleName}");
                         }
                     }
                     catch
@@ -96,10 +99,10 @@ namespace Blockx.Services
                         using var entry = uninstall.OpenSubKey(name);
                         var displayName = entry?.GetValue("DisplayName") as string;
                         var publisher = entry?.GetValue("Publisher") as string;
-                        if (IsFences(displayName)
+                        if (IsOtherOrganizer(displayName)
                             && ((publisher?.IndexOf("Stardock", StringComparison.OrdinalIgnoreCase) ?? -1) >= 0
                                 || displayName!.IndexOf("Stardock", StringComparison.OrdinalIgnoreCase) >= 0))
-                            return new Finding("Stardock Fences", false, $"installiert: {displayName}");
+                            return new Finding(ProductName, false, $"installiert: {displayName}");
                     }
                 }
                 catch

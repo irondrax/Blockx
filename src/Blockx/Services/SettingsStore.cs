@@ -36,7 +36,11 @@ namespace Blockx.Services
         {
             var (state, settings, error) = SettingsReader.Read<AppSettings>(SettingsFile, Options, TimeSpan.FromSeconds(2));
             if (settings != null)
+            {
+                if (settings.FromOldFormat)
+                    KeepOldFile();
                 return settings;
+            }
 
             settings = new AppSettings();
             if (state == SettingsReader.State.Unreadable)
@@ -44,9 +48,9 @@ namespace Blockx.Services
                 // Nicht mit leeren Einstellungen weitermachen: die Blöcke aus dem neuesten Snapshot übernehmen
                 Log.Error("Einstellungen konnten nicht geladen werden", error);
                 TryBackupBrokenFile();
-                settings.Fences = SettingsReader.NewestFences(SnapshotDirectory, Options);
-                Log.Info(settings.Fences.Count > 0
-                    ? $"{settings.Fences.Count} Blöcke aus dem neuesten Snapshot übernommen."
+                settings.Blocks = SettingsReader.NewestBlocks(SnapshotDirectory, Options);
+                Log.Info(settings.Blocks.Count > 0
+                    ? $"{settings.Blocks.Count} Blöcke aus dem neuesten Snapshot übernommen."
                     : "Kein Snapshot vorhanden – Blockx beginnt mit leeren Einstellungen.");
             }
             return settings;
@@ -119,6 +123,19 @@ namespace Blockx.Services
             }
             _saveTimer.Stop();
             _saveTimer.Start();
+        }
+
+        /// <summary>Versionen bis 1.9 können das neue Format nicht lesen: ihre letzte Datei einmalig aufheben.</summary>
+        private static void KeepOldFile()
+        {
+            try
+            {
+                File.Copy(SettingsFile, Path.Combine(DataDirectory, "settings-1.9.json"), overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Bisherige Einstellungen konnten nicht gesichert werden", ex);
+            }
         }
 
         private static void TryBackupBrokenFile()

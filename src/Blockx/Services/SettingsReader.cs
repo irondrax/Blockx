@@ -58,8 +58,8 @@ namespace Blockx.Services
         }
 
         /// <summary>Die Blöcke aus dem neuesten Snapshot, der welche enthält (sonst leer).</summary>
-        public static List<FenceConfig> NewestFences(string snapshotDirectory, JsonSerializerOptions options) =>
+        public static List<BlockConfig> NewestBlocks(string snapshotDirectory, JsonSerializerOptions options) =>
             new LayoutSnapshots(snapshotDirectory, options).List()
-                .FirstOrDefault(s => s.Fences.Count > 0)?.Fences ?? new List<FenceConfig>();
+                .FirstOrDefault(s => s.Blocks.Count > 0)?.Blocks ?? new List<BlockConfig>();
     }
 }

@@ -14,10 +14,28 @@ namespace Blockx.Models
 
     public sealed class AppSettings
     {
-        public List<FenceConfig> Fences { get; set; } = new();
+        public List<BlockConfig> Blocks { get; set; } = new();
+
+        /// <summary>Name dieser Liste bis Version 1.9: wird nur noch gelesen, nie geschrieben.</summary>
+        [JsonPropertyName("Fences"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BlockConfig>? BlocksBefore110
+        {
+            get => null;
+            set
+            {
+                if (value == null || Blocks.Count > 0)
+                    return;
+                Blocks = value;
+                FromOldFormat = true;
+            }
+        }
+
+        /// <summary>Die Blöcke kamen aus einer Datei von Version 1.9 oder älter.</summary>
+        [JsonIgnore]
+        public bool FromOldFormat { get; private set; }
 
         /// <summary>Aussehen aller Blöcke. null = noch nicht gesetzt (ältere Version).</summary>
-        public FenceAppearance? Appearance { get; set; }
+        public BlockAppearance? Appearance { get; set; }
 
         public ArrangeOnExit ArrangeIconsOnExit { get; set; } = ArrangeOnExit.Ask;
 
@@ -38,7 +56,7 @@ namespace Blockx.Models
         public bool HideFileExtensions { get; set; }
 
         /// <summary>
-        /// Neue Dateien auf dem Desktop landen automatisch in diesem Tab (Id von <see cref="FenceTab"/>).
+        /// Neue Dateien auf dem Desktop landen automatisch in diesem Tab (Id von <see cref="BlockTab"/>).
         /// null = nicht einsortieren.
         /// </summary>
         public string? NewItemsTabId { get; set; }
@@ -53,7 +71,7 @@ namespace Blockx.Models
         public bool PrivacyMode { get; set; }
 
         /// <summary>
-        /// Kein Block lässt sich verschieben. Die Sperren einzelner Blöcke (<see cref="FenceConfig.Locked"/>)
+        /// Kein Block lässt sich verschieben. Die Sperren einzelner Blöcke (<see cref="BlockConfig.Locked"/>)
         /// bleiben davon unberührt und gelten wieder, sobald das hier aus ist.
         /// </summary>
         public bool LockAllBlocks { get; set; }

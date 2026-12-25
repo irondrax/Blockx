@@ -130,7 +130,7 @@ namespace Blockx.Services
             {
                 ("Einstellungen…", () => _app.OpenSettings(), false),
                 (null, null, false),
-                ("Neuer Block…", _app.CreateFenceInteractive, false),
+                ("Neuer Block…", _app.CreateBlockInteractive, false),
                 ("Neuer Ordner-Block…", _app.CreatePortalInteractive, false),
                 ("Neuer Widget-Block…", _app.CreateWidgetInteractive, false),
                 (_app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden", _app.ToggleAll, false),
@@ -143,7 +143,7 @@ namespace Blockx.Services
             };
 
             // Widgets einzeln aus- und einblenden – nur, wenn es den Block gibt
-            foreach (var widget in _app.Settings.Fences.Where(f => f.IsWidget))
+            foreach (var widget in _app.Settings.Blocks.Where(f => f.IsWidget))
             {
                 bool shown = !widget.Hidden && !_app.IsHidden;
                 int privacy = entries.FindIndex(e => e.Text == "Privatmodus");

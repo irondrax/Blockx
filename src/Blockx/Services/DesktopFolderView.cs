@@ -731,7 +731,7 @@ namespace Blockx.Services
                 // ein anderes Programm hat sich in den Explorer eingehängt
                 message += DesktopRivals.Current is { } rival
                     ? $" Die Symbolliste meldet das Symbol am Ziel – {rival.Name} ({rival.Evidence}) zeigt es aber an seinem eigenen Platz an."
-                    : " Die Symbolliste meldet das Symbol am Ziel – ein anderes Programm (z. B. Stardock Fences) zeigt es aber an seinem eigenen Platz an.";
+                    : " Die Symbolliste meldet das Symbol am Ziel – ein anderer Desktop-Organizer zeigt es aber an seinem eigenen Platz an.";
             }
             LastProblem = message;
             Log.Error(message);

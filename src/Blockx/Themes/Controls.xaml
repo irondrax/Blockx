@@ -1,6 +1,6 @@
 <!-- Steuerelemente im Windows-11-Stil für alle Fenster von Blockx (Einstellungen, Dialoge) und für die
      Kontextmenüs und Tooltips der Blöcke. Farben immer per DynamicResource (Themes/Light.xaml bzw. Dark.xaml),
-     damit ein Wechsel hell/dunkel sofort wirkt. Die Blöcke selbst haben eigene Stile in FenceWindow.xaml. -->
+     damit ein Wechsel hell/dunkel sofort wirkt. Die Blöcke selbst haben eigene Stile in BlockWindow.xaml. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 

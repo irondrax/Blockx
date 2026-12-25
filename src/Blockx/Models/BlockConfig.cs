@@ -13,7 +13,7 @@ namespace Blockx.Models
         Date,
         Size,
 
-        /// <summary>Eigene Reihenfolge – per Ziehen im Block festgelegt (<see cref="FenceTab.CustomOrder"/>).</summary>
+        /// <summary>Eigene Reihenfolge – per Ziehen im Block festgelegt (<see cref="BlockTab.CustomOrder"/>).</summary>
         Custom,
 
         /// <summary>Erstellungsdatum.</summary>
@@ -72,7 +72,7 @@ namespace Blockx.Models
     /// Ein Tab eines Blocks. Jeder Tab hat seinen eigenen Inhalt – Desktop-Dateien oder einen Ordner –
     /// und seine eigene Sortierung und Ansicht. Ein Block hat mindestens einen Tab.
     /// </summary>
-    public sealed class FenceTab
+    public sealed class BlockTab
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
         public string Name { get; set; } = "Neuer Tab";
@@ -172,11 +172,11 @@ namespace Blockx.Models
     }
 
     /// <summary>Gespeicherter Zustand eines Blocks (Fenster mit seinen Tabs).</summary>
-    public sealed class FenceConfig
+    public sealed class BlockConfig
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
-        public List<FenceTab> Tabs { get; set; } = new();
+        public List<BlockTab> Tabs { get; set; } = new();
 
         /// <summary>Titelleiste dieses Blocks (Default = wie in den Einstellungen).</summary>
         public TitleBarMode TitleBar { get; set; } = TitleBarMode.Default;
@@ -201,7 +201,7 @@ namespace Blockx.Models
 
         /// <summary>Der gerade gezeigte Tab.</summary>
         [JsonIgnore]
-        public FenceTab Tab
+        public BlockTab Tab
         {
             get
             {
@@ -219,7 +219,7 @@ namespace Blockx.Models
         /// unterschiedlicher Skalierung). null = noch nicht gespeichert (ältere Versionen).
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public FencePlacement? Placement { get; set; }
+        public BlockPlacement? Placement { get; set; }
 
         // Position in WPF-Einheiten – nur noch für neue Blöcke und ältere Einstellungen
         public double Left { get; set; } = 100;
@@ -235,7 +235,7 @@ namespace Blockx.Models
         {
             if (Tabs.Count == 0)
             {
-                Tabs.Add(new FenceTab
+                Tabs.Add(new BlockTab
                 {
                     Name = string.IsNullOrWhiteSpace(Name) ? "Blockx" : Name!,
                     Items = Items ?? new List<string>(),
@@ -297,7 +297,7 @@ namespace Blockx.Models
     }
 
     /// <summary>Position eines Blocks in physischen Pixeln samt dem Bildschirm, auf dem er lag.</summary>
-    public sealed class FencePlacement
+    public sealed class BlockPlacement
     {
         public int X { get; set; }
         public int Y { get; set; }

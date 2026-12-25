@@ -33,7 +33,7 @@ namespace Blockx.Views
         };
 
         private readonly App _app;
-        private FenceAppearance _current;
+        private BlockAppearance _current;
         private bool _ready;
         private bool _updateBusy;
         /// <summary>Speichert kurz nach der letzten Änderung (Einstellungen gelten sofort, ohne OK).</summary>
@@ -123,7 +123,7 @@ namespace Blockx.Views
         //  Laden
         // =====================================================================
 
-        private void LoadDesign(FenceAppearance appearance)
+        private void LoadDesign(BlockAppearance appearance)
         {
             _loading++;
             _ready = false;
@@ -238,7 +238,7 @@ namespace Blockx.Views
             LockRows.IsEnabled = !_app.Settings.LockAllBlocks;
             LockRows.Opacity = LockRows.IsEnabled ? 1 : 0.5;
 
-            var blocks = _app.Settings.Fences
+            var blocks = _app.Settings.Blocks
                 .Select(f => (f.Id, Name: f.IsWidget ? $"{f.Tab.Name} (Widget)" : string.Join(", ", f.Tabs.Select(t => t.Name)), f.Locked))
                 .ToList();
             // Unverändert: Schalter stehen lassen, damit Fokus und Animation erhalten bleiben
@@ -388,9 +388,9 @@ namespace Blockx.Views
             if (!_ready)
                 return;
 
-            if (FenceAppearance.TryParseColor(HexBox.Text) is Color color)
-                _current.Color = FenceAppearance.ToHex(color);
-            Swatch.Background = new SolidColorBrush(FenceAppearance.TryParseColor(_current.Color) ?? Colors.Black);
+            if (BlockAppearance.TryParseColor(HexBox.Text) is Color color)
+                _current.Color = BlockAppearance.ToHex(color);
+            Swatch.Background = new SolidColorBrush(BlockAppearance.TryParseColor(_current.Color) ?? Colors.Black);
 
             _current.Opacity = OpacitySlider.Value / 100.0;
             _current.Blur = BlurSlider.Value / 100.0;
@@ -448,7 +448,7 @@ namespace Blockx.Views
 
         private void ResetDesign_Click(object sender, RoutedEventArgs e)
         {
-            _current = new FenceAppearance();
+            _current = new BlockAppearance();
             LoadDesign(_current);
             ScheduleApply();
         }
@@ -553,7 +553,7 @@ namespace Blockx.Views
                 Text = snapshot.Created.ToString("dddd, d. MMMM yyyy · HH:mm", German) + " Uhr",
                 FontWeight = FontWeights.SemiBold
             };
-            string details = $"{snapshot.Fences.Count} {(snapshot.Fences.Count == 1 ? "Block" : "Blöcke")} · " +
+            string details = $"{snapshot.Blocks.Count} {(snapshot.Blocks.Count == 1 ? "Block" : "Blöcke")} · " +
                              $"{snapshot.TabCount} {(snapshot.TabCount == 1 ? "Tab" : "Tabs")} · " +
                              $"{snapshot.FileCount} {(snapshot.FileCount == 1 ? "Datei" : "Dateien")}";
             if (snapshot.FolderTabCount > 0)
@@ -617,7 +617,7 @@ namespace Blockx.Views
             };
 
             // Fläche: alle Bildschirme und alle Blöcke zusammen
-            var rects = snapshot.Fences.Where(f => f.Placement != null)
+            var rects = snapshot.Blocks.Where(f => f.Placement != null)
                 .Select(f => new Rect(f.Placement!.X, f.Placement.Y, Math.Max(1, f.Placement.Width), Math.Max(1, f.Placement.Height)))
                 .ToList();
             var screens = monitors.Select(m => new Rect(m.Bounds.Left, m.Bounds.Top,

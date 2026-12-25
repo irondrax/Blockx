@@ -22,19 +22,32 @@ namespace Blockx.Services
     {
         public DateTime Created { get; set; }
         public SnapshotKind Kind { get; set; }
-        public List<FenceConfig> Fences { get; set; } = new();
+        public List<BlockConfig> Blocks { get; set; } = new();
+
+        /// <summary>Name dieser Liste bis Version 1.9: wird nur noch gelesen, nie geschrieben.</summary>
+        [JsonPropertyName("Fences"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BlockConfig>? BlocksBefore110
+        {
+            get => null;
+            set
+            {
+                if (value == null || Blocks.Count > 0)
+                    return;
+                Blocks = value;
+            }
+        }
 
         [JsonIgnore]
         public string FilePath { get; set; } = "";
 
         [JsonIgnore]
-        public int TabCount => Fences.Sum(f => Math.Max(1, f.Tabs.Count));
+        public int TabCount => Blocks.Sum(f => Math.Max(1, f.Tabs.Count));
 
         [JsonIgnore]
-        public int FileCount => Fences.Sum(f => f.Tabs.Sum(t => t.Items.Count));
+        public int FileCount => Blocks.Sum(f => f.Tabs.Sum(t => t.Items.Count));
 
         [JsonIgnore]
-        public int FolderTabCount => Fences.Sum(f => f.Tabs.Count(t => t.IsPortal));
+        public int FolderTabCount => Blocks.Sum(f => f.Tabs.Count(t => t.IsPortal));
 
         [JsonIgnore]
         public string KindText => Kind switch
@@ -79,8 +92,8 @@ namespace Blockx.Services
                     if (snapshot == null)
                         continue;
                     snapshot.FilePath = file;
-                    foreach (var fence in snapshot.Fences)
-                        fence.EnsureTabs();
+                    foreach (var block in snapshot.Blocks)
+                        block.EnsureTabs();
                     list.Add(snapshot);
                 }
                 catch (Exception ex)
@@ -98,14 +111,14 @@ namespace Blockx.Services
         /// Legt einen Snapshot an. Mit <paramref name="skipIfUnchanged"/> wird nichts gespeichert, wenn
         /// das Layout genau dem neuesten Snapshot entspricht (dann ist das Ergebnis null).
         /// </summary>
-        public LayoutSnapshot? Create(IEnumerable<FenceConfig> fences, SnapshotKind kind, DateTime now, bool skipIfUnchanged)
+        public LayoutSnapshot? Create(IEnumerable<BlockConfig> blocks, SnapshotKind kind, DateTime now, bool skipIfUnchanged)
         {
-            var snapshot = new LayoutSnapshot { Created = now, Kind = kind, Fences = CloneFences(fences, _options) };
+            var snapshot = new LayoutSnapshot { Created = now, Kind = kind, Blocks = CloneBlocks(blocks, _options) };
 
             if (skipIfUnchanged)
             {
                 var latest = List().FirstOrDefault();
-                if (latest != null && SameLayout(latest.Fences, snapshot.Fences))
+                if (latest != null && SameLayout(latest.Blocks, snapshot.Blocks))
                     return null;
             }
 
@@ -139,16 +152,16 @@ namespace Blockx.Services
         }
 
         /// <summary>Tiefe Kopie (über JSON), damit spätere Änderungen den Snapshot nicht verändern.</summary>
-        public static List<FenceConfig> CloneFences(IEnumerable<FenceConfig> fences, JsonSerializerOptions options)
+        public static List<BlockConfig> CloneBlocks(IEnumerable<BlockConfig> blocks, JsonSerializerOptions options)
         {
-            var json = JsonSerializer.Serialize(fences.ToList(), options);
-            var copy = JsonSerializer.Deserialize<List<FenceConfig>>(json, options) ?? new List<FenceConfig>();
-            foreach (var fence in copy)
-                fence.EnsureTabs();
+            var json = JsonSerializer.Serialize(blocks.ToList(), options);
+            var copy = JsonSerializer.Deserialize<List<BlockConfig>>(json, options) ?? new List<BlockConfig>();
+            foreach (var block in copy)
+                block.EnsureTabs();
             return copy;
         }
 
-        private bool SameLayout(List<FenceConfig> a, List<FenceConfig> b) =>
+        private bool SameLayout(List<BlockConfig> a, List<BlockConfig> b) =>
             JsonSerializer.Serialize(a, _options) == JsonSerializer.Serialize(b, _options);
 
         private static string DailyFileName(DateTime day) => $"{day:yyyy-MM-dd}_taeglich.json";

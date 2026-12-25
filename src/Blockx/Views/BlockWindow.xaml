@@ -1,4 +1,4 @@
-<Window x:Class="Blockx.Views.FenceWindow"
+<Window x:Class="Blockx.Views.BlockWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Blockx"
@@ -137,7 +137,7 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="FenceItemContainer" TargetType="ListBoxItem">
+        <Style x:Key="BlockItemContainer" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="1" />
             <Setter Property="Padding" Value="2,3" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -201,7 +201,7 @@
             </Setter>
         </Style>
 
-        <DataTemplate x:Key="FenceItemTemplate">
+        <DataTemplate x:Key="BlockItemTemplate">
             <StackPanel Width="{DynamicResource TileWidth}">
                 <Grid Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,1,0,3">
                     <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}"
@@ -227,7 +227,7 @@
         </DataTemplate>
 
         <!-- Ansicht „Liste“: Symbol und Name in einer Zeile -->
-        <DataTemplate x:Key="FenceListTemplate">
+        <DataTemplate x:Key="BlockListTemplate">
             <StackPanel Orientation="Horizontal">
                 <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
                     <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -251,7 +251,7 @@
         </ItemsPanelTemplate>
 
         <!-- Zeile der Detailansicht -->
-        <Style x:Key="FenceRowContainer" TargetType="ListViewItem">
+        <Style x:Key="BlockRowContainer" TargetType="ListViewItem">
             <Setter Property="Margin" Value="0,0,0,1" />
             <Setter Property="Padding" Value="0,2" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -639,8 +639,8 @@
                       SelectionMode="Extended"
                       FocusVisualStyle="{x:Null}"
                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
-                      ItemContainerStyle="{StaticResource FenceItemContainer}"
-                      ItemTemplate="{StaticResource FenceItemTemplate}"
+                      ItemContainerStyle="{StaticResource BlockItemContainer}"
+                      ItemTemplate="{StaticResource BlockItemTemplate}"
                       ItemsPanel="{StaticResource WrapItemsPanel}"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       ScrollViewer.VerticalScrollBarVisibility="Auto"

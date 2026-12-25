@@ -25,10 +25,10 @@ namespace Blockx.Views
     /// Die Dateien bleiben im Desktop-Ordner; ihre echten Desktop-Symbole liegen verdeckt hinter dem Block.
     /// Ein Ordner-Block zeigt stattdessen live den Inhalt eines beliebigen Ordners an.
     /// </summary>
-    public partial class FenceWindow : Window
+    public partial class BlockWindow : Window
     {
         private readonly App _app;
-        private readonly ObservableCollection<FenceItem> _items = new();
+        private readonly ObservableCollection<BlockItem> _items = new();
         private readonly DispatcherTimer _refreshTimer;
         private readonly DispatcherTimer _retryTimer;
         private readonly DispatcherTimer _colorTimer;
@@ -38,7 +38,7 @@ namespace Blockx.Views
 
         /// <summary>Privatmodus: Inhalte sind gerade durch Platzhalter ersetzt (die Vorlagen reagieren darauf).</summary>
         public static readonly DependencyProperty ContentHiddenProperty =
-            DependencyProperty.Register(nameof(ContentHidden), typeof(bool), typeof(FenceWindow), new PropertyMetadata(false));
+            DependencyProperty.Register(nameof(ContentHidden), typeof(bool), typeof(BlockWindow), new PropertyMetadata(false));
 
         public bool ContentHidden
         {
@@ -49,7 +49,7 @@ namespace Blockx.Views
         private bool? _darkText;
 
         // Spalten der Detailansicht (Reihenfolge wie in der XAML)
-        /// <summary>Eine Spalte der Detailansicht: Titel, Sortierung, Zellvorlage (FenceWindow.xaml), Standardbreite.</summary>
+        /// <summary>Eine Spalte der Detailansicht: Titel, Sortierung, Zellvorlage (BlockWindow.xaml), Standardbreite.</summary>
         private sealed record ColumnInfo(DetailColumn Column, string Title, SortMode Sort, string Template, double DefaultWidth);
 
         private static readonly ColumnInfo[] DetailColumns =
@@ -66,12 +66,12 @@ namespace Blockx.Views
         private readonly Dictionary<GridViewColumn, ColumnInfo> _columnInfo = new();
 
         private IntPtr _hwnd;
-        private FenceAppearance _appearance = new();
+        private BlockAppearance _appearance = new();
         private int _iconGeneration;
 
         // Drag & Drop aus dem Block heraus
         private Point _dragStart;
-        private FenceItem? _pressedItem;
+        private BlockItem? _pressedItem;
         private bool _deferSelection;
         private bool _isDraggingOut;
         private bool _dragCancelled; // mit Esc abgebrochen
@@ -113,7 +113,7 @@ namespace Blockx.Views
         /// <summary>Gesamtzeit (Stopwatch-Ticks), die das erste Einlesen der Blöcke gedauert hat – für die Startzeit im Protokoll.</summary>
         internal static long LoadedRefreshTicks;
 
-        public FenceWindow(App app, FenceConfig config)
+        public BlockWindow(App app, BlockConfig config)
         {
             _app = app;
             Config = config;
@@ -232,7 +232,7 @@ namespace Blockx.Views
             ItemsList.LostMouseCapture += (_, _) => EndLasso();
         }
 
-        public FenceConfig Config { get; }
+        public BlockConfig Config { get; }
 
         /// <summary>Privatmodus für diesen Block: eigene Wahl oder wie in den Einstellungen.</summary>
         private bool IsPrivate => Config.Privacy switch
@@ -269,7 +269,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Der gerade gezeigte Tab.</summary>
-        private FenceTab Tab => Config.Tab;
+        private BlockTab Tab => Config.Tab;
 
         /// <summary>Titelleiste sichtbar? Bei mehreren Tabs immer – dort sitzen die Reiter.</summary>
         private bool IsTitleBarShown =>
@@ -371,7 +371,7 @@ namespace Blockx.Views
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Widget ausblenden", () => _app.SetWidgetVisible(Config, false)));
-            menu.Items.Add(MenuEntry("Widget-Block entfernen…", () => _app.DeleteFence(this)));
+            menu.Items.Add(MenuEntry("Widget-Block entfernen…", () => _app.DeleteBlock(this)));
             return menu;
         }
 
@@ -570,7 +570,7 @@ namespace Blockx.Views
                 return;
             var monitor = Monitors.Nearest(rect);
             var work = monitor?.WorkArea ?? rect;
-            Config.Placement = new FencePlacement
+            Config.Placement = new BlockPlacement
             {
                 X = rect.Left,
                 Y = rect.Top,
@@ -1014,7 +1014,7 @@ namespace Blockx.Views
         private static string Describe(DependencyObject element)
         {
             var name = element.GetType().Name;
-            if (element is FrameworkElement { DataContext: FenceItem item })
+            if (element is FrameworkElement { DataContext: BlockItem item })
                 name += $" ({item.FileName})";
             else if (element is FrameworkElement { Name.Length: > 0 } fe)
                 name += $" ({fe.Name})";
@@ -1146,7 +1146,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Wendet das gemeinsame Design aller Blöcke an.</summary>
-        public void ApplyAppearance(FenceAppearance appearance)
+        public void ApplyAppearance(BlockAppearance appearance)
         {
             _appearance = appearance.Normalized();
             var a = _appearance;
@@ -1171,7 +1171,7 @@ namespace Blockx.Views
         /// <summary>Farbe des Blocks: aus dem Design oder – wenn eingeschaltet – aus dem Hintergrundbild dahinter.</summary>
         private Color CurrentColor()
         {
-            var fallback = FenceAppearance.TryParseColor(_appearance.Color) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
+            var fallback = BlockAppearance.TryParseColor(_appearance.Color) ?? Color.FromRgb(0x1E, 0x1E, 0x1E);
             if (!_appearance.AdaptColorToWallpaper || _hwnd == IntPtr.Zero || _app.Wallpaper == null
                 || !NativeMethods.GetWindowRect(_hwnd, out var rect))
                 return fallback;
@@ -1317,7 +1317,7 @@ namespace Blockx.Views
                         ? null
                         : (Style)FindResource("HiddenColumnHeader");
                     ItemsList.ItemTemplate = null;
-                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceRowContainer");
+                    ItemsList.ItemContainerStyle = (Style)FindResource("BlockRowContainer");
                     ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("StackItemsPanel");
                     ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Auto);
                     BuildDetailColumns();
@@ -1326,16 +1326,16 @@ namespace Blockx.Views
 
                 case ViewMode.List:
                     ItemsList.View = null;
-                    ItemsList.ItemTemplate = (DataTemplate)FindResource("FenceListTemplate");
-                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceItemContainer");
+                    ItemsList.ItemTemplate = (DataTemplate)FindResource("BlockListTemplate");
+                    ItemsList.ItemContainerStyle = (Style)FindResource("BlockItemContainer");
                     ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("StackItemsPanel");
                     ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Disabled);
                     break;
 
                 default:
                     ItemsList.View = null;
-                    ItemsList.ItemTemplate = (DataTemplate)FindResource("FenceItemTemplate");
-                    ItemsList.ItemContainerStyle = (Style)FindResource("FenceItemContainer");
+                    ItemsList.ItemTemplate = (DataTemplate)FindResource("BlockItemTemplate");
+                    ItemsList.ItemContainerStyle = (Style)FindResource("BlockItemContainer");
                     ItemsList.ItemsPanel = (ItemsPanelTemplate)FindResource("WrapItemsPanel");
                     ScrollViewer.SetHorizontalScrollBarVisibility(ItemsList, ScrollBarVisibility.Disabled);
                     break;
@@ -1370,7 +1370,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Pfade vergessen, die nicht mehr in diesem Tab sind.</summary>
-        private void PruneOrder(IReadOnlyCollection<FenceItem> listed)
+        private void PruneOrder(IReadOnlyCollection<BlockItem> listed)
         {
             if (Tab.CustomOrder.Count == 0)
                 return;
@@ -1469,7 +1469,7 @@ namespace Blockx.Views
         private void ReorderSelected(int insertIndex)
         {
             var shown = _items.Select(i => i.Path).ToList();
-            var moving = ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path).ToList();
+            var moving = ItemsList.SelectedItems.Cast<BlockItem>().Select(i => i.Path).ToList();
             if (moving.Count == 0)
                 return;
             var order = CustomOrder.Move(shown, moving, insertIndex);
@@ -1724,7 +1724,7 @@ namespace Blockx.Views
                 return;
             }
 
-            double radius = _appearance.Blur * FenceAppearance.MaxBlurRadius;
+            double radius = _appearance.Blur * BlockAppearance.MaxBlurRadius;
             double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
             double pad = radius;              // in DIP – damit die Ränder nicht ausfransen
             double padPx = pad * dpi;         // in physischen Pixeln
@@ -1856,7 +1856,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Fügt einen Tab hinzu und zeigt ihn an.</summary>
-        public void AddTab(FenceTab tab)
+        public void AddTab(BlockTab tab)
         {
             RememberFolder();
             Config.Tabs.Add(tab);
@@ -1956,7 +1956,7 @@ namespace Blockx.Views
         {
             if (_released || Tab.IsWidget)
                 return; // geschlossen bzw. zeigt keine Dateien
-            List<FenceItem> list;
+            List<BlockItem> list;
             string emptyText;
             bool complete = true;
             if (Tab.IsPortal)
@@ -1972,7 +1972,7 @@ namespace Blockx.Views
                 bool? reachable = FolderProbe.Exists(_currentFolder!, Dispatcher, ScheduleRefresh);
                 bool exists = false;
                 complete = false;
-                list = reachable == true ? ReadFolder(_currentFolder!, out exists, out complete) : new List<FenceItem>();
+                list = reachable == true ? ReadFolder(_currentFolder!, out exists, out complete) : new List<BlockItem>();
                 emptyText = exists ? "Dieser Ordner ist leer"
                     : reachable == null ? "Ordner wird geöffnet …"
                     : $"Ordner nicht gefunden:\n{_currentFolder}";
@@ -1985,15 +1985,15 @@ namespace Blockx.Views
             }
 
             var sorted = Tab.SortBy == SortMode.Custom
-                ? CustomOrder.Apply(FenceItem.Sort(list, SortMode.Name, false), i => i.Path, Tab.CustomOrder)
-                : FenceItem.Sort(list, Tab.SortBy, Tab.SortDescending);
+                ? CustomOrder.Apply(BlockItem.Sort(list, SortMode.Name, false), i => i.Path, Tab.CustomOrder)
+                : BlockItem.Sort(list, Tab.SortBy, Tab.SortDescending);
             // Ordner gerade nicht erreichbar (USB-Stick, Netzlaufwerk): die eigene Reihenfolge behalten
             if (complete)
                 PruneOrder(list);
-            if (onlyIfChanged && !_scrollToTop && _emptyText == emptyText && FenceItem.SameContent(_items, sorted))
+            if (onlyIfChanged && !_scrollToTop && _emptyText == emptyText && BlockItem.SameContent(_items, sorted))
                 return;
 
-            var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
+            var selected = new HashSet<string>(ItemsList.SelectedItems.Cast<BlockItem>().Select(i => i.Path), StringComparer.OrdinalIgnoreCase);
             var scrollViewer = FindChild<ScrollViewer>(ItemsList);
             double offset = _scrollToTop ? 0 : scrollViewer?.VerticalOffset ?? 0;
             if (_scrollToTop)
@@ -2019,9 +2019,9 @@ namespace Blockx.Views
             LoadIcons();
         }
 
-        private List<FenceItem> ReadDesktopItems()
+        private List<BlockItem> ReadDesktopItems()
         {
-            var list = new List<FenceItem>();
+            var list = new List<BlockItem>();
             foreach (var path in Tab.Items)
             {
                 try
@@ -2029,12 +2029,12 @@ namespace Blockx.Views
                     if (ShellItems.IsVirtual(path))
                     {
                         if (ShellItems.IsShownOnDesktop(path))
-                            list.Add(FenceItem.FromShellItem(path));
+                            list.Add(BlockItem.FromShellItem(path));
                     }
                     else if (Directory.Exists(path))
-                        list.Add(FenceItem.From(new DirectoryInfo(path)));
+                        list.Add(BlockItem.From(new DirectoryInfo(path)));
                     else if (File.Exists(path))
-                        list.Add(FenceItem.From(new FileInfo(path)));
+                        list.Add(BlockItem.From(new FileInfo(path)));
                 }
                 catch (Exception ex)
                 {
@@ -2046,9 +2046,9 @@ namespace Blockx.Views
 
         /// <summary>Liest einen Ordner wie der Explorer (ohne versteckte und Systemdateien).</summary>
         /// <param name="complete">false, wenn das Lesen mittendrin gescheitert ist.</param>
-        private static List<FenceItem> ReadFolder(string folder, out bool exists, out bool complete)
+        private static List<BlockItem> ReadFolder(string folder, out bool exists, out bool complete)
         {
-            var list = new List<FenceItem>();
+            var list = new List<BlockItem>();
             exists = false;
             complete = false;
             try
@@ -2064,7 +2064,7 @@ namespace Blockx.Views
                     IgnoreInaccessible = true
                 };
                 foreach (var info in dir.EnumerateFileSystemInfos("*", options))
-                    list.Add(FenceItem.From(info));
+                    list.Add(BlockItem.From(info));
                 complete = true;
             }
             catch (Exception ex)
@@ -2212,11 +2212,11 @@ namespace Blockx.Views
             var query = SearchBox.Text;
             SearchPlaceholder.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (SearchFiltering)
-                view.Filter = o => o is FenceItem item && ItemSearch.Matches(item.FileName, query);
+                view.Filter = o => o is BlockItem item && ItemSearch.Matches(item.FileName, query);
             else if (view.Filter != null)
                 view.Filter = null;
             // markierte, aber ausgefilterte Dateien nicht versehentlich mit löschen
-            foreach (var hidden in ItemsList.SelectedItems.Cast<FenceItem>().Where(i => !ItemsList.Items.Contains(i)).ToList())
+            foreach (var hidden in ItemsList.SelectedItems.Cast<BlockItem>().Where(i => !ItemsList.Items.Contains(i)).ToList())
                 ItemsList.SelectedItems.Remove(hidden);
             if (ItemsList.Items.Count > 0 && SearchFiltering && ItemsList.SelectedItems.Count == 0)
                 ItemsList.SelectedIndex = 0;
@@ -2233,10 +2233,10 @@ namespace Blockx.Views
                     CloseSearch();
                     break;
                 case Key.Enter:
-                    var target = ItemsList.SelectedItem as FenceItem
-                                 ?? (ItemsList.Items.Count > 0 ? ItemsList.Items[0] as FenceItem : null);
+                    var target = ItemsList.SelectedItem as BlockItem
+                                 ?? (ItemsList.Items.Count > 0 ? ItemsList.Items[0] as BlockItem : null);
                     if (target != null)
-                        OpenItems(new List<FenceItem> { target });
+                        OpenItems(new List<BlockItem> { target });
                     break;
                 case Key.Down when ItemsList.Items.Count > 0:
                     if (ItemsList.SelectedIndex < 0)
@@ -2383,7 +2383,7 @@ namespace Blockx.Views
 
             var newName = TitleEditor.Text.Trim();
             if (commit && newName.Length > 0 && newName != Tab.Name)
-                _app.RenameFence(this, newName);
+                _app.RenameBlock(this, newName);
             else
                 UpdateTitle();
         }
@@ -2452,7 +2452,7 @@ namespace Blockx.Views
         private static ListBoxItem? RecycleBinUnder(DragEventArgs e)
         {
             var container = FindParent<ListBoxItem>(e.OriginalSource as DependencyObject);
-            return container?.DataContext is FenceItem item && ShellItems.IsRecycleBin(item.Path) ? container : null;
+            return container?.DataContext is BlockItem item && ShellItems.IsRecycleBin(item.Path) ? container : null;
         }
 
         private ListBoxItem? _binDropTarget;
@@ -2712,7 +2712,7 @@ namespace Blockx.Views
                 ItemsList.SelectedItems.Add(pressed);
             }
 
-            var paths = ItemsList.SelectedItems.Cast<FenceItem>().Select(i => i.Path).ToArray();
+            var paths = ItemsList.SelectedItems.Cast<BlockItem>().Select(i => i.Path).ToArray();
             var data = new DataObject();
             var files = paths.Where(p => !ShellItems.IsVirtual(p)).ToArray();
             if (files.Length > 0)
@@ -2780,7 +2780,7 @@ namespace Blockx.Views
         private bool _lassoActive;              // Rechteck wird gezogen
         private Point _lassoOrigin;             // Startpunkt im Inhalt (samt Scrollposition)
         private ModifierKeys _lassoModifiers;   // Strg = umkehren, Umschalt = hinzufügen
-        private HashSet<FenceItem> _lassoBase = new();
+        private HashSet<BlockItem> _lassoBase = new();
         private ScrollViewer? _lassoScroll;
         private DispatcherTimer? _lassoScrollTimer;
 
@@ -2792,8 +2792,8 @@ namespace Blockx.Views
             _lassoScroll = FindChild<ScrollViewer>(ItemsList);
             _lassoModifiers = Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift);
             _lassoBase = _lassoModifiers == ModifierKeys.None
-                ? new HashSet<FenceItem>()
-                : new HashSet<FenceItem>(ItemsList.SelectedItems.Cast<FenceItem>());
+                ? new HashSet<BlockItem>()
+                : new HashSet<BlockItem>(ItemsList.SelectedItems.Cast<BlockItem>());
             if (_lassoModifiers == ModifierKeys.None)
                 ItemsList.UnselectAll();
 
@@ -2892,7 +2892,7 @@ namespace Blockx.Views
             _lassoPending = false;
             _lassoActive = false;
             _lassoScrollTimer?.Stop();
-            _lassoBase = new HashSet<FenceItem>();
+            _lassoBase = new HashSet<BlockItem>();
             SelectionBox.Visibility = Visibility.Collapsed;
             if (ItemsList.IsMouseCaptured)
                 ItemsList.ReleaseMouseCapture();
@@ -2911,7 +2911,7 @@ namespace Blockx.Views
             var item = ItemFromSource(e.OriginalSource);
             if (item != null)
             {
-                OpenItems(new List<FenceItem> { item });
+                OpenItems(new List<BlockItem> { item });
                 e.Handled = true;
             }
         }
@@ -2963,10 +2963,10 @@ namespace Blockx.Views
             e.Handled = true;
         }
 
-        private List<FenceItem> SelectedItems() => ItemsList.SelectedItems.Cast<FenceItem>().ToList();
+        private List<BlockItem> SelectedItems() => ItemsList.SelectedItems.Cast<BlockItem>().ToList();
 
         /// <summary>Im Ordner-Block öffnet ein einzelner Ordner sich im Block selbst, sonst wie gewohnt.</summary>
-        private void OpenItems(List<FenceItem> items)
+        private void OpenItems(List<BlockItem> items)
         {
             if (Tab.IsPortal && items.Count == 1 && items[0].IsDirectory && !items[0].IsVirtual)
                 NavigateTo(items[0].Path);
@@ -2974,7 +2974,7 @@ namespace Blockx.Views
                 items.ForEach(Open);
         }
 
-        private void Open(FenceItem item)
+        private void Open(BlockItem item)
         {
             if (item.IsVirtual)
             {
@@ -2999,7 +2999,7 @@ namespace Blockx.Views
             }
         }
 
-        private static void ShowInExplorer(FenceItem item)
+        private static void ShowInExplorer(BlockItem item)
         {
             try
             {
@@ -3011,7 +3011,7 @@ namespace Blockx.Views
             }
         }
 
-        private void RenameItem(FenceItem item)
+        private void RenameItem(BlockItem item)
         {
             int nameLength = item.IsDirectory ? item.FileName.Length : Path.GetFileNameWithoutExtension(item.FileName).Length;
             var newName = InputDialog.Ask("Umbenennen", "Neuer Name:", item.FileName, nameLength);
@@ -3030,7 +3030,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Nimmt Dateien aus dem Block; ihre Symbole erscheinen rechts neben dem Block auf dem Desktop.</summary>
-        private void RemoveFromFence(IReadOnlyCollection<FenceItem> items)
+        private void RemoveFromBlock(IReadOnlyCollection<BlockItem> items)
         {
             NativeMethods.POINT? place = null;
             if (NativeMethods.GetWindowRect(_hwnd, out var rect))
@@ -3038,7 +3038,7 @@ namespace Blockx.Views
             _app.Unassign(items.Select(i => i.Path).ToList(), place);
         }
 
-        private void RecycleItems(IReadOnlyCollection<FenceItem> items)
+        private void RecycleItems(IReadOnlyCollection<BlockItem> items)
         {
             // Systemsymbole lassen sich nicht löschen
             var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToList();
@@ -3049,7 +3049,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Legt die Dateien in die Zwischenablage – zum Einfügen in Blöcken, im Explorer oder in anderen Programmen.</summary>
-        private static void CopyItems(IReadOnlyCollection<FenceItem> items, bool cut)
+        private static void CopyItems(IReadOnlyCollection<BlockItem> items, bool cut)
         {
             var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToArray(); // Systemsymbole sind keine Dateien
             if (paths.Length == 0)
@@ -3123,7 +3123,7 @@ namespace Blockx.Views
                 item.IsCut = ClipboardFiles.IsCut(item.Path);
         }
 
-        private async void ShareItems(IReadOnlyCollection<FenceItem> items)
+        private async void ShareItems(IReadOnlyCollection<BlockItem> items)
         {
             var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToList();
             if (paths.Count == 0)
@@ -3133,7 +3133,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Zeigt den Windows-Dialog „Öffnen mit“ – in einem eigenen Thread, damit die Blöcke nicht darauf warten.</summary>
-        private void OpenWith(FenceItem item)
+        private void OpenWith(BlockItem item)
         {
             string path = item.Path;
             var thread = new System.Threading.Thread(() =>
@@ -3164,7 +3164,7 @@ namespace Blockx.Views
             thread.Start();
         }
 
-        private void ShowProperties(FenceItem item)
+        private void ShowProperties(BlockItem item)
         {
             if (item.IsVirtual)
                 ShellItems.Invoke(item.Path, "properties", _hwnd);
@@ -3219,7 +3219,7 @@ namespace Blockx.Views
             }
             else
             {
-                ShowMenu(BuildFenceMenu());
+                ShowMenu(BuildBlockMenu());
             }
             e.Handled = true;
         }
@@ -3294,12 +3294,12 @@ namespace Blockx.Views
                 menu.Items.Add(new Separator());
             }
             if (!Tab.IsPortal)
-                menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
+                menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromBlock(selected)));
             menu.Items.Add(MenuEntry("Eigenschaften", () => ShowProperties(first), selected.Count == 1));
             return menu;
         }
 
-        private ContextMenu BuildFenceMenu()
+        private ContextMenu BuildBlockMenu()
         {
             var menu = new ContextMenu();
             menu.Items.Add(MenuEntry("Suchen…", OpenSearch, true, "Strg+F"));
@@ -3407,12 +3407,12 @@ namespace Blockx.Views
             menu.Items.Add(new Separator());
 
             // --- Allgemein ---
-            menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateFenceInteractive));
+            menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateBlockInteractive));
             menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
             menu.Items.Add(MenuEntry("Neuer Widget-Block…", _app.CreateWidgetInteractive));
             menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
             menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteFence(this)));
+            menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteBlock(this)));
             return menu;
         }
 
@@ -3516,7 +3516,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Untermenü „Dateitypen hierher einsortieren“: Regeln nach Dateityp für neue Desktop-Dateien.</summary>
-        private MenuItem TypeRulesMenu(FenceTab tab)
+        private MenuItem TypeRulesMenu(BlockTab tab)
         {
             var menu = new MenuItem { Header = "Dateitypen hierher einsortieren", IsEnabled = !tab.IsPortal };
             menu.ToolTip = tab.IsPortal
@@ -3595,22 +3595,22 @@ namespace Blockx.Views
         // =====================================================================
 
         /// <summary>Der Tab, dessen Reiter angeklickt wurde (null = kein Reiter).</summary>
-        private FenceTab? TabFromSource(object source)
+        private BlockTab? TabFromSource(object source)
         {
             var node = source as DependencyObject;
             while (node != null && node != TitleBar)
             {
-                if (node is Border { DataContext: FenceTab tab } header && header.Parent == TabStrip)
+                if (node is Border { DataContext: BlockTab tab } header && header.Parent == TabStrip)
                     return tab;
                 node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
             }
             return null;
         }
 
-        private static FenceItem? ItemFromSource(object source)
+        private static BlockItem? ItemFromSource(object source)
         {
             var container = FindParent<ListBoxItem>(source as DependencyObject);
-            return container?.DataContext as FenceItem;
+            return container?.DataContext as BlockItem;
         }
 
         private static T? FindParent<T>(DependencyObject? node) where T : DependencyObject

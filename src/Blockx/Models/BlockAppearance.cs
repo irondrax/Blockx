@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace Blockx.Models
 {
     /// <summary>Gemeinsames Aussehen aller Blöcke.</summary>
-    public sealed class FenceAppearance
+    public sealed class BlockAppearance
     {
         /// <summary>Hintergrundfarbe als Hex (#RRGGBB).</summary>
         public string Color { get; set; } = "#1E1E1E";
@@ -39,10 +39,10 @@ namespace Blockx.Models
         /// <summary>Maximaler Unschärfe-Radius in Pixeln bei Blur = 1.</summary>
         public const double MaxBlurRadius = 40;
 
-        public FenceAppearance Clone() => (FenceAppearance)MemberwiseClone();
+        public BlockAppearance Clone() => (BlockAppearance)MemberwiseClone();
 
         /// <summary>Hält alle Werte in ihren erlaubten Bereichen.</summary>
-        public FenceAppearance Normalized()
+        public BlockAppearance Normalized()
         {
             var a = Clone();
             a.Color = TryParseColor(a.Color) is Color c ? ToHex(c) : "#1E1E1E";

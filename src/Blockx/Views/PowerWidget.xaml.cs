@@ -17,7 +17,7 @@ namespace Blockx.Views
     /// </summary>
     public partial class PowerWidget : UserControl
     {
-        private readonly FenceTab _tab;
+        private readonly BlockTab _tab;
         private readonly Action _save;
         private readonly DispatcherTimer _uptimeTimer = new();
         private readonly Dictionary<string, ToggleButton> _tiles;
@@ -28,7 +28,7 @@ namespace Blockx.Views
         private object? _armed;
         private bool _canHibernate = true;
 
-        public PowerWidget(FenceTab tab, Action save)
+        public PowerWidget(BlockTab tab, Action save)
         {
             _tab = tab;
             _save = save;

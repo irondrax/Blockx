@@ -258,8 +258,8 @@ dotnet publish src/Blockx/Blockx.csproj -c Release -r win-x64 --self-contained t
 ```
 src/Blockx/
   App.xaml(.cs)            Start, Blöcke verwalten, Aus-/Einblenden, Explorer-Neustart abfangen
-  Views/FenceWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
-  Views/FenceItem.cs       Eine Datei im Block + Sortierung
+  Views/BlockWindow        Das Block-Fenster (Anzeige, Ordner-Blöcke, Ansichten, Drag & Drop, Menüs)
+  Views/BlockItem.cs       Eine Datei im Block + Sortierung
   Views/DesktopCover.cs    Deckt beim Verschieben die alte Stelle mit dem Hintergrundbild ab
   Views/NoteWidget         Notiz-Widget eines Widget-Blocks (Text aus Services/NoteStore)
   Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
@@ -270,7 +270,7 @@ src/Blockx/
   Services/WindowsShare.cs Teilen-Fenster von Windows öffnen
   Views/MenuIcons.cs       Symbole in den Kontextmenüs
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
-  Models/FenceAppearance   Gemeinsames Design aller Blöcke
+  Models/BlockAppearance   Gemeinsames Design aller Blöcke
   Models/TypeRule          Regel: neue Dateien eines Typs in einen Block
   Services/FileTypes       Dateityp-Gruppen (Bilder, Dokumente …) und Regel-Auswahl
   Services/CustomOrder     Eigene Reihenfolge: Umsortieren und Einfügen per Ziehen
@@ -558,6 +558,8 @@ installer/
     ausblenden (Rechtsklick auf den Titel) → am Griff oben lässt sich der Block weiter verschieben. Tray → *Notiz „…“* → verschwindet und kommt mit
     Text zurück. Layout sichern, Text ändern, Layout wiederherstellen → der **neue** Text bleibt. Privatmodus an → der Text ist nur zu sehen,
     solange die Maus darüber ist oder geschrieben wird. Zweite Notiz anlegen → eigener Text. Entfernen → Textdatei im Papierkorb.
+74. Update von 1.9 oder älter: Alle Blöcke sind mit Dateien, Tabs, Position und Ansicht da, ein früher gesichertes Layout
+    lässt sich wiederherstellen. Unter `%APPDATA%\Blockx` liegt `settings-1.9.json`.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

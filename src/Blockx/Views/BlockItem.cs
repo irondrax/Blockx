@@ -12,7 +12,7 @@ using Blockx.Services;
 namespace Blockx.Views
 {
     /// <summary>Eine Datei oder ein Ordner, der in einem Block angezeigt wird.</summary>
-    public sealed class FenceItem : INotifyPropertyChanged
+    public sealed class BlockItem : INotifyPropertyChanged
     {
         /// <summary>Dateiendungen in den Blöcken ausblenden (Einstellung).</summary>
         public static bool HideFileExtensions { get; set; }
@@ -22,7 +22,7 @@ namespace Blockx.Views
         private ImageSource? _icon;
         private bool _isCut;
 
-        private FenceItem(string path, string fileName, bool isDirectory, long size, DateTime modified, DateTime created = default)
+        private BlockItem(string path, string fileName, bool isDirectory, long size, DateTime modified, DateTime created = default)
         {
             Path = path;
             FileName = fileName;
@@ -98,29 +98,29 @@ namespace Blockx.Views
         /// Systemsymbol des Desktops. Als Änderungszeit dient eine Zustandsmarke: beim Papierkorb leer/voll,
         /// damit Symbol und Liste neu geladen werden, sobald er gefüllt oder geleert wird.
         /// </summary>
-        public static FenceItem FromShellItem(string path)
+        public static BlockItem FromShellItem(string path)
         {
             var stamp = ShellItems.IsRecycleBin(path) && ShellItems.RecycleBinIsEmpty() == false
                 ? new DateTime(2)
                 : new DateTime(1);
-            return new FenceItem(path, ShellItems.DisplayName(path), isDirectory: true, 0, stamp) { IsVirtual = true };
+            return new BlockItem(path, ShellItems.DisplayName(path), isDirectory: true, 0, stamp) { IsVirtual = true };
         }
 
-        public static FenceItem From(FileSystemInfo info)
+        public static BlockItem From(FileSystemInfo info)
         {
             bool isDir = info is DirectoryInfo;
             long size = info is FileInfo fi ? fi.Length : 0;
-            return new FenceItem(info.FullName, info.Name, isDir, size, info.LastWriteTime, info.CreationTime);
+            return new BlockItem(info.FullName, info.Name, isDir, size, info.LastWriteTime, info.CreationTime);
         }
 
         /// <summary>Zeigen beide Listen dieselben Einträge in derselben Reihenfolge und mit denselben Angaben?</summary>
-        public static bool SameContent(IReadOnlyList<FenceItem> current, IReadOnlyList<FenceItem> next)
+        public static bool SameContent(IReadOnlyList<BlockItem> current, IReadOnlyList<BlockItem> next)
         {
             if (current.Count != next.Count)
                 return false;
             for (int i = 0; i < current.Count; i++)
             {
-                FenceItem a = current[i], b = next[i];
+                BlockItem a = current[i], b = next[i];
                 if (!string.Equals(a.Path, b.Path, StringComparison.Ordinal)
                     || !string.Equals(a.DisplayName, b.DisplayName, StringComparison.Ordinal)
                     || a.IsDirectory != b.IsDirectory
@@ -132,7 +132,7 @@ namespace Blockx.Views
         }
 
         /// <summary>Sortiert wie der Explorer: Ordner zuerst, dann nach gewähltem Kriterium.</summary>
-        public static List<FenceItem> Sort(IEnumerable<FenceItem> items, SortMode mode, bool descending)
+        public static List<BlockItem> Sort(IEnumerable<BlockItem> items, SortMode mode, bool descending)
         {
             var list = items.ToList();
             list.Sort((a, b) =>
