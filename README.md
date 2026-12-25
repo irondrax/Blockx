@@ -141,6 +141,9 @@ angezeigt und lässt sich scrollen.
 | Tab‑Menü | Rechtsklick auf einen Reiter: umbenennen, verschieben, als eigenen Block lösen, entfernen |
 | Blöcke zusammenlegen | Block‑Menü → *Tabs* → *Als Tab in anderen Block einfügen* |
 | Datei öffnen | Doppelklick oder <kbd>Enter</kbd> |
+| Ausschneiden, Kopieren | <kbd>Strg</kbd> + <kbd>X</kbd> / <kbd>C</kbd> oder Rechtsklick auf die Datei, dann im Explorer oder auf dem Desktop einfügen |
+| Mit anderem Programm öffnen | Rechtsklick auf die Datei → *Öffnen mit…* (nicht bei Programmen und Verknüpfungen) |
+| Datei teilen | Rechtsklick auf die Datei → *Teilen…* öffnet das Teilen-Fenster von Windows (z. B. *Link zu Windows*) |
 | Datei umbenennen | <kbd>F2</kbd> oder Rechtsklick → *Umbenennen* |
 | Datei löschen | <kbd>Entf</kbd> (in den Papierkorb) |
 | Alles auswählen | <kbd>Strg</kbd> + <kbd>A</kbd> |
@@ -257,6 +260,8 @@ src/Blockx/
   Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
   Views/InputDialog        Namenseingabe
   Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
+  Services/FileClipboard.cs  Ausschneiden, Kopieren, „Öffnen mit…“
+  Services/ShellShare.cs   Teilen-Fenster von Windows öffnen
   Views/MenuIcons.cs       Symbole in den Kontextmenüs
   Views/SettingsWindow     Einstellungsfenster (Design, Allgemein, Layouts, Updates, Info)
   Models/FenceAppearance   Gemeinsames Design aller Blöcke
@@ -473,7 +478,7 @@ installer/
 55. Block-Menü (Rechtsklick auf freie Fläche): oben *Suchen…*, dann *Ansicht* (mit Symbolgröße, Titelleiste,
     Privatmodus), *Sortieren nach*, *Aktualisieren*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
     *Tabs*, *Umbenennen*; dann *Neuer Block…*, *Einstellungen*; ganz unten *Block entfernen…*. Rechtsklick auf
-    eine Datei: *Umbenennen* vor *Aus Block entfernen*, *In den Papierkorb* direkt über *Eigenschaften*.
+    eine Datei: *Ausschneiden*, *Kopieren*, *Umbenennen*, *Teilen…*, *Löschen*, darunter *Aus Block entfernen* und *Eigenschaften*.
 56. Suchen: in einem Block mit vielen Dateien <kbd>Strg</kbd> + <kbd>F</kbd> → Suchfeld oben, Platzhalter
     „In diesem Block suchen“. Tippen → nur passende Dateien, Zähler „x von y“, erster Treffer markiert;
     „ubung“ findet „Übung.docx“, „pdf bericht“ findet „Jahresbericht.pdf“. <kbd>Enter</kbd> öffnet den Treffer,
@@ -531,6 +536,12 @@ installer/
 69. Block mit Symbolen so breit ziehen, dass genau drei nebeneinander passen, dann niedriger ziehen, bis die
     Scrollleiste erscheint → es bleiben drei nebeneinander, die Leiste liegt am rechten Rand und lässt sich ziehen.
     Ansicht *Liste* und *Details* → dort liegt sie weiter neben dem Text.
+70. Rechtsklick auf eine Datei im Block → *Kopieren*, in einem Explorer-Ordner einfügen → Kopie liegt dort, das Original
+    bleibt im Block. *Ausschneiden* und einfügen → die Datei verschwindet aus dem Block. Dasselbe mit Strg+C und Strg+X und
+    mit mehreren markierten Dateien. *Öffnen mit…* bei einem Textdokument → der Windows-Dialog erscheint im Vordergrund,
+    Blöcke bleiben bedienbar, Abbrechen zeigt keine Meldung. Bei einer Verknüpfung ist der Eintrag grau. *Löschen* → Papierkorb.
+71. Rechtsklick auf ein Bild im Block → *Teilen…* → das Teilen-Fenster von Windows erscheint im Vordergrund; *Link zu Windows*
+    wählen → das Bild kommt am Handy an. Dasselbe mit zwei markierten Dateien. Bei einem Ordner ist der Eintrag grau.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

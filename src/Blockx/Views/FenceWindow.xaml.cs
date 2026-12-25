@@ -2914,6 +2914,12 @@ namespace Blockx.Views
                 case Key.F2 when selected.Count == 1 && !selected[0].IsVirtual:
                     RenameItem(selected[0]);
                     break;
+                case Key.C when Keyboard.Modifiers == ModifierKeys.Control && selected.Count > 0:
+                    CopyItems(selected, cut: false);
+                    break;
+                case Key.X when Keyboard.Modifiers == ModifierKeys.Control && selected.Count > 0:
+                    CopyItems(selected, cut: true);
+                    break;
                 case Key.F5:
                     RefreshAndReset();
                     break;
@@ -3014,6 +3020,68 @@ namespace Blockx.Views
             ScheduleRefresh();
         }
 
+        /// <summary>Legt die Dateien in die Zwischenablage – zum Einfügen im Explorer, auf dem Desktop oder in anderen Programmen.</summary>
+        private static void CopyItems(IReadOnlyCollection<FenceItem> items, bool cut)
+        {
+            var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToArray(); // Systemsymbole sind keine Dateien
+            if (paths.Length == 0)
+                return;
+            try
+            {
+                var data = new DataObject();
+                data.SetData(DataFormats.FileDrop, paths);
+                data.SetData(FileClipboard.DropEffectFormat, new MemoryStream(FileClipboard.DropEffect(cut)));
+                Clipboard.SetDataObject(data, copy: true); // bleibt auch nach dem Beenden von Blockx erhalten
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Zwischenablage nicht verfügbar", ex);
+                Dialogs.Show(null, $"Die Zwischenablage ist gerade nicht verfügbar.\n\n{ex.Message}", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void ShareItems(IReadOnlyCollection<FenceItem> items)
+        {
+            var paths = items.Where(i => !i.IsVirtual).Select(i => i.Path).ToList();
+            if (paths.Count == 0)
+                return;
+            if (ShellShare.Show(paths, _hwnd) is { } problem)
+                Dialogs.Show(null, $"Teilen ist nicht möglich.\n\n{problem}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        /// <summary>Zeigt den Windows-Dialog „Öffnen mit“ – in einem eigenen Thread, damit die Blöcke nicht darauf warten.</summary>
+        private void OpenWith(FenceItem item)
+        {
+            string path = item.Path;
+            var thread = new System.Threading.Thread(() =>
+            {
+                string? error = null;
+                try
+                {
+                    var info = new NativeMethods.OPENASINFO
+                    {
+                        pcszFile = path,
+                        oaifInFlags = NativeMethods.OAIF_ALLOW_REGISTRATION | NativeMethods.OAIF_EXEC
+                    };
+                    int hr = NativeMethods.SHOpenWithDialog(IntPtr.Zero, ref info);
+                    if (hr < 0 && hr != NativeMethods.HRESULT_CANCELLED)
+                        error = Marshal.GetExceptionForHR(hr)?.Message ?? $"0x{hr:X8}";
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+                if (error == null)
+                    return;
+                Log.Error($"„Öffnen mit“ fehlgeschlagen: {path}: {error}");
+                Dispatcher.BeginInvoke(() => Dialogs.Show(null, $"„Öffnen mit“ hat nicht funktioniert.\n\n{error}", "Blockx",
+                    MessageBoxButton.OK, MessageBoxImage.Warning));
+            }) { IsBackground = true, Name = "Blockx Öffnen mit" };
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+        }
+
         private void ShowProperties(FenceItem item)
         {
             if (item.IsVirtual)
@@ -3099,6 +3167,17 @@ namespace Blockx.Views
             menu.Items.Add(open);
             bool singleFolder = selected.Count == 1 && first.IsDirectory && !first.IsVirtual;
             bool anyFile = selected.Any(i => !i.IsVirtual);
+            if (selected.Count == 1 && !first.IsVirtual && !first.IsDirectory)
+            {
+                bool possible = FileClipboard.CanOpenWith(first.Extension);
+                var openWith = MenuEntry("Öffnen mit…", () => OpenWith(first), possible);
+                if (!possible)
+                {
+                    openWith.ToolTip = "Für Programme und Verknüpfungen nicht möglich.";
+                    ToolTipService.SetShowOnDisabled(openWith, true);
+                }
+                menu.Items.Add(openWith);
+            }
             if (Tab.IsPortal && singleFolder)
                 menu.Items.Add(MenuEntry("In neuem Fenster öffnen", () => Open(first)));
             if (!first.IsVirtual)
@@ -3115,12 +3194,24 @@ namespace Blockx.Views
             }
             menu.Items.Add(new Separator());
             if (anyFile)
+            {
+                menu.Items.Add(MenuEntry("Ausschneiden", () => CopyItems(selected, cut: true), true, "Strg+X"));
+                menu.Items.Add(MenuEntry("Kopieren", () => CopyItems(selected, cut: false), true, "Strg+C"));
                 menu.Items.Add(MenuEntry("Umbenennen", () => RenameItem(first), selected.Count == 1 && !first.IsVirtual, "F2"));
+                bool filesOnly = selected.All(i => i.IsVirtual || !i.IsDirectory);
+                var share = MenuEntry("Teilen…", () => ShareItems(selected), filesOnly);
+                share.ToolTip = filesOnly
+                    ? "Teilen-Fenster von Windows, z. B. für Link zu Windows."
+                    : "Ordner lassen sich in Windows nicht teilen.";
+                ToolTipService.SetShowOnDisabled(share, true);
+                menu.Items.Add(share);
+                var delete = MenuEntry("Löschen", () => RecycleItems(selected), true, "Entf");
+                delete.ToolTip = "Kommt in den Papierkorb.";
+                menu.Items.Add(delete);
+                menu.Items.Add(new Separator());
+            }
             if (!Tab.IsPortal)
                 menu.Items.Add(MenuEntry("Aus Block entfernen (auf den Desktop legen)", () => RemoveFromFence(selected)));
-            menu.Items.Add(new Separator());
-            if (anyFile)
-                menu.Items.Add(MenuEntry("In den Papierkorb", () => RecycleItems(selected), true, "Entf"));
             menu.Items.Add(MenuEntry("Eigenschaften", () => ShowProperties(first), selected.Count == 1));
             return menu;
         }

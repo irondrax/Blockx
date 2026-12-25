@@ -447,6 +447,22 @@ namespace Blockx.Native
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool ShellExecuteEx(ref SHELLEXECUTEINFO lpExecInfo);
 
+        public const uint OAIF_ALLOW_REGISTRATION = 0x1;
+        public const uint OAIF_EXEC = 0x4;
+        public const int HRESULT_CANCELLED = unchecked((int)0x800704C7);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct OPENASINFO
+        {
+            [MarshalAs(UnmanagedType.LPWStr)] public string pcszFile;
+            [MarshalAs(UnmanagedType.LPWStr)] public string? pcszClass;
+            public uint oaifInFlags;
+        }
+
+        /// <summary>Der Windows-Dialog „Öffnen mit“.</summary>
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        public static extern int SHOpenWithDialog(IntPtr hwndParent, ref OPENASINFO info);
+
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SHObjectProperties(IntPtr hwnd, uint shopObjectType, string pszObjectName, string? pszPropertyPage);
