@@ -16,7 +16,7 @@ angezeigt und lässt sich scrollen.
   siehst du unter „Desktop“ weiterhin alle Dateien ganz normal.
 - **Dateien hineinziehen**: Desktop-Dateien werden nur dem Block zugeordnet. Dateien aus anderen
   Ordnern werden auf den Desktop verschoben (mit <kbd>Strg</kbd> kopiert)
-  und dem Block zugeordnet.
+  und dem Block zugeordnet. Lässt du sie auf der Mitte eines Ordners im Block los, werden sie in diesen Ordner verschoben.
 - **Papierkorb & Systemsymbole**: Papierkorb, *Dieser PC*, *Netzwerk* & Co. lassen sich wie Dateien in einen
   Block ziehen. Doppelklick öffnet sie; Dateien auf den Papierkorb im Block ziehen löscht sie; Rechtsklick →
   *Papierkorb leeren*. Das Symbol zeigt leer/voll wie auf dem Desktop.
@@ -140,6 +140,8 @@ angezeigt und lässt sich scrollen.
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
 | Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
 | Tab wechseln | Klick auf den Reiter in der Titelleiste |
+| Neue Datei oder Ordner | Rechtsklick auf die freie Fläche im Block → *Neu* (Dateitypen wie im Explorer) |
+| Dateien in einen Ordner verschieben | Auf die Mitte des Ordners im Block ziehen, bis er aufleuchtet (<kbd>Strg</kbd> = kopieren) |
 | Dateien in einen anderen Tab legen | Über den Reiter ziehen (der Tab öffnet sich), dann im Block loslassen |
 | Tab‑Menü | Rechtsklick auf einen Reiter: umbenennen, verschieben, als eigenen Block lösen, entfernen |
 | Blöcke zusammenlegen | Block‑Menü → *Tabs* → *Als Tab in anderen Block einfügen* |
@@ -265,6 +267,7 @@ src/Blockx/
   Views/PowerWidget        Energie-Widget eines Widget-Blocks (Laufzeit, Energieplan, Ruhezustand …)
   Views/InputDialog        Namenseingabe
   Views/MessageDialog      Meldungen und Rückfragen im Windows-11-Stil (Views/Dialogs.cs)
+  Services/NewFiles.cs     Menü „Neu“: Dateitypen aus Windows lesen, Dateien und Ordner anlegen
   Services/FileClipboard.cs  Regeln für Ausschneiden, Kopieren, „Öffnen mit…“
   Services/ClipboardFiles.cs Dateien in der Zwischenablage, ausgeschnittene Symbole
   Services/WindowsShare.cs Teilen-Fenster von Windows öffnen
@@ -482,7 +485,7 @@ installer/
     Knöpfen (z. B. *Entfernen*/*Abbrechen*), Standardknopf in der Akzentfarbe; <kbd>Enter</kbd> wählt ihn,
     <kbd>Esc</kbd> bricht ab. *Neuer Block…* → Eingabefenster im gleichen Stil.
 55. Block-Menü (Rechtsklick auf freie Fläche): oben *Suchen…*, dann *Ansicht* (mit Symbolgröße, Titelleiste,
-    Privatmodus), *Sortieren nach*, *Aktualisieren*, *Einfügen*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
+    Privatmodus), *Sortieren nach*, *Aktualisieren*, *Einfügen*, *Neu*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
     *Tabs*, *Umbenennen*; dann *Neuer Block…*, *Einstellungen*; ganz unten *Block entfernen…*. Rechtsklick auf
     eine Datei: *Ausschneiden*, *Kopieren*, *Umbenennen*, *Teilen…*, *Löschen*, darunter *Aus Block entfernen* und *Eigenschaften*.
 56. Suchen: in einem Block mit vielen Dateien <kbd>Strg</kbd> + <kbd>F</kbd> → Suchfeld oben, Platzhalter
@@ -562,6 +565,13 @@ installer/
     lässt sich wiederherstellen. Unter `%APPDATA%\Blockx` liegt `settings-1.9.json`.
 75. Energie-Widget über einem dunklen, einem hellen und einem bunten Teil des Hintergrundbilds → alle Texte sind gut zu lesen,
     auch die nicht aktiven Energiepläne. Der aktive Plan hat ein helles Feld und einen Strich. Kein Text ist abgeschnitten.
+76. Im Block eine Datei auf die Mitte eines Ordners ziehen → der Ordner leuchtet auf, nach dem Loslassen liegt die Datei darin und
+    ist aus dem Block verschwunden. An den linken oder rechten Rand des Ordners ziehen → Einfügemarke, es wird nur umsortiert.
+    Dasselbe mit mehreren Dateien, aus einem anderen Block, vom Desktop, in einem Ordner-Block und in *Liste* und *Details*. Mit
+    <kbd>Strg</kbd> → Kopie, das Original bleibt. Einen Ordner auf sich selbst ziehen → nichts passiert. Gleicher Name im Ordner → Windows fragt nach.
+77. Rechtsklick auf die freie Fläche → *Neu* → *Textdokument*, Namen eingeben → die Datei liegt im Block und auf dem Desktop. Ebenso
+    *Ordner* und, falls installiert, Word und Excel (öffnen sich ohne Fehler). In einem Ordner-Block entsteht die Datei im Ordner. Abbrechen → es
+    entsteht nichts. Einen vorhandenen Namen oder „a:b“ eingeben → Meldung, nichts wird überschrieben.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

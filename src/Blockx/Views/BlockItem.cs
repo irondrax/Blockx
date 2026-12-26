@@ -169,7 +169,8 @@ namespace Blockx.Views
             }
         }
 
-        private static string GetTypeName(string extension)
+        /// <summary>Name eines Dateityps wie im Explorer, z. B. „Textdokument“ für „.txt“.</summary>
+        internal static string GetTypeName(string extension)
         {
             if (TypeNames.TryGetValue(extension, out var cached))
                 return cached;

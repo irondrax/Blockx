@@ -9,6 +9,9 @@ namespace Blockx.Services
     /// </summary>
     public static class CustomOrder
     {
+        /// <summary>Liegt die Maus auf der mittleren Hälfte eines Elements (also darauf statt davor oder dahinter)?</summary>
+        public static bool IsOnto(double position, double length) => position >= length * 0.25 && position <= length * 0.75;
+
         private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
 
         /// <summary>

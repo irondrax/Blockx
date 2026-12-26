@@ -23,6 +23,7 @@ namespace Blockx.Views
             ["Öffnen mit…"] = "\uE7AC",
             ["Teilen…"] = "\uE72D",
             ["Ausschneiden"] = "\uE8C6",
+            ["Neu"] = "\uE710",
             ["Einfügen"] = "\uE77F",
             ["Kopieren"] = "\uE8C8",
             ["Eigenschaften"] = "",

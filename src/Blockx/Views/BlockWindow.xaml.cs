@@ -181,7 +181,7 @@ namespace Blockx.Views
             {
                 DropHighlight.Visibility = Visibility.Collapsed;
                 InsertMarker.Visibility = Visibility.Collapsed;
-                SetBinDropTarget(null);
+                SetDropTarget(null);
             };
             Drop += OnDrop;
             // Mit Esc abgebrochen: Die Datei bleibt im Block, auch wenn die Maus gerade über dem Desktop steht
@@ -2455,15 +2455,38 @@ namespace Blockx.Views
             return container?.DataContext is BlockItem item && ShellItems.IsRecycleBin(item.Path) ? container : null;
         }
 
-        private ListBoxItem? _binDropTarget;
-
-        private void SetBinDropTarget(ListBoxItem? container)
+        /// <summary>
+        /// Der Ordner im Block, in den die gezogenen Dateien beim Loslassen kämen. Lässt sich zugleich umsortieren,
+        /// zählt nur die Mitte des Ordners – an seinen Rändern bleibt die Einfügestelle davor oder dahinter.
+        /// </summary>
+        private ListBoxItem? FolderUnder(DragEventArgs e, string[] files)
         {
-            if (ReferenceEquals(_binDropTarget, container))
+            var container = FindParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+            if (container?.DataContext is not BlockItem { IsDirectory: true, IsVirtual: false } folder
+                || files.Any(ShellItems.IsVirtual)                               // Systemsymbole sind keine Dateien
+                || files.Any(f => FileOps.IsSubPathOf(folder.Path, f)))          // der Ordner selbst oder einer darüber
+                return null;
+            if (CanReorder && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom))
+            {
+                var point = e.GetPosition(container);
+                bool middle = Tab.View == ViewMode.List
+                    ? CustomOrder.IsOnto(point.Y, container.ActualHeight)
+                    : CustomOrder.IsOnto(point.X, container.ActualWidth);
+                if (!middle)
+                    return null;
+            }
+            return container;
+        }
+
+        private ListBoxItem? _dropTarget;
+
+        private void SetDropTarget(ListBoxItem? container)
+        {
+            if (ReferenceEquals(_dropTarget, container))
                 return;
-            if (_binDropTarget != null)
-                _binDropTarget.Tag = null;
-            _binDropTarget = container;
+            if (_dropTarget != null)
+                _dropTarget.Tag = null;
+            _dropTarget = container;
             if (container != null)
                 container.Tag = "DropTarget";
         }
@@ -2482,6 +2505,10 @@ namespace Blockx.Views
                     ? DragDropEffects.Move
                     : DragDropEffects.None;
 
+            // Auf einen Ordner im Block: hinein verschieben oder kopieren wie im Explorer
+            if (FolderUnder(e, files)?.DataContext is BlockItem folder)
+                return GetFolderDropEffect(e, files, folder.Path);
+
             // Nicht in den Tab zurück, aus dem gerade gezogen wird (ein anderer Tab desselben Blocks geht)
             // Innerhalb desselben Tabs: umsortieren (in „Symbole“ und „Liste“)
             if (IsMovingWithinBlock)
@@ -2491,7 +2518,7 @@ namespace Blockx.Views
                 // Systemsymbole lassen sich nicht in einen Ordner kopieren
                 if (files.Any(ShellItems.IsVirtual))
                     return DragDropEffects.None;
-                return GetPortalDropEffect(e, files);
+                return GetFolderDropEffect(e, files, _currentFolder);
             }
             if (files.All(f => Tab.Items.Contains(f, StringComparer.OrdinalIgnoreCase)))
                 return DragDropEffects.None;
@@ -2518,12 +2545,11 @@ namespace Blockx.Views
         }
 
         /// <summary>
-        /// Ordner-Block: wie im Explorer – auf demselben Laufwerk verschieben, sonst kopieren.
+        /// Ordner-Block oder Ordner im Block: wie im Explorer – auf demselben Laufwerk verschieben, sonst kopieren.
         /// Strg = kopieren, Umschalt = verschieben.
         /// </summary>
-        private DragDropEffects GetPortalDropEffect(DragEventArgs e, string[] files)
+        private static DragDropEffects GetFolderDropEffect(DragEventArgs e, string[] files, string? folder)
         {
-            var folder = _currentFolder;
             if (folder == null || !Directory.Exists(folder))
                 return DragDropEffects.None;
 
@@ -2554,13 +2580,16 @@ namespace Blockx.Views
         private void OnDragOver(object sender, DragEventArgs e)
         {
             e.Effects = GetDropEffect(e);
-            var bin = e.Effects == DragDropEffects.None ? null : RecycleBinUnder(e);
-            SetBinDropTarget(bin);
-            DropHighlight.Visibility = e.Effects == DragDropEffects.None || bin != null || IsMovingWithinBlock
+            // Papierkorb oder Ordner, auf dem die Dateien landen würden (statt im Block)
+            var target = e.Effects == DragDropEffects.None || DraggedPaths(e.Data) is not { } files
+                ? null
+                : RecycleBinUnder(e) ?? FolderUnder(e, files);
+            SetDropTarget(target);
+            DropHighlight.Visibility = e.Effects == DragDropEffects.None || target != null || IsMovingWithinBlock
                 ? Visibility.Collapsed
                 : Visibility.Visible;
             // Einfügemarke: beim Umsortieren und beim Hineinziehen in einen Block mit eigener Reihenfolge
-            bool marker = e.Effects != DragDropEffects.None && bin == null && CanReorder
+            bool marker = e.Effects != DragDropEffects.None && target == null && CanReorder
                           && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom);
             ShowInsertMarker(marker ? InsertionAt(e.GetPosition(ItemsList))?.Marker : null);
             e.Handled = true;
@@ -2570,10 +2599,11 @@ namespace Blockx.Views
         {
             DropHighlight.Visibility = Visibility.Collapsed;
             InsertMarker.Visibility = Visibility.Collapsed;
-            SetBinDropTarget(null);
+            SetDropTarget(null);
             var effect = GetDropEffect(e);
             bool onRecycleBin = RecycleBinUnder(e) != null;
             var files = DraggedPaths(e.Data);
+            var folder = files == null ? null : (FolderUnder(e, files)?.DataContext as BlockItem)?.Path;
             _draggedData = null;
             _draggedPaths = null;
             e.Handled = true;
@@ -2588,6 +2618,18 @@ namespace Blockx.Views
                 Dispatcher.BeginInvoke(() =>
                 {
                     FileOps.Recycle(real);
+                    ScheduleRefresh();
+                });
+                return;
+            }
+
+            if (folder != null)
+            {
+                bool copyInto = effect == DragDropEffects.Copy;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    // Bei gleichem Namen fragt Windows nach
+                    FileOps.TransferInto(files, folder, copyInto);
                     ScheduleRefresh();
                 });
                 return;
@@ -3117,6 +3159,63 @@ namespace Blockx.Views
                 _app.Assign(placed, this);
         }
 
+        /// <summary>Untermenü „Neu“: Ordner und die Dateitypen, die auch der Explorer anbietet.</summary>
+        private MenuItem NewMenu()
+        {
+            var root = new MenuItem { Header = "Neu", IsEnabled = !Tab.IsPortal || _currentFolder != null };
+            void Add(string title, string glyph, Action action)
+            {
+                var entry = MenuEntry(title.Replace("_", "__"), action); // ein einzelner Unterstrich wäre eine Tastenmarke
+                entry.Icon = MenuIcons.Glyph(glyph);
+                root.Items.Add(entry);
+            }
+
+            Add("Ordner", "\uE8B7", () => CreateNew("Neuer Ordner", null));
+            root.Items.Add(new Separator());
+            foreach (var (type, title) in NewFiles.Types().Select(t => (t, BlockItem.GetTypeName(t.Extension)))
+                         .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase))
+            {
+                string name = type.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ? "Neues Textdokument" : $"Neu - {title}";
+                Add(title, "\uE8A5", () => CreateNew(FileOps.SanitizeFileName(name), type));
+            }
+            return root;
+        }
+
+        /// <summary>
+        /// Fragt nach dem Namen und legt einen Ordner (type = null) oder eine Datei an: im angezeigten Ordner bzw. auf
+        /// dem Desktop, dann gleich diesem Block zugeordnet.
+        /// </summary>
+        private void CreateNew(string name, NewFileType? type)
+        {
+            var folder = Tab.IsPortal ? _currentFolder : DesktopFiles.UserDesktop;
+            if (folder == null)
+                return;
+            string extension = type?.Extension ?? "";
+            var suggestion = NewFiles.FreeName(name, extension, n => Path.Exists(Path.Combine(folder, n)));
+            var chosen = InputDialog.Ask(type == null ? "Neuer Ordner" : "Neue Datei", "Name:", suggestion, suggestion.Length - extension.Length);
+            if (chosen == null)
+                return;
+            if (type != null)
+                chosen = NewFiles.WithExtension(chosen, extension);
+            try
+            {
+                if (chosen.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new IOException("Diese Zeichen sind in Namen nicht erlaubt: \\ / : * ? \" < > |");
+                var path = Path.Combine(folder, chosen);
+                NewFiles.Create(path, type);
+                InsertDropped(new[] { path }, null);
+                if (Tab.IsPortal)
+                    ScheduleRefresh();
+                else
+                    _app.Assign(new[] { path }, this);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Neu anlegen fehlgeschlagen: {chosen}", ex);
+                Dialogs.Show(null, $"Anlegen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void UpdateCutMarks()
         {
             foreach (var item in _items)
@@ -3367,6 +3466,7 @@ namespace Blockx.Views
             menu.Items.Add(sort);
             menu.Items.Add(MenuEntry("Aktualisieren", RefreshAndReset, true, "F5"));
             menu.Items.Add(MenuEntry("Einfügen", PasteItems, ClipboardFiles.HasFiles(), "Strg+V"));
+            menu.Items.Add(NewMenu());
             menu.Items.Add(new Separator());
 
             // --- Ordner ---
