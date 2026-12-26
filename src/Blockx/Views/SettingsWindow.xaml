@@ -518,7 +518,7 @@
                             <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
                                 <TextBlock Text="Neue Dateien auf dem Desktop kommen in" Style="{StaticResource CardTitle}" />
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Downloads, Screenshots, neue Verknüpfungen. Was du selbst in einen Block ziehst, bleibt dort. Schnell umstellen: Rechtsklick auf einen Block → Neue Desktop-Dateien hierher einsortieren." />
+                                           Text="Downloads, Screenshots, neue Verknüpfungen. Was du selbst in einen Block ziehst, bleibt dort. Schnell umstellen: Rechtsklick auf einen Block → Dieser Block → Neue Desktop-Dateien hierher einsortieren." />
                             </StackPanel>
                             <ComboBox x:Name="NewItemsCombo" Grid.Column="2" MinWidth="200" VerticalAlignment="Center"
                                       SelectionChanged="AnySettingChanged" />
@@ -535,7 +535,7 @@
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="Regeln nach Dateityp" Style="{StaticResource CardTitle}" />
                                     <TextBlock Style="{StaticResource Hint}"
-                                               Text="Neue Dateien kommen je nach Typ in einen eigenen Block – z. B. Bilder in „Bilder“. Was keiner Regel entspricht, landet im Block oben. Schnell zuordnen: Rechtsklick auf einen Block → Dateitypen hierher einsortieren." />
+                                               Text="Neue Dateien kommen je nach Typ in einen eigenen Block – z. B. Bilder in „Bilder“. Was keiner Regel entspricht, landet im Block oben. Schnell zuordnen: Rechtsklick auf einen Block → Dieser Block → Dateitypen hierher einsortieren." />
                                 </StackPanel>
                             </Grid>
                             <Grid x:Name="RulesGrid" Margin="40,0,0,0">

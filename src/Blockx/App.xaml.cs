@@ -1128,7 +1128,7 @@ namespace Blockx
                 var answer = Dialogs.Show(null, 
                     "Es sind noch keine Regeln nach Dateityp eingerichtet.\n\n" +
                     "Lege fest, welcher Block z. B. Bilder oder Dokumente bekommt: Einstellungen → Allgemein → Regeln nach Dateityp " +
-                    "oder Rechtsklick auf einen Block → Dateitypen hierher einsortieren.\n\nEinstellungen jetzt öffnen?",
+                    "oder Rechtsklick auf einen Block → Dieser Block → Dateitypen hierher einsortieren.\n\nEinstellungen jetzt öffnen?",
                     "Blockx", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes, "Einstellungen öffnen", "Abbrechen");
                 if (answer == MessageBoxResult.Yes)
                     OpenSettings(SettingsPage.General);

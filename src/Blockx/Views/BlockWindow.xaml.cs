@@ -368,7 +368,7 @@ namespace Blockx.Views
                 menu.Items.Add(titleBar);
             }
             menu.Items.Add(LockEntry());
-            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
+            menu.Items.Add(MenuEntry("Einstellungen…", _app.OpenSettings));
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Widget ausblenden", () => _app.SetWidgetVisible(Config, false)));
             menu.Items.Add(MenuEntry("Widget-Block entfernen…", () => _app.DeleteBlock(this)));
@@ -3398,13 +3398,75 @@ namespace Blockx.Views
             return menu;
         }
 
+        /// <summary>
+        /// Menü auf der freien Fläche und der Titelleiste. Oben steht, was man im Block oft braucht; alles, was den
+        /// Block selbst einrichtet, liegt gesammelt unter „Dieser Block“.
+        /// </summary>
         private ContextMenu BuildBlockMenu()
         {
             var menu = new ContextMenu();
-            menu.Items.Add(MenuEntry("Suchen…", OpenSearch, true, "Strg+F"));
+            menu.Items.Add(NewMenu());
+            menu.Items.Add(MenuEntry("Einfügen", PasteItems, ClipboardFiles.HasFiles(), "Strg+V"));
             menu.Items.Add(new Separator());
 
-            // --- Ansicht: Darstellung, Größe, Spalten, Titelleiste und Privatmodus an einer Stelle ---
+            menu.Items.Add(ViewMenu());
+            menu.Items.Add(SortMenu());
+            if (_items.Count > 0)
+                menu.Items.Add(MenuEntry("Suchen…", OpenSearch, true, "Strg+F"));
+            menu.Items.Add(new Separator());
+
+            if (IsInSubfolder)
+                menu.Items.Add(MenuEntry("Zurück", NavigateUp, true, "Rücktaste"));
+            var explorer = MenuEntry("Im Explorer öffnen", OpenFolder);
+            explorer.ToolTip = Tab.IsPortal ? "Öffnet den Ordner dieses Blocks." : "Öffnet den Desktop-Ordner, in dem die Dateien liegen.";
+            menu.Items.Add(explorer);
+            menu.Items.Add(new Separator());
+
+            menu.Items.Add(ThisBlockMenu());
+            var create = new MenuItem { Header = "Neuer Block" };
+            create.Items.Add(MenuEntry("Leerer Block…", _app.CreateBlockInteractive));
+            create.Items.Add(MenuEntry("Ordner-Block…", _app.CreatePortalInteractive));
+            create.Items.Add(MenuEntry("Widget-Block…", _app.CreateWidgetInteractive));
+            menu.Items.Add(create);
+            menu.Items.Add(MenuEntry("Einstellungen…", _app.OpenSettings));
+            return menu;
+        }
+
+        /// <summary>„Dieser Block“: Name, Sperre, Tabs, automatisch einsortieren und entfernen.</summary>
+        private MenuItem ThisBlockMenu()
+        {
+            var root = new MenuItem { Header = "Dieser Block" };
+            root.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
+            root.Items.Add(LockEntry());
+            var tabs = new MenuItem { Header = "Tabs" };
+            AddTabEntries(tabs.Items);
+            root.Items.Add(tabs);
+            root.Items.Add(new Separator());
+
+            if (Tab.IsPortal)
+            {
+                root.Items.Add(MenuEntry("Anderen Ordner wählen…", () => _app.ChangePortalFolder(this)));
+            }
+            else
+            {
+                // Ordner-Blöcke zeigen ihren Ordner, dorthin lässt sich nichts einsortieren
+                var tab = Tab;
+                bool isTarget = _app.IsNewItemsTarget(tab);
+                var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren", () => _app.SetNewItemsTarget(isTarget ? null : tab));
+                newItems.IsCheckable = true;
+                newItems.IsChecked = isTarget;
+                newItems.ToolTip = "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
+                root.Items.Add(newItems);
+                root.Items.Add(TypeRulesMenu(tab));
+            }
+            root.Items.Add(new Separator());
+            root.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteBlock(this)));
+            return root;
+        }
+
+        /// <summary>„Ansicht“: Darstellung, Größe, Spalten, Titelleiste und Privatmodus an einer Stelle.</summary>
+        private MenuItem ViewMenu()
+        {
             var view = new MenuItem { Header = "Ansicht" };
             view.Items.Add(ViewEntry("Symbole", ViewMode.Icons));
             view.Items.Add(ViewEntry("Liste", ViewMode.List));
@@ -3422,14 +3484,17 @@ namespace Blockx.Views
             size.Items.Add(new MenuItem { Header = "Tipp: Strg + Mausrad", IsEnabled = false });
             view.Items.Add(size);
 
-            var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader),
-                Tab.View == ViewMode.Details);
-            header.IsCheckable = true;
-            header.IsChecked = Tab.ShowDetailsHeader;
-            view.Items.Add(header);
-            var columnsEntry = new MenuItem { Header = "Spalten", IsEnabled = Tab.View == ViewMode.Details };
-            AddColumnEntries(columnsEntry);
-            view.Items.Add(columnsEntry);
+            // Nur, wo es sie gibt
+            if (Tab.View == ViewMode.Details)
+            {
+                var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader));
+                header.IsCheckable = true;
+                header.IsChecked = Tab.ShowDetailsHeader;
+                view.Items.Add(header);
+                var columnsEntry = new MenuItem { Header = "Spalten" };
+                AddColumnEntries(columnsEntry);
+                view.Items.Add(columnsEntry);
+            }
             view.Items.Add(new Separator());
 
             var titleBar = new MenuItem { Header = "Titelleiste" };
@@ -3448,8 +3513,13 @@ namespace Blockx.Views
             privacy.Items.Add(PrivacyEntry("An – Dateien erst beim Darüberfahren zeigen", PrivacySetting.On));
             privacy.Items.Add(PrivacyEntry("Aus", PrivacySetting.Off));
             view.Items.Add(privacy);
-            menu.Items.Add(view);
+            view.Items.Add(new Separator());
+            view.Items.Add(MenuEntry("Aktualisieren", RefreshAndReset, true, "F5"));
+            return view;
+        }
 
+        private MenuItem SortMenu()
+        {
             var sort = new MenuItem { Header = "Sortieren nach" };
             sort.Items.Add(SortEntry("Name", SortMode.Name));
             sort.Items.Add(SortEntry("Typ", SortMode.Type));
@@ -3463,57 +3533,7 @@ namespace Blockx.Views
             sort.Items.Add(new Separator());
             sort.Items.Add(DirectionEntry("Aufsteigend", false));
             sort.Items.Add(DirectionEntry("Absteigend", true));
-            menu.Items.Add(sort);
-            menu.Items.Add(MenuEntry("Aktualisieren", RefreshAndReset, true, "F5"));
-            menu.Items.Add(MenuEntry("Einfügen", PasteItems, ClipboardFiles.HasFiles(), "Strg+V"));
-            menu.Items.Add(NewMenu());
-            menu.Items.Add(new Separator());
-
-            // --- Ordner ---
-            if (Tab.IsPortal)
-            {
-                if (IsInSubfolder)
-                    menu.Items.Add(MenuEntry("Zurück", NavigateUp, true, "Rücktaste"));
-                menu.Items.Add(MenuEntry("Ordner im Explorer öffnen", OpenFolder));
-                menu.Items.Add(MenuEntry("Anderen Ordner wählen…", () => _app.ChangePortalFolder(this)));
-            }
-            else
-            {
-                menu.Items.Add(MenuEntry("Desktop-Ordner im Explorer öffnen", OpenFolder));
-            }
-            menu.Items.Add(new Separator());
-
-            // --- Dieser Block: automatisch einsortieren, Tabs, Name ---
-            var tab = Tab;
-            var autoSort = new MenuItem { Header = "Automatisch einsortieren" };
-            bool isTarget = _app.IsNewItemsTarget(tab);
-            var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren",
-                () => _app.SetNewItemsTarget(isTarget ? null : tab), !tab.IsPortal);
-            newItems.IsCheckable = true;
-            newItems.IsChecked = isTarget;
-            newItems.ToolTip = tab.IsPortal
-                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
-                : "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
-            ToolTipService.SetShowOnDisabled(newItems, true);
-            autoSort.Items.Add(newItems);
-            autoSort.Items.Add(TypeRulesMenu(tab));
-            menu.Items.Add(autoSort);
-
-            var tabs = new MenuItem { Header = "Tabs" };
-            AddTabEntries(tabs.Items);
-            menu.Items.Add(tabs);
-            menu.Items.Add(MenuEntry(Config.Tabs.Count > 1 ? "Tab umbenennen" : "Block umbenennen", BeginRename));
-            menu.Items.Add(LockEntry());
-            menu.Items.Add(new Separator());
-
-            // --- Allgemein ---
-            menu.Items.Add(MenuEntry("Neuer Block…", _app.CreateBlockInteractive));
-            menu.Items.Add(MenuEntry("Neuer Ordner-Block…", _app.CreatePortalInteractive));
-            menu.Items.Add(MenuEntry("Neuer Widget-Block…", _app.CreateWidgetInteractive));
-            menu.Items.Add(MenuEntry("Einstellungen und Design…", _app.OpenSettings));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(MenuEntry(Tab.IsPortal ? "Ordner-Block entfernen…" : "Block entfernen…", () => _app.DeleteBlock(this)));
-            return menu;
+            return sort;
         }
 
         /// <summary>Menü beim Rechtsklick auf einen Tab-Reiter.</summary>
@@ -3618,16 +3638,8 @@ namespace Blockx.Views
         /// <summary>Untermenü „Dateitypen hierher einsortieren“: Regeln nach Dateityp für neue Desktop-Dateien.</summary>
         private MenuItem TypeRulesMenu(BlockTab tab)
         {
-            var menu = new MenuItem { Header = "Dateitypen hierher einsortieren", IsEnabled = !tab.IsPortal };
-            menu.ToolTip = tab.IsPortal
-                ? "Ordner-Blöcke zeigen ihren Ordner – neue Desktop-Dateien können nur in normale Blöcke."
-                : "Neue Dateien dieses Typs kommen automatisch in diesen Block. Bestehende Block-Inhalte bleiben, wie sie sind.";
-            ToolTipService.SetShowOnDisabled(menu, true);
-            if (tab.IsPortal)
-            {
-                menu.Items.Add(new MenuItem()); // damit der Pfeil erscheint
-                return menu;
-            }
+            var menu = new MenuItem { Header = "Dateitypen hierher einsortieren" };
+            menu.ToolTip = "Neue Dateien dieses Typs kommen automatisch in diesen Block. Bestehende Block-Inhalte bleiben, wie sie sind.";
 
             var names = _app.NewItemsTargets().ToDictionary(t => t.Tab.Id, t => t.Name);
             foreach (var (key, name) in FileTypes.Categories)

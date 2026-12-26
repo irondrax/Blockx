@@ -10,7 +10,7 @@ angezeigt und lässt sich scrollen.
 
 ## Funktionen
 
-- **Blöcke anlegen** über das Tray‑Symbol oder per Rechtsklick in einen Block → *Neuer Block…*
+- **Blöcke anlegen** über das Tray‑Symbol oder per Rechtsklick in einen Block → *Neuer Block*
 - **Dateien bleiben auf dem Desktop.** Ein Block merkt sich nur, welche
   Desktop-Dateien er anzeigt. Es gibt keine Unterordner und nichts wird versteckt; im Explorer
   siehst du unter „Desktop“ weiterhin alle Dateien ganz normal.
@@ -21,11 +21,11 @@ angezeigt und lässt sich scrollen.
   Block ziehen. Doppelklick öffnet sie; Dateien auf den Papierkorb im Block ziehen löscht sie; Rechtsklick →
   *Papierkorb leeren*. Das Symbol zeigt leer/voll wie auf dem Desktop.
 - **Neue Dateien automatisch einsortieren**: Rechtsklick
-  auf einen Block → *Automatisch einsortieren* → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
+  auf einen Block → *Dieser Block* → *Neue Desktop-Dateien hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Desktop*. Neue Dateien und Ordner (Downloads, Screenshots, Verknüpfungen, *Neu → Ordner*) landen dann sofort in diesem Block.
 - **Regeln nach Dateityp**: Neue Desktop-Dateien kommen je nach Typ in einen eigenen Block (Bilder, Dokumente,
   Videos, Musik, Archive, Programme & Verknüpfungen, Ordner oder eigene Endungen wie `.stl; .blend`).
-  Rechtsklick auf einen Block → *Automatisch einsortieren* → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
+  Rechtsklick auf einen Block → *Dieser Block* → *Dateitypen hierher einsortieren* oder Einstellungen → *Allgemein* →
   *Regeln nach Dateityp*. Gilt automatisch für neue Dateien; was keiner Regel entspricht, landet im Block für
   neue Dateien. Vorhandene Dateien (lose und in anderen Blöcken) per Tray → *Desktop jetzt nach Regeln
   einsortieren…* – mit Rückfrage und Snapshot zum Rückgängigmachen.
@@ -38,7 +38,7 @@ angezeigt und lässt sich scrollen.
 - **Scrollen**, wenn mehr Dateien im Block liegen als hineinpassen.
 - **Ordner-Blöcke**: Ein Ordner-Block zeigt live den Inhalt
   eines beliebigen Ordners – z. B. *Downloads*, *Dokumente* oder ein Netzlaufwerk. Der Ordner bleibt
-  dabei, wo er ist. Anlegen über Tray oder Block-Menü → *Neuer Ordner-Block…* oder Rechtsklick auf
+  dabei, wo er ist. Anlegen über Tray → *Neuer Ordner-Block…*, Block-Menü → *Neuer Block* → *Ordner-Block…* oder Rechtsklick auf
   einen Ordner → *Als Ordner-Block anzeigen*. Doppelklick auf einen Unterordner öffnet ihn direkt im
   Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
   der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
@@ -46,7 +46,7 @@ angezeigt und lässt sich scrollen.
 - **Widget-Block mit Energie-Widget**: zeigt die Laufzeit des PCs, wechselt den Energieplan (*Minimum*,
   *Ausbalanciert*, *Maximum*) mit einem Klick und startet Ruhezustand, Neustart oder Herunterfahren mit einem
   **Doppelklick**. Es sieht aus wie die übrigen Blöcke (Farbe, Unschärfe, Rahmen, Ecken, Schrift) und lässt sich genauso
-  verschieben, andocken und in der Größe ändern. Anlegen über Tray oder Block-Menü → *Neuer Widget-Block…*; einzeln
+  verschieben, andocken und in der Größe ändern. Anlegen über Tray → *Neuer Widget-Block…* oder Block-Menü → *Neuer Block* → *Widget-Block…*; einzeln
   verbergen über Tray → *Energie-Widget*. Die Energiepläne ordnet Blockx nach Namen bzw. den Windows-Standardplänen zu,
   ändern per Rechtsklick → *Energiepläne*. Ist der Ruhezustand in Windows abgeschaltet, steht dort *Energie sparen*.
 - **Notizen**: *Neuer Widget-Block…* → *Notizen* legt einen Block zum Schreiben an, auf Wunsch mehrere. Der Text wird beim
@@ -55,7 +55,7 @@ angezeigt und lässt sich scrollen.
 - **Tabs**: Ein Block kann mehrere Tabs haben – jeder mit eigenem
   Inhalt (Desktop-Dateien oder ein Ordner), eigener Sortierung und Ansicht. Die Reiter stehen in der
   Titelleiste, ein Klick wechselt den Tab. Zieht man Dateien über einen Reiter, öffnet sich dieser Tab
-  und man lässt sie einfach im Block los. Block-Menü → *Tabs*: neuer Tab, neuer Ordner-Tab,
+  und man lässt sie einfach im Block los. Block-Menü → *Dieser Block* → *Tabs*: neuer Tab, neuer Ordner-Tab,
   Reihenfolge ändern, Tab als eigenen Block lösen, Tab entfernen oder einen ganzen Block als Tab(s)
   in einen anderen Block einfügen. Die Desktop-Symbole aller Tabs bleiben verdeckt hinter dem Block.
 
@@ -65,7 +65,7 @@ angezeigt und lässt sich scrollen.
   Abstand, damit sie sich nie berühren. Jeder Block bleibt einzeln verschiebbar; mit gedrückter
   <kbd>Strg</kbd>-Taste ganz ohne Magnet. Einstellungen → *Allgemein* → *Anordnen*.
 - **Position sperren**: Alle Blöcke auf einmal (Einstellungen → *Allgemein* → *Anordnen*) oder einzelne, auch das
-  Widget (dort oder Rechtsklick auf den Block → *Position sperren*), lassen sich gegen Verschieben sperren. Die Größe
+  Widget (dort oder Rechtsklick auf den Block → *Dieser Block* → *Position sperren*, beim Widget direkt im Menü), lassen sich gegen Verschieben sperren. Die Größe
   bleibt änderbar.
 - **Größe rastet an den Symbolen ein**: Beim Ziehen am Rand passen immer ganze Symbolspalten und -zeilen in
   den Block – keine halb abgeschnittenen Symbole, kein leerer Rest. Liegt ein anderer Block in der Nähe, hat
@@ -134,17 +134,17 @@ angezeigt und lässt sich scrollen.
 | Aktion | So geht's |
 |---|---|
 | Block verschieben | Titelleiste ziehen – ohne Titelleiste: Griff am oberen Rand ziehen. Rastet magnetisch ein, <kbd>Strg</kbd> gedrückt = frei |
-| Position sperren | Ein Block: Block‑Menü → *Position sperren*; alle: Einstellungen → *Allgemein* → *Anordnen* → *Position aller Blöcke sperren* |
+| Position sperren | Ein Block: Block‑Menü → *Dieser Block* → *Position sperren*; alle: Einstellungen → *Allgemein* → *Anordnen* → *Position aller Blöcke sperren* |
 | Dateien markieren | Wie im Explorer: auf freier Fläche im Block ein Auswahlrechteck aufziehen (scrollt am Rand mit), <kbd>Strg</kbd>+Klick bzw. <kbd>Umschalt</kbd>+Klick, <kbd>Strg</kbd>+<kbd>A</kbd>. Rechteck mit <kbd>Strg</kbd> = Auswahl umkehren, mit <kbd>Umschalt</kbd> = hinzufügen, <kbd>Esc</kbd> = abbrechen. Ein Klick auf den Desktop, in einen anderen Block oder ein anderes Fenster hebt die Markierung auf |
 | Block‑Größe ändern | Am Rand ziehen – rastet an ganzen Symbolspalten und -zeilen ein, <kbd>Strg</kbd> gedrückt = frei |
 | Block / Tab umbenennen | Doppelklick auf die Titelleiste bzw. auf den Reiter |
-| Neuer Tab | Block‑Menü → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
+| Neuer Tab | Block‑Menü → *Dieser Block* → *Tabs* → *Neuer Tab…* oder *Neuer Ordner-Tab…* |
 | Tab wechseln | Klick auf den Reiter in der Titelleiste |
 | Neue Datei oder Ordner | Rechtsklick auf die freie Fläche im Block → *Neu* (Dateitypen wie im Explorer) |
 | Dateien in einen Ordner verschieben | Auf die Mitte des Ordners im Block ziehen, bis er aufleuchtet (<kbd>Strg</kbd> = kopieren) |
 | Dateien in einen anderen Tab legen | Über den Reiter ziehen (der Tab öffnet sich), dann im Block loslassen |
 | Tab‑Menü | Rechtsklick auf einen Reiter: umbenennen, verschieben, als eigenen Block lösen, entfernen |
-| Blöcke zusammenlegen | Block‑Menü → *Tabs* → *Als Tab in anderen Block einfügen* |
+| Blöcke zusammenlegen | Block‑Menü → *Dieser Block* → *Tabs* → *Als Tab in anderen Block einfügen* |
 | Datei öffnen | Doppelklick oder <kbd>Enter</kbd> |
 | Ausschneiden, Kopieren | <kbd>Strg</kbd> + <kbd>X</kbd> / <kbd>C</kbd> oder Rechtsklick auf die Datei. Ausgeschnittenes ist blass, <kbd>Esc</kbd> nimmt es zurück |
 | Einfügen | <kbd>Strg</kbd> + <kbd>V</kbd> oder Rechtsklick auf die freie Fläche im Block → *Einfügen* (auch Dateien aus dem Explorer) |
@@ -156,10 +156,10 @@ angezeigt und lässt sich scrollen.
 | Im Block suchen | <kbd>Strg</kbd> + <kbd>F</kbd> oder Block‑Menü → *Suchen…*; <kbd>Esc</kbd> schließt die Suche |
 | Aktualisieren | <kbd>F5</kbd> |
 | Block‑Menü | Rechtsklick auf Titelleiste oder freie Fläche im Block |
-| Block entfernen | Block‑Menü → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
-| Ordner-Block anlegen | Tray oder Block‑Menü → *Neuer Ordner-Block…*, oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen* |
-| Ordner-Block entfernen | Block‑Menü → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert |
-| Widget-Block anlegen | Tray oder Block‑Menü → *Neuer Widget-Block…* → *Notizen* oder *Energie* |
+| Block entfernen | Block‑Menü → *Dieser Block* → *Block entfernen…* – die Symbole liegen danach sichtbar an der Stelle des Blocks |
+| Ordner-Block anlegen | Tray → *Neuer Ordner-Block…*, Block‑Menü → *Neuer Block* → *Ordner-Block…*, oder Rechtsklick auf einen Ordner → *Als Ordner-Block anzeigen* |
+| Ordner-Block entfernen | Block‑Menü → *Dieser Block* → *Ordner-Block entfernen…* – der Ordner und seine Dateien bleiben unverändert |
+| Widget-Block anlegen | Tray → *Neuer Widget-Block…* oder Block‑Menü → *Neuer Block* → *Widget-Block…*, dann *Notizen* oder *Energie* |
 | Widget aus-/einblenden | Tray → *Energie-Widget*, oder Rechtsklick auf das Widget → *Widget ausblenden* |
 | In Unterordner wechseln | Doppelklick auf den Ordner im Ordner-Block; zurück mit dem Pfeil, <kbd>Rücktaste</kbd> oder <kbd>Alt</kbd> + <kbd>←</kbd> |
 | Ordner im Explorer öffnen | Ordner-Knopf rechts in der Titelleiste eines Ordner-Blocks |
@@ -333,10 +333,10 @@ installer/
 13. Block‑Menü → *Ansicht* → *Details* → Spalten erscheinen; Klick auf „Größe“ sortiert nach Größe,
     erneuter Klick dreht die Reihenfolge um; *Kopfzeile anzeigen* abhaken → Spaltenköpfe verschwinden.
     <kbd>Strg</kbd> + Mausrad → Symbole werden größer/kleiner. Blockx neu starten → alles bleibt erhalten.
-14. Block‑Menü → *Tabs* → *Neuer Tab…* → Reiter erscheinen in der Titelleiste. Datei aus dem ersten Tab
+14. Block‑Menü → *Dieser Block* → *Tabs* → *Neuer Tab…* → Reiter erscheinen in der Titelleiste. Datei aus dem ersten Tab
     über den zweiten Reiter ziehen und im Block loslassen → sie liegt jetzt im zweiten Tab, das
     Desktop‑Symbol bleibt verdeckt. Rechtsklick auf einen Reiter → *Tab als eigenen Block lösen* →
-    neuer Block daneben; im Block‑Menü → *Als Tab in anderen Block einfügen* → wieder ein Block.
+    neuer Block daneben; im Block‑Menü → *Dieser Block* → *Tabs* → *Als Tab in anderen Block einfügen* → wieder ein Block.
 15. Mehrere Monitore: Blöcke auf den zweiten Monitor legen, Blockx neu starten → gleiche Stelle.
     Zweiten Monitor abstecken → seine Blöcke erscheinen auf dem verbleibenden Monitor. Wieder
     anstecken → nach ein paar Sekunden sind sie zurück an ihrem Platz. Blockx dabei auch einmal neu
@@ -379,7 +379,7 @@ installer/
     Doppelklick blendet die Blöcke aus und ein.
 29. 200 Dateien auf einmal auf den Desktop kopieren und wieder löschen → die Blöcke stimmen danach.
 30. Ordner-Block auf *Downloads*, eine große Datei herunterladen → die Liste flackert nicht.
-31. Rechtsklick auf einen Block → *Automatisch einsortieren* → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
+31. Rechtsklick auf einen Block → *Dieser Block* → *Neue Desktop-Dateien hierher einsortieren*. Eine Datei auf den Desktop
     herunterladen → sie erscheint sofort im Block. Rechtsklick auf den Desktop → Neu → Textdokument und
     umbenennen → bleibt im Block. Rechtsklick auf den Desktop → Neu → Ordner → erscheint im Block. Datei in einen *anderen* Block ziehen → bleibt dort. Einstellungen →
     *Nicht einsortieren* → neue Dateien bleiben frei auf dem Desktop.
@@ -408,7 +408,7 @@ installer/
     *Anpassen*, Diashow und einem zweiten Bildschirm links). Mehrere Blöcke schnell nacheinander ziehen und
     vergrößern → Blockx reagiert weiter und friert nicht ein. Im Task-Manager „Windows-Explorer“ neu starten,
     danach erneut ziehen → weiterhin kein Aufblitzen.
-39. Rechtsklick auf Block A → *Automatisch einsortieren* → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
+39. Rechtsklick auf Block A → *Dieser Block* → *Dateitypen hierher einsortieren* → *Bilder*, Block B → *Dokumente*. Ein Bild und
     eine PDF auf den Desktop speichern → das Bild landet in A, die PDF in B, eine `.mp3` im Block für neue
     Dateien (oder frei auf dem Desktop, wenn keiner gewählt ist). Ein Bild per Browser herunterladen → es landet
     erst nach Abschluss des Downloads in A. Einstellungen → *Regeln nach Dateityp* → *Eigene Endungen* `.pdf`
@@ -484,9 +484,10 @@ installer/
     beenden, zweiter Start („läuft bereits“) → Dialog im Blockx-Stil mit Symbol, Überschrift und passenden
     Knöpfen (z. B. *Entfernen*/*Abbrechen*), Standardknopf in der Akzentfarbe; <kbd>Enter</kbd> wählt ihn,
     <kbd>Esc</kbd> bricht ab. *Neuer Block…* → Eingabefenster im gleichen Stil.
-55. Block-Menü (Rechtsklick auf freie Fläche): oben *Suchen…*, dann *Ansicht* (mit Symbolgröße, Titelleiste,
-    Privatmodus), *Sortieren nach*, *Aktualisieren*, *Einfügen*, *Neu*; danach Ordner-Befehle; dann *Automatisch einsortieren*,
-    *Tabs*, *Umbenennen*; dann *Neuer Block…*, *Einstellungen*; ganz unten *Block entfernen…*. Rechtsklick auf
+55. Block-Menü (Rechtsklick auf freie Fläche): *Neu*, *Einfügen*; *Ansicht* (am Ende *Aktualisieren*), *Sortieren nach*, *Suchen…*
+    (fehlt im leeren Block); *Im Explorer öffnen*; *Dieser Block* (Umbenennen, Position sperren, Tabs, Einsortieren, Entfernen),
+    *Neuer Block*, *Einstellungen…*. In einem Ordner-Block steht unter *Dieser Block* stattdessen *Anderen Ordner wählen…*.
+    *Kopfzeile* und *Spalten* gibt es nur in der Detailansicht. Rechtsklick auf
     eine Datei: *Ausschneiden*, *Kopieren*, *Umbenennen*, *Teilen…*, *Löschen*, darunter *Aus Block entfernen* und *Eigenschaften*.
 56. Suchen: in einem Block mit vielen Dateien <kbd>Strg</kbd> + <kbd>F</kbd> → Suchfeld oben, Platzhalter
     „In diesem Block suchen“. Tippen → nur passende Dateien, Zähler „x von y“, erster Treffer markiert;
@@ -531,7 +532,7 @@ installer/
     *Energie-Widget* → verschwindet einzeln und kommt an derselben Stelle zurück. Mit einem **einfachen** Klick auf
     *Herunterfahren* passiert nichts. Offene Arbeit speichern, dann Doppelklick auf *Ruhezustand* → der PC schläft und wacht nicht
     von selbst auf; Doppelklick auf *Neustarten* → Neustart. *Widget-Block entfernen…* und neu anlegen funktioniert.
-66. Rechtsklick auf einen Block → *Position sperren* → er lässt sich weder an der Titelleiste noch am Griff verschieben,
+66. Rechtsklick auf einen Block → *Dieser Block* → *Position sperren* → er lässt sich weder an der Titelleiste noch am Griff verschieben,
     andere Blöcke schon. Doppelklick auf den Titel, Tabs, Dateien ziehen und Größe ändern gehen weiter. Dasselbe beim
     Energie-Widget. Einstellungen → *Allgemein* → *Anordnen*: Der Schalter des Blocks ist an und
     folgt dem Menü sofort. Blockx neu starten → bleibt gesperrt. Schalter aus → wieder verschiebbar.
@@ -575,4 +576,4 @@ installer/
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
-<kbd>F5</kbd> bzw. Block-Menü → *Aktualisieren* den Mauszustand zurück.
+<kbd>F5</kbd> bzw. Block-Menü → *Ansicht* → *Aktualisieren* den Mauszustand zurück.

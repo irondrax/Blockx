@@ -1,6 +1,6 @@
-**Neu in Blockx 1.11.0: Dateien in Ordner ziehen, neue Dateien anlegen**
+**Neu in Blockx 1.11.1: aufgeräumtes Menü**
 
-- Zieh Dateien auf einen Ordner im Block, um sie hineinzuverschieben. Das geht im selben Block, aus anderen Blöcken, vom Desktop und aus dem Explorer.
-- Der Ordner leuchtet auf, wenn die Dateien darin landen. Mit Strg wird kopiert. Auf ein anderes Laufwerk wird wie in Windows immer kopiert, mit Umschalt verschoben.
-- Umsortieren geht weiter: Ziel ist die Mitte des Ordners, an seinen Rändern erscheint wie bisher die Einfügemarke.
-- Rechtsklick auf die freie Fläche → *Neu* legt Ordner und Dateien an, mit denselben Dateitypen wie im Explorer. Sie erscheinen gleich in diesem Block.
+- Das Rechtsklick-Menü auf der freien Fläche ist nur noch halb so lang. Oben steht, was du oft brauchst: *Neu*, *Einfügen*, *Ansicht*, *Sortieren nach* und *Suchen…*.
+- *Dieser Block* sammelt alles, was den Block selbst betrifft: umbenennen, sperren, Tabs, automatisch einsortieren und entfernen.
+- *Neuer Block* enthält die drei Arten *Leerer Block…*, *Ordner-Block…* und *Widget-Block…*.
+- *Aktualisieren* (F5) steht jetzt unter *Ansicht*. Einträge, die gerade nicht passen, erscheinen gar nicht erst.
