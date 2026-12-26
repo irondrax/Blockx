@@ -573,6 +573,7 @@ installer/
 77. Rechtsklick auf die freie Fläche → *Neu* → *Textdokument*, Namen eingeben → die Datei liegt im Block und auf dem Desktop. Ebenso
     *Ordner* und, falls installiert, Word und Excel (öffnen sich ohne Fehler). In einem Ordner-Block entsteht die Datei im Ordner. Abbrechen → es
     entsteht nichts. Einen vorhandenen Namen oder „a:b“ eingeben → Meldung, nichts wird überschrieben.
+78. Energie-Widget: *Herunterfahren* ist ganz zu lesen, in jeder Größe des Widgets und auch mit einer breiten Schriftart (Einstellungen → Design).
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt
