@@ -43,12 +43,13 @@ angezeigt und lässt sich scrollen.
   Block (zurück mit dem Pfeil in der Titelleiste, <kbd>Rücktaste</kbd> oder der Zurück-Taste der Maus);
   der Ordner-Knopf rechts in der Titelleiste öffnet den Ordner im Explorer. Hineingezogene Dateien
   werden in den Ordner verschoben (anderes Laufwerk oder <kbd>Strg</kbd>: kopiert).
-- **Widget-Block mit Energie-Widget**: zeigt die Laufzeit des PCs, wechselt den Energieplan (*Minimum*,
+- **Widget-Block mit Energie-Widget**: zeigt die Laufzeit des PCs, wechselt den Energieplan (*Absent*, *Minimum*,
   *Ausbalanciert*, *Maximum*) mit einem Klick und startet Ruhezustand, Neustart oder Herunterfahren mit einem
   **Doppelklick**. Es sieht aus wie die übrigen Blöcke (Farbe, Unschärfe, Rahmen, Ecken, Schrift) und lässt sich genauso
   verschieben, andocken und in der Größe ändern. Anlegen über Tray → *Neuer Widget-Block…* oder Block-Menü → *Neuer Block* → *Widget-Block…*; einzeln
   verbergen über Tray → *Energie-Widget*. Die Energiepläne ordnet Blockx nach Namen bzw. den Windows-Standardplänen zu,
-  ändern per Rechtsklick → *Energiepläne*. Ist der Ruhezustand in Windows abgeschaltet, steht dort *Energie sparen*.
+  ändern per Rechtsklick → *Energiepläne*. *Absent* (niemand am Rechner) braucht einen eigenen Plan mit diesem Namen oder eine
+  Zuordnung von Hand. Ist der Ruhezustand in Windows abgeschaltet, steht dort *Energie sparen*.
 - **Notizen**: *Neuer Widget-Block…* → *Notizen* legt einen Block zum Schreiben an, auf Wunsch mehrere. Der Text wird beim
   Schreiben von selbst gespeichert (je Notiz eine Textdatei unter `%APPDATA%\Blockx\Notizen`). Umbenennen per Doppelklick auf
   den Titel, einzeln verbergen über das Tray-Menü. Beim Entfernen kommt der Text in den Papierkorb.
@@ -525,7 +526,7 @@ installer/
     Im Block erscheinen sie ohne Rahmen und so groß wie die anderen. Alle übrigen Symbole sehen aus wie vorher.
 64. Einstellungen → *Info* → *Blockx auf GitHub* → die Projektseite öffnet sich im Browser.
 65. Tray → *Neuer Widget-Block…* → *Energie* → das Energie-Widget erscheint. Design ändern (Farbe, Unschärfe, Ecken) → es ändert
-    sich mit. An einer freien Stelle ziehen → es wandert und dockt an; am Rand ziehen → der Inhalt wächst mit. Alle drei
+    sich mit. An einer freien Stelle ziehen → es wandert und dockt an; am Rand ziehen → der Inhalt wächst mit. Alle vier
     Energiepläne anklicken → der Strich wandert; den Plan in den Energieoptionen von Windows wechseln → der Strich folgt.
     Rechtsklick → *Energiepläne* → anderen Plan zuordnen → gilt auch nach einem Neustart von Blockx. Eine Datei
     hineinziehen → wird nicht angenommen. Doppelklick auf den Desktop → verschwindet mit allen Blöcken. Tray →
@@ -574,6 +575,8 @@ installer/
     *Ordner* und, falls installiert, Word und Excel (öffnen sich ohne Fehler). In einem Ordner-Block entsteht die Datei im Ordner. Abbrechen → es
     entsteht nichts. Einen vorhandenen Namen oder „a:b“ eingeben → Meldung, nichts wird überschrieben.
 78. Energie-Widget: *Herunterfahren* ist ganz zu lesen, in jeder Größe des Widgets und auch mit einer breiten Schriftart (Einstellungen → Design).
+79. Energie-Widget: vier Pläne in zwei Reihen (*Absent*, *Minimum* / *Ausbalanciert*, *Maximum*), jeder mit Symbol und ganz lesbarem Namen.
+    Der Plan „Absent“ ist von selbst zugeordnet; Klick → Feld und Strich wandern dorthin. Größe des Widgets und frühere Zuordnungen bleiben.
 
 
 Fehler werden in `%APPDATA%\Blockx\error.log` protokolliert; dort steht auch alle 10 Minuten eine Zeile „Speicher: …“ mit dem Speicherverbrauch. Reagiert ein Block nicht mehr auf die Maus (kein Hover, kein Ziehen), setzt

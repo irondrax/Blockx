@@ -8,20 +8,23 @@ namespace Blockx.Services
     public sealed record PowerPlan(Guid Id, string Name);
 
     /// <summary>
-    /// Ordnet den drei Stufen des Energie-Widgets die Energiepläne dieses PCs zu:
+    /// Ordnet den vier Stufen des Energie-Widgets die Energiepläne dieses PCs zu:
     /// eigene Wahl, sonst nach dem Namen, sonst die Standardpläne von Windows.
     /// </summary>
     public static class PowerPlanMap
     {
+        public const string Absent = "absent";
         public const string Minimum = "min";
         public const string Balanced = "balanced";
         public const string Maximum = "max";
 
-        /// <summary>Eine Stufe: Schlüssel, Beschriftung, Standardplan von Windows und Namen, an denen ein Plan zu erkennen ist.</summary>
+        /// <summary>Eine Stufe: Schlüssel, Beschriftung, Standardplan von Windows (leer, wenn es keinen gibt) und Namen, an denen ein Plan zu erkennen ist.</summary>
         public sealed record Level(string Key, string Title, Guid Standard, string[] Names);
 
         public static readonly IReadOnlyList<Level> Levels = new[]
         {
+            // Niemand am Rechner – dafür hat Windows keinen eigenen Plan
+            new Level(Absent, "Absent", Guid.Empty, new[] { "Absent", "Abwesend", "Away" }),
             new Level(Minimum, "Minimum", new Guid("a1841308-3541-4fab-bc81-f71556f20b4a"),
                 new[] { "Minimum", "Energiesparmodus", "Power saver" }),
             new Level(Balanced, "Ausbalanciert", new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"),

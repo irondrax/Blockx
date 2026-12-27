@@ -6,34 +6,34 @@
     <!-- Energie-Widget: Laufzeit, Energieplan (Klick), Ruhezustand/Neustarten/Herunterfahren (Doppelklick).
          Schrift, Textschatten und Hover kommen vom Block. Feste Zeichenfläche, die Viewbox passt sie an die Blockgröße an. -->
     <UserControl.Resources>
-        <!-- Stufe des Energieplans: kleine Kachel, Text darunter, der aktive Plan hat ein helles Feld und einen Strich.
+        <!-- Stufe des Energieplans: kleine Kachel, Text daneben, der aktive Plan hat ein helles Feld und links einen Strich.
              Content = Beschriftung, Tag = Symbol, Background = Kachelfarbe -->
         <Style x:Key="PlanTile" TargetType="RadioButton">
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Width" Value="88" />
-            <Setter Property="Height" Value="54" />
+            <Setter Property="Width" Value="136" />
+            <Setter Property="Height" Value="28" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Bd" CornerRadius="5" Background="Transparent">
                             <Grid>
-                                <Border Width="24" Height="24" CornerRadius="6" Margin="0,3,0,0" VerticalAlignment="Top"
+                                <Border Width="24" Height="24" CornerRadius="6" Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
                                         Background="{TemplateBinding Background}" BorderBrush="#28FFFFFF" BorderThickness="1">
                                     <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14.5" Foreground="White"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <!-- Zu lange Texte (breite Schriftart) werden kleiner statt abgeschnitten -->
-                                <Viewbox StretchDirection="DownOnly" Margin="0,28,0,0"
-                                         HorizontalAlignment="Center" VerticalAlignment="Top">
+                                <Viewbox StretchDirection="DownOnly" Margin="40,0,4,0"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
                                                FontSize="12.5" FontWeight="SemiBold"
                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
                                                Effect="{DynamicResource ItemTextEffect}" />
                                 </Viewbox>
-                                <Rectangle x:Name="Mark" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,0,0,3"
-                                           VerticalAlignment="Bottom" Visibility="Hidden"
+                                <Rectangle x:Name="Mark" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="3,0,0,0"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Hidden"
                                            Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" Opacity="0.9" />
                             </Grid>
                         </Border>
@@ -132,8 +132,17 @@
             <Rectangle Canvas.Left="7" Canvas.Top="100" Width="276" Height="1" Opacity="0.2"
                        Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
 
-            <!-- Energieplan: Klick -->
-            <RadioButton x:Name="MinimumTile" Style="{StaticResource PlanTile}" Canvas.Left="5" Canvas.Top="42"
+            <!-- Energieplan: Klick. Zwei Reihen, von wenig nach viel Leistung -->
+            <RadioButton x:Name="AbsentTile" Style="{StaticResource PlanTile}" Canvas.Left="7" Canvas.Top="40"
+                    Content="Absent" Tag="&#xE805;" GroupName="AbsentTile" Click="PlanTile_Click">
+                <RadioButton.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#93A4BC" />
+                        <GradientStop Offset="1" Color="#4B5B73" />
+                    </LinearGradientBrush>
+                </RadioButton.Background>
+            </RadioButton>
+            <RadioButton x:Name="MinimumTile" Style="{StaticResource PlanTile}" Canvas.Left="147" Canvas.Top="40"
                     Content="Minimum" Tag="&#xE8BE;" GroupName="MinimumTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -142,7 +151,7 @@
                     </LinearGradientBrush>
                 </RadioButton.Background>
             </RadioButton>
-            <RadioButton x:Name="BalancedTile" Style="{StaticResource PlanTile}" Canvas.Left="101" Canvas.Top="42"
+            <RadioButton x:Name="BalancedTile" Style="{StaticResource PlanTile}" Canvas.Left="7" Canvas.Top="70"
                     Content="Ausbalanciert" Tag="&#xEC49;" GroupName="BalancedTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -151,7 +160,7 @@
                     </LinearGradientBrush>
                 </RadioButton.Background>
             </RadioButton>
-            <RadioButton x:Name="MaximumTile" Style="{StaticResource PlanTile}" Canvas.Left="197" Canvas.Top="42"
+            <RadioButton x:Name="MaximumTile" Style="{StaticResource PlanTile}" Canvas.Left="147" Canvas.Top="70"
                     Content="Maximum" Tag="&#xE945;" GroupName="MaximumTile" Click="PlanTile_Click">
                 <RadioButton.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">

@@ -35,6 +35,7 @@ namespace Blockx.Views
             InitializeComponent();
             _tiles = new Dictionary<string, ToggleButton>
             {
+                [PowerPlanMap.Absent] = AbsentTile,
                 [PowerPlanMap.Minimum] = MinimumTile,
                 [PowerPlanMap.Balanced] = BalancedTile,
                 [PowerPlanMap.Maximum] = MaximumTile

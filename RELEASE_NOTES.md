@@ -1,4 +1,4 @@
-**Neu in Blockx 1.11.3**
+**Neu in Blockx 1.12.0: vier Energiepläne im Widget**
 
-- *Neu* im Block-Menü: Namen mit Punkt wie „Rechnung 27.12“ bekommen jetzt die richtige Endung, und Ordnernamen mit Punkt am Ende machen keine Probleme mehr.
-- Lässt sich ein Dateityp nicht lesen, fehlt nur noch dieser im Menü. Gibt es den Ordner eines Ordner-Blocks nicht mehr, erscheint eine Meldung, statt dass er neu angelegt wird.
+- Das Energie-Widget hat eine vierte Stufe: *Absent*, für die Zeit, in der niemand am Rechner ist. Ein Energieplan mit dem Namen „Absent“ oder „Abwesend“ wird von selbst zugeordnet, jeden anderen wählst du per Rechtsklick → *Energiepläne* → *Absent*.
+- Die Pläne stehen jetzt in zwei Reihen, mit dem Symbol links und dem Namen rechts. Größe und Schrift des Widgets bleiben gleich.
