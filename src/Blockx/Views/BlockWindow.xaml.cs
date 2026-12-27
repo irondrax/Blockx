@@ -3195,12 +3195,14 @@ namespace Blockx.Views
             var chosen = InputDialog.Ask(type == null ? "Neuer Ordner" : "Neue Datei", "Name:", suggestion, suggestion.Length - extension.Length);
             if (chosen == null)
                 return;
-            if (type != null)
-                chosen = NewFiles.WithExtension(chosen, extension);
+            // Windows lässt Punkte und Leerzeichen am Ende weg – der gemerkte Pfad muss dazu passen
+            chosen = type == null ? chosen.TrimEnd('.', ' ') : NewFiles.WithExtension(chosen, extension, NewFiles.IsKnownExtension);
             try
             {
                 if (chosen.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                     throw new IOException("Diese Zeichen sind in Namen nicht erlaubt: \\ / : * ? \" < > |");
+                if (!Directory.Exists(folder))
+                    throw new IOException($"Der Ordner wurde nicht gefunden:\n{folder}");
                 var path = Path.Combine(folder, chosen);
                 NewFiles.Create(path, type);
                 InsertDropped(new[] { path }, null);

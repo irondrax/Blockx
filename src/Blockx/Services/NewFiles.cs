@@ -30,8 +30,16 @@ namespace Blockx.Services
                     .Where(c => c.StartsWith('.')).Distinct(StringComparer.OrdinalIgnoreCase);
                 foreach (var extension in extensions)
                 {
-                    if (Find(extension) is { } type)
-                        result.Add(type);
+                    try
+                    {
+                        if (Find(extension) is { } type)
+                            result.Add(type);
+                    }
+                    catch (Exception ex)
+                    {
+                        // z. B. fehlende Leserechte: nur diesen einen Dateityp auslassen
+                        Log.Error($"Dateityp für „Neu“ konnte nicht gelesen werden: {extension}", ex);
+                    }
                 }
             }
             catch (Exception ex)
@@ -99,11 +107,29 @@ namespace Blockx.Services
             return candidate;
         }
 
-        /// <summary>Der eingegebene Name. Ganz ohne Endung kommt die des Dateityps dazu.</summary>
-        public static string WithExtension(string name, string extension)
+        /// <summary>
+        /// Der eingegebene Name. Endet er weder auf die Endung des Dateityps noch auf eine bekannte andere,
+        /// kommt die des Dateityps dazu – „Rechnung 27.12“ hat zum Beispiel keine.
+        /// </summary>
+        public static string WithExtension(string name, string extension, Func<string, bool> isKnown)
         {
             name = name.Trim().TrimEnd('.');
-            return Path.HasExtension(name) ? name : name + extension;
+            var own = Path.GetExtension(name);
+            return own.Length > 0 && (own.Equals(extension, StringComparison.OrdinalIgnoreCase) || isKnown(own)) ? name : name + extension;
+        }
+
+        /// <summary>Kennt Windows diese Dateiendung?</summary>
+        public static bool IsKnownExtension(string extension)
+        {
+            try
+            {
+                using var key = Registry.ClassesRoot.OpenSubKey(extension);
+                return key != null;
+            }
+            catch (Exception)
+            {
+                return true; // vorhanden, aber nicht lesbar
+            }
         }
 
         /// <summary>Legt die Datei bzw. den Ordner an (type = null). Überschreibt nie etwas.</summary>
