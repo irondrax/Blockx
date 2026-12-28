@@ -191,9 +191,8 @@ namespace Blockx.Services
         }
 
         /// <summary>
-        /// Setzt Desktop-Symbole an Bildschirmpositionen (physische Pixel).
+        /// Setzt Desktop-Symbole an Bildschirmpositionen (physische Pixel, linke obere Ecke).
         /// </summary>
-        /// <param name="centerOnPoint">true: das Symbol wird auf den Punkt zentriert, sonst ist der Punkt die linke obere Ecke.</param>
         /// <param name="reportMissing">
         /// Symbole melden, die in der Desktop-Ansicht fehlen. false, solange noch ein Versuch folgt –
         /// neue Dateien erscheinen dort oft erst nach ein paar Sekunden.
@@ -203,9 +202,9 @@ namespace Blockx.Services
         /// gesetzt; fehlen sie, gelten sie als erledigt.
         /// </param>
         /// <returns>Anzahl der erledigten Symbole (gesetzt oder zu Recht nicht vorhanden).</returns>
-        internal static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint,
+        internal static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements,
             bool reportMissing = true, IReadOnlySet<string>? optional = null) =>
-            PositionItems(placements, centerOnPoint, recheck: false, reportMissing, optional);
+            PositionItems(placements, recheck: false, reportMissing, optional);
 
         /// <summary>Ein Symbol, das an einen Platz soll.</summary>
         private sealed record Placement(string Path, IntPtr Pidl, int ViewIndex, NativeMethods.POINT Screen, NativeMethods.POINT View)
@@ -213,7 +212,7 @@ namespace Blockx.Services
             public int ListIndex { get; set; } = -1;
         }
 
-        private static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool centerOnPoint, bool recheck,
+        private static int PositionItems(IReadOnlyList<(string Path, NativeMethods.POINT ScreenPoint)> placements, bool recheck,
             bool reportMissing, IReadOnlySet<string>? optional = null)
         {
             if (placements.Count == 0)
@@ -249,12 +248,8 @@ namespace Blockx.Services
                     if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
                         continue;
                     allPidls.Add((i, pidl));
-                    if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
-                        && !string.IsNullOrEmpty(path))
-                        byPath[path] = (i, pidl);
-                    else if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
-                             && ShellItems.IsVirtual(name))
-                        byPath[name] = (i, pidl); // Papierkorb, Dieser PC … (kein Dateipfad)
+                    if (ShellItems.KeyOf(pidl) is { } key)
+                        byPath[key] = (i, pidl);
                 }
 
                 // Wie Ansichts-, Listen- und Bildschirmkoordinaten zusammenhängen, wird gemessen (siehe Kalibrierung)
@@ -280,15 +275,9 @@ namespace Blockx.Services
                             missing.Add(path);
                         continue;
                     }
-                    var pt = screenPoint;
-                    if (centerOnPoint)
-                    {
-                        pt.X -= spacing.X / 2;
-                        pt.Y -= spacing.Y / 2;
-                    }
-                    items.Add(new Placement(path, found.Pidl, found.Index, pt, ToView(pt, listView)));
+                    items.Add(new Placement(path, found.Pidl, found.Index, screenPoint, ToView(screenPoint, listView)));
                     if (_calibrating)
-                        _deferred[path] = pt;
+                        _deferred[path] = screenPoint;
                 }
 
                 if (_calibrating)
@@ -464,7 +453,7 @@ namespace Blockx.Services
                     _recheckTimer.Stop();
                     var again = _recheck.Select(kv => (kv.Key, kv.Value)).ToList();
                     _recheck.Clear();
-                    PositionItems(again, centerOnPoint: false, recheck: true, reportMissing: false);
+                    PositionItems(again, recheck: true, reportMissing: false);
                 };
             }
             _recheckTimer.Stop();
@@ -498,9 +487,7 @@ namespace Blockx.Services
         internal static event Action? Calibrated;
 
         /// <summary>Bildschirme haben sich geändert: Umrechnung beim nächsten Anordnen neu messen.</summary>
-        internal static void InvalidateCalibration() => ResetCalibration();
-
-        private static void ResetCalibration()
+        internal static void ResetCalibration()
         {
             _calibrationGeneration++;
             _offset = null;
@@ -583,12 +570,7 @@ namespace Blockx.Services
                 try
                 {
                     var screenByName = new Dictionary<string, System.Windows.Rect?>(StringComparer.Ordinal);
-                    var cache = new CacheRequest();
-                    cache.Add(AutomationElement.NameProperty);
-                    cache.Add(AutomationElement.BoundingRectangleProperty);
-                    AutomationElementCollection? children;
-                    using (cache.Activate())
-                        children = AutomationElement.FromHandle(listView)?.FindAll(TreeScope.Children, Condition.TrueCondition);
+                    var children = ReadListChildren(listView);
                     if (children != null)
                     {
                         foreach (AutomationElement child in children)
@@ -653,9 +635,19 @@ namespace Blockx.Services
             {
                 var deferred = _deferred.Select(kv => (kv.Key, kv.Value)).ToList();
                 _deferred.Clear();
-                PositionItems(deferred, centerOnPoint: false, reportMissing: false); // danach ordnet Calibrated ohnehin neu an
+                PositionItems(deferred, reportMissing: false); // danach ordnet Calibrated ohnehin neu an
             }
             Calibrated?.Invoke();
+        }
+
+        /// <summary>Alle Einträge der Symbolliste mit Name und Rechteck (nur im Hintergrund aufrufen).</summary>
+        private static AutomationElementCollection? ReadListChildren(IntPtr listView)
+        {
+            var cache = new CacheRequest();
+            cache.Add(AutomationElement.NameProperty);
+            cache.Add(AutomationElement.BoundingRectangleProperty);
+            using (cache.Activate())
+                return AutomationElement.FromHandle(listView)?.FindAll(TreeScope.Children, Condition.TrueCondition);
         }
 
         private static void CalibrationFailed(string reason, string? dpi)
@@ -682,12 +674,7 @@ namespace Blockx.Services
                 await Task.Delay(700);
                 try
                 {
-                    var cache = new CacheRequest();
-                    cache.Add(AutomationElement.NameProperty);
-                    cache.Add(AutomationElement.BoundingRectangleProperty);
-                    AutomationElementCollection? children;
-                    using (cache.Activate())
-                        children = AutomationElement.FromHandle(listView)?.FindAll(TreeScope.Children, Condition.TrueCondition);
+                    var children = ReadListChildren(listView);
                     if (children == null)
                         return;
 
@@ -808,11 +795,7 @@ namespace Blockx.Services
                         continue;
                     try
                     {
-                        if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
-                            && !string.IsNullOrEmpty(path))
-                            continue;
-                        if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
-                            && ShellItems.IsVirtual(name))
+                        if (ShellItems.KeyOf(pidl) is { } name && ShellItems.IsVirtual(name))
                             names.Add(name);
                     }
                     finally
@@ -844,7 +827,7 @@ namespace Blockx.Services
                     Y = topLeft.Y + (i / columns) * spacing.Y
                 }));
             }
-            PositionItems(placements, centerOnPoint: false);
+            PositionItems(placements);
         }
 
         // ------------------------------------------------------------------
@@ -892,14 +875,7 @@ namespace Blockx.Services
                 {
                     if (view.Item(i, out IntPtr pidl) < 0 || pidl == IntPtr.Zero)
                         continue;
-                    string? key = null;
-                    if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
-                        && !string.IsNullOrEmpty(path))
-                        key = path;
-                    else if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
-                             && ShellItems.IsVirtual(name))
-                        key = name;
-
+                    var key = ShellItems.KeyOf(pidl);
                     if (key != null && wanted.TryGetValue(key, out int index))
                     {
                         move.Pidls.Add(pidl);

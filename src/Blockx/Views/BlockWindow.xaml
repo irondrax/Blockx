@@ -226,7 +226,7 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Ansicht „Liste“: Symbol und Name in einer Zeile -->
+        <!-- Ansicht „Liste“ und Spalte „Name“ der Detailansicht: Symbol und Name in einer Zeile -->
         <DataTemplate x:Key="BlockListTemplate">
             <StackPanel Orientation="Horizontal">
                 <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
@@ -251,12 +251,9 @@
         </ItemsPanelTemplate>
 
         <!-- Zeile der Detailansicht -->
-        <Style x:Key="BlockRowContainer" TargetType="ListViewItem">
+        <Style x:Key="BlockRowContainer" TargetType="ListViewItem" BasedOn="{StaticResource BlockItemContainer}">
             <Setter Property="Margin" Value="0,0,0,1" />
             <Setter Property="Padding" Value="0,2" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="ToolTip" Value="{Binding ToolTip}" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="800" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListViewItem">
@@ -283,11 +280,6 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ContentHidden, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                    <Setter Property="ToolTip" Value="{x:Null}" />
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
 
         <!-- Spaltenköpfe der Detailansicht: schlicht und durchsichtig -->
@@ -338,21 +330,6 @@
         <Style x:Key="HiddenColumnHeader" TargetType="GridViewColumnHeader">
             <Setter Property="Visibility" Value="Collapsed" />
         </Style>
-
-        <DataTemplate x:Key="NameCellTemplate">
-            <StackPanel Orientation="Horizontal">
-                <Grid Width="{DynamicResource RowIconSize}" Height="{DynamicResource RowIconSize}" Margin="0,0,6,0" VerticalAlignment="Center">
-                    <Image Source="{Binding Icon}" Style="{StaticResource ItemIcon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Margin="1" />
-                </Grid>
-                <Grid VerticalAlignment="Center">
-                    <Border Style="{StaticResource PrivatePlaceholder}" CornerRadius="3" Height="8" Width="90" HorizontalAlignment="Left" />
-                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource PrivateContent}"
-                               TextTrimming="CharacterEllipsis"
-                               FontSize="{DynamicResource ItemFontSize}" Effect="{DynamicResource ItemTextEffect}" />
-                </Grid>
-            </StackPanel>
-        </DataTemplate>
 
         <DataTemplate x:Key="DateCellTemplate">
             <Grid>
@@ -665,8 +642,7 @@
                     MouseLeftButtonDown="WidgetHost_MouseLeftButtonDown" />
 
             <!-- Auswahlrechteck: auf freier Fläche ziehen markiert Dateien und Ordner (wie im Explorer) -->
-            <Canvas x:Name="SelectionLayer"
-                    Grid.Row="2"
+            <Canvas Grid.Row="2"
                     ClipToBounds="True"
                     IsHitTestVisible="False">
                 <!-- Einfügemarke beim Umsortieren per Ziehen -->

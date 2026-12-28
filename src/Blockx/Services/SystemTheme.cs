@@ -87,7 +87,6 @@ namespace Blockx.Services
             };
             colors["AccentBrush"] = Frozen(new SolidColorBrush(accent));
             colors["AccentText"] = Frozen(new SolidColorBrush(ToColor(AccentPalette.TextOn(dark ? onDark : onLight))));
-            colors["AccentSubtle"] = Frozen(new SolidColorBrush(Color.FromArgb(0x33, accent.R, accent.G, accent.B)));
 
             var merged = app.Resources.MergedDictionaries;
             if (_colors != null)

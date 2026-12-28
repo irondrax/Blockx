@@ -1,4 +1,4 @@
-**Neu in Blockx 1.12.0: vier Energiepläne im Widget**
+**Neu in Blockx 1.12.1: unter der Haube aufgeräumt**
 
-- Das Energie-Widget hat eine vierte Stufe: *Absent*, für die Zeit, in der niemand am Rechner ist. Ein Energieplan mit dem Namen „Absent“ oder „Abwesend“ wird von selbst zugeordnet, jeden anderen wählst du per Rechtsklick → *Energiepläne* → *Absent*.
-- Die Pläne stehen jetzt in zwei Reihen, mit dem Symbol links und dem Namen rechts. Größe und Schrift des Widgets bleiben gleich.
+- Weniger unnötige Arbeit: Liegt der Papierkorb in einem Block, prüft Blockx ihn jetzt im Hintergrund. Das Rechtsklick-Menü liest die Dateitypen für *Neu* erst beim Aufklappen, und das Hintergrundbild belegt etwas weniger Arbeitsspeicher.
+- Doppelter und ungenutzter Code ist entfernt. Bedienung und Einstellungen bleiben gleich.

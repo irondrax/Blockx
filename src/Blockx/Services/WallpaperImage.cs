@@ -221,7 +221,7 @@ namespace Blockx.Services
                 ScheduleReload();
             }
             _scene = scene;
-            _quarterImages = images;
+            _quarterLoaded = images.Select(i => i != null).ToList(); // die Bilder selbst braucht danach niemand mehr
             PrepareFullResolution(scene);
             return true;
         }
@@ -234,7 +234,7 @@ namespace Blockx.Services
             List<(NativeMethods.RECT Rect, string? Path)> Monitors, int Left, int Top, int Right, int Bottom, string Signature);
 
         private Scene? _scene;
-        private List<LoadedImage?>? _quarterImages;
+        private List<bool>? _quarterLoaded;
         private List<LoadedImage?>? _fullImages;
         private string? _fullSignature;
 
@@ -278,7 +278,7 @@ namespace Blockx.Services
         {
             var scene = _scene;
             var full = _fullImages;
-            var quarter = _quarterImages;
+            var quarter = _quarterLoaded;
             if (scene == null || full == null || quarter == null || _fullSignature != scene.Signature)
                 return null;
             int width = region.Right - region.Left;
@@ -287,7 +287,7 @@ namespace Blockx.Services
                 return null;
             for (int i = 0; i < full.Count && i < quarter.Count; i++)
             {
-                if (quarter[i] != null && full[i] == null)
+                if (quarter[i] && full[i] == null)
                     return null; // Bild in voller Größe nicht lesbar
             }
 

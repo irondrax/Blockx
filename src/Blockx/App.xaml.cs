@@ -56,6 +56,7 @@ namespace Blockx
         private DispatcherTimer? _newItemsTimer;
         private DispatcherTimer? _recycleBinTimer;
         private bool? _recycleBinEmpty;
+        private bool _recycleBinChecking;
         private readonly HashSet<string> _pendingNewItems = new(StringComparer.OrdinalIgnoreCase);
         private string _monitorSignature = "";
         private int _monitorPasses;
@@ -122,8 +123,7 @@ namespace Blockx
                     Shutdown();
                     return;
                 }
-                Dialogs.Show(null, "Blockx läuft bereits.\nDas Symbol findest du im Infobereich der Taskleiste.", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.Info("Blockx läuft bereits.\nDas Symbol findest du im Infobereich der Taskleiste.");
                 Shutdown();
                 return;
             }
@@ -552,10 +552,15 @@ namespace Blockx
         }
 
         /// <summary>Papierkorb gefüllt oder geleert? Dann zeigt der Block das passende Symbol.</summary>
-        public void CheckRecycleBin()
+        public async void CheckRecycleBin()
         {
-            var empty = ShellItems.RecycleBinIsEmpty();
-            if (empty == null || empty == _recycleBinEmpty)
+            if (_recycleBinChecking)
+                return;
+            _recycleBinChecking = true;
+            // Im Hintergrund: Windows zählt dafür die Papierkörbe aller Laufwerke durch
+            var empty = await Task.Run(ShellItems.RecycleBinIsEmpty);
+            _recycleBinChecking = false;
+            if (empty == null || empty == _recycleBinEmpty || FindOwner(ShellItems.RecycleBin) == null)
                 return;
             bool first = _recycleBinEmpty == null;
             _recycleBinEmpty = empty;
@@ -856,7 +861,7 @@ namespace Blockx
             if (!_errorShown)
             {
                 _errorShown = true;
-                MessageBox.Show($"In Blockx ist ein Fehler aufgetreten:\n\n{e.Exception.Message}\n\nDetails stehen in {Path.Combine(SettingsStore.DataDirectory, "error.log")}.",
+                MessageBox.Show($"In Blockx ist ein Fehler aufgetreten:\n\n{e.Exception.Message}\n\nDetails stehen in {Log.FilePath}.",
                     "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -950,7 +955,7 @@ namespace Blockx
                         if (original == null)
                             continue;
                         var target = Path.Combine(Path.GetDirectoryName(path)!, original);
-                        if (File.Exists(target) || Directory.Exists(target))
+                        if (Path.Exists(target))
                             continue; // Name schon vergeben – lieber nichts überschreiben
                         if (isFolder)
                             Directory.Move(path, target);
@@ -1164,8 +1169,7 @@ namespace Blockx
             var plan = FileTypes.PlanResort(entries, Settings.TypeRules, validIds);
             if (plan.Count == 0)
             {
-                Dialogs.Show(null, "Alles ist schon nach deinen Regeln einsortiert.", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.Info("Alles ist schon nach deinen Regeln einsortiert.");
                 return;
             }
 
@@ -1252,7 +1256,7 @@ namespace Blockx
         /// Nimmt Dateien aus ihrem Block heraus. Die Desktop-Symbole werden ab der angegebenen
         /// Bildschirmposition (physische Pixel) in einem Raster abgelegt.
         /// </summary>
-        internal void Unassign(IReadOnlyList<string> paths, NativeMethods.POINT? placeAt, int gridWidthPx = 0)
+        internal void Unassign(IReadOnlyList<string> paths, NativeMethods.POINT? placeAt)
         {
             foreach (var window in _windows)
             {
@@ -1265,11 +1269,7 @@ namespace Blockx
             SaveSettings();
 
             if (placeAt is NativeMethods.POINT point)
-            {
-                if (gridWidthPx <= 0)
-                    gridWidthPx = DesktopFolderView.GetSpacing().X * 4;
-                DesktopFolderView.PlaceItemsInGrid(paths, point, gridWidthPx);
-            }
+                DesktopFolderView.PlaceItemsInGrid(paths, point, DesktopFolderView.GetSpacing().X * 4);
         }
 
         private void OnDesktopItemRenamed(string oldPath, string newPath)
@@ -1384,8 +1384,7 @@ namespace Blockx
         {
             foreach (var (window, paths) in _liveMoving)
             {
-                if (paths == null || _hiddenMoving.Contains(window) || window.Handle == IntPtr.Zero
-                    || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                if (paths == null || _hiddenMoving.Contains(window) || !window.TryGetBounds(out var rect))
                     continue;
                 // dieselben Plätze wie beim normalen Anordnen (ApplyLayout) – nach dem Loslassen springt nichts
                 var slots = IconSlots.Behind(rect.Left, rect.Top, rect.Right, rect.Bottom, _liveSpacing.X, _liveSpacing.Y, paths.Count);
@@ -1422,8 +1421,7 @@ namespace Blockx
         {
             try
             {
-                if (_cover is not { IsAlive: true } cover
-                    || window.Handle == IntPtr.Zero || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                if (_cover is not { IsAlive: true } cover || !window.TryGetBounds(out var rect))
                     return;
                 if (Wallpaper?.RenderRegion(rect) is { } image)
                     cover.ShowAt(rect, window.Handle, image, TimeSpan.FromMilliseconds(1500));
@@ -1483,8 +1481,7 @@ namespace Blockx
                 {
                     if (_hiddenMoving.Contains(window))
                         continue; // wird gerade bewegt – Symbole bleiben bis zum Loslassen außer Sicht
-                    if (window.Handle == IntPtr.Zero || !NativeMethods.IsWindow(window.Handle)
-                        || !NativeMethods.GetWindowRect(window.Handle, out var rect))
+                    if (!window.TryGetBounds(out var rect))
                         continue;
                     // auch die Dateien der gerade nicht gezeigten Tabs liegen hinter dem Block –
                     // jedes Symbol auf einem eigenen Platz, gestapelte schiebt Windows sonst weg
@@ -1499,7 +1496,7 @@ namespace Blockx
                 }
 
                 bool lastAttempt = _layoutRetries >= MaxLayoutRetries;
-                int placed = DesktopFolderView.PositionItems(placements, centerOnPoint: false, reportMissing: lastAttempt, hiddenFiles);
+                int placed = DesktopFolderView.PositionItems(placements, reportMissing: lastAttempt, hiddenFiles);
 
                 // Neue Dateien erscheinen manchmal erst mit Verzögerung in der Desktop-Ansicht –
                 // mit wachsendem Abstand erneut versuchen (0,4 / 0,8 / 1,6 / 3,2 s)
@@ -1537,7 +1534,7 @@ namespace Blockx
                 ? "Blockx läuft als Administrator und kann deshalb die Desktop-Symbole nicht hinter die Blöcke legen. Starte Blockx bitte ohne Administratorrechte."
                 : DesktopRivals.Current is { } rival
                     ? RivalText(rival)
-                    : $"Einige Desktop-Symbole ließen sich nicht hinter die Blöcke legen. Details: {Path.Combine(SettingsStore.DataDirectory, "error.log")}";
+                    : $"Einige Desktop-Symbole ließen sich nicht hinter die Blöcke legen. Details: {Log.FilePath}";
             _tray?.ShowNotification("Desktop-Symbole bleiben sichtbar", text);
         }
 
@@ -1575,7 +1572,7 @@ namespace Blockx
             if (_monitorTimer == null)
                 return;
             // andere Monitor-Anordnung: Desktop-Koordinaten beim nächsten Anordnen neu messen
-            DesktopFolderView.InvalidateCalibration();
+            DesktopFolderView.ResetCalibration();
             _monitorSignature = Monitors.Signature();
             _monitorPasses = 2;
             _monitorTimer.Stop();
@@ -1647,7 +1644,7 @@ namespace Blockx
             var oldBlocks = new List<(List<string> Items, NativeMethods.POINT TopLeft, int Width)>();
             foreach (var window in _windows)
             {
-                if (window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
+                if (window.TryGetBounds(out var rect))
                 {
                     oldBlocks.Add((window.Config.Tabs.SelectMany(t => t.Items).ToList(),
                         new NativeMethods.POINT { X = rect.Left, Y = rect.Top }, rect.Right - rect.Left));
@@ -1821,10 +1818,15 @@ namespace Blockx
             }
             else if (!visible && window != null)
             {
-                _windows.Remove(window);
-                window.ReleaseResources();
-                window.Close();
+                CloseWindow(window);
             }
+        }
+
+        private void CloseWindow(BlockWindow window)
+        {
+            _windows.Remove(window);
+            window.ReleaseResources();
+            window.Close();
         }
 
         // ---------- Ordner-Blöcke (zeigen einen beliebigen Ordner live an) ----------
@@ -1889,14 +1891,13 @@ namespace Blockx
         {
             if (!Directory.Exists(folder))
             {
-                Dialogs.Show(null, $"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Der Ordner wurde nicht gefunden:\n{folder}");
                 return false;
             }
             if (DesktopFiles.Folders.Any(d => FileOps.IsSamePath(d, folder)))
             {
-                Dialogs.Show(null, "Der Desktop selbst kann nicht als Ordner-Block angezeigt werden.\n\n" +
-                                "Für Dateien auf dem Desktop gibt es die normalen Blöcke: einfach die Dateien hineinziehen.",
-                    "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.Info("Der Desktop selbst kann nicht als Ordner-Block angezeigt werden.\n\n" +
+                                "Für Dateien auf dem Desktop gibt es die normalen Blöcke: einfach die Dateien hineinziehen.");
                 return false;
             }
             return true;
@@ -1957,7 +1958,7 @@ namespace Blockx
             window.OnTabsChanged();
             SaveSettings();
 
-            if (items.Count > 0 && window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
+            if (items.Count > 0 && window.TryGetBounds(out var rect))
                 DesktopFolderView.PlaceItemsInGrid(items, new NativeMethods.POINT { X = rect.Right + 16, Y = rect.Top }, DesktopFolderView.GetSpacing().X * 4);
         }
 
@@ -1997,9 +1998,7 @@ namespace Blockx
             source.Config.Tabs.Clear();
 
             Settings.Blocks.Remove(source.Config);
-            _windows.Remove(source);
-            source.ReleaseResources();
-            source.Close();
+            CloseWindow(source);
 
             target.Config.ActiveTab = first;
             target.OnTabsChanged();
@@ -2032,16 +2031,14 @@ namespace Blockx
             var items = config.Tabs.SelectMany(t => t.Items).ToList();
             NativeMethods.POINT? topLeft = null;
             int width = 0;
-            if (window.Handle != IntPtr.Zero && NativeMethods.GetWindowRect(window.Handle, out var rect))
+            if (window.TryGetBounds(out var rect))
             {
                 topLeft = new NativeMethods.POINT { X = rect.Left, Y = rect.Top };
                 width = rect.Right - rect.Left;
             }
 
             Settings.Blocks.Remove(config);
-            _windows.Remove(window);
-            window.ReleaseResources();
-            window.Close();
+            CloseWindow(window);
             SaveSettings();
 
             if (config.Tab.Widget == WidgetKinds.Note)

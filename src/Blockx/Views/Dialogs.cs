@@ -11,6 +11,14 @@ namespace Blockx.Views
     /// </summary>
     public static class Dialogs
     {
+        /// <summary>Warnung mit „OK“.</summary>
+        public static void Warn(string text, Window? owner = null) =>
+            Show(owner, text, "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        /// <summary>Hinweis mit „OK“.</summary>
+        public static void Info(string text, Window? owner = null) =>
+            Show(owner, text, "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
+
         public static MessageBoxResult Show(Window? owner, string text, string caption, MessageBoxButton buttons,
             MessageBoxImage image, MessageBoxResult defaultResult = MessageBoxResult.None,
             string? yesText = null, string? noText = null)

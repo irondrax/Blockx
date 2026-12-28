@@ -133,24 +133,27 @@ namespace Blockx.Services
                 ("Neuer Block…", _app.CreateBlockInteractive, false),
                 ("Neuer Ordner-Block…", _app.CreatePortalInteractive, false),
                 ("Neuer Widget-Block…", _app.CreateWidgetInteractive, false),
-                (_app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden", _app.ToggleAll, false),
-                ("Privatmodus", () => _app.SetPrivacyMode(!_app.Settings.PrivacyMode), _app.Settings.PrivacyMode),
-                ("Desktop-Symbole ordentlich anordnen", _app.ArrangeLooseIcons, false),
-                ("Desktop jetzt nach Regeln einsortieren…", _app.SortDesktopByRules, false),
-                (null, null, false),
-                ("Nach Updates suchen…", () => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true), false),
-                ("Beenden", _app.ExitApp, false)
+                (_app.IsHidden ? "Alle Blöcke einblenden" : "Alle Blöcke ausblenden", _app.ToggleAll, false)
             };
 
             // Widgets einzeln aus- und einblenden – nur, wenn es den Block gibt
             foreach (var widget in _app.Settings.Blocks.Where(f => f.IsWidget))
             {
                 bool shown = !widget.Hidden && !_app.IsHidden;
-                int privacy = entries.FindIndex(e => e.Text == "Privatmodus");
                 string name = widget.Tab.Widget == WidgetKinds.Power ? "Energie-Widget"
                     : $"Notiz „{widget.Tab.Name.Replace("&", "&&")}“"; // & wäre im Menü eine Tastenmarke
-                entries.Insert(privacy, (name, () => _app.SetWidgetVisible(widget, !shown), shown));
+                entries.Add((name, () => _app.SetWidgetVisible(widget, !shown), shown));
             }
+
+            entries.AddRange(new (string? Text, Action? Action, bool Checked)[]
+            {
+                ("Privatmodus", () => _app.SetPrivacyMode(!_app.Settings.PrivacyMode), _app.Settings.PrivacyMode),
+                ("Desktop-Symbole ordentlich anordnen", _app.ArrangeLooseIcons, false),
+                ("Desktop jetzt nach Regeln einsortieren…", _app.SortDesktopByRules, false),
+                (null, null, false),
+                ("Nach Updates suchen…", () => _app.OpenSettings(SettingsPage.Updates, checkForUpdates: true), false),
+                ("Beenden", _app.ExitApp, false)
+            });
 
             IntPtr menu = CreatePopupMenu();
             if (menu == IntPtr.Zero)
@@ -276,9 +279,9 @@ namespace Blockx.Services
             var pixels = new byte[width * height * 4];
             bgra.CopyPixels(pixels, width * 4, 0);
 
-            var header = new BITMAPINFOHEADER
+            var header = new NativeMethods.BITMAPINFOHEADER
             {
-                biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+                biSize = (uint)Marshal.SizeOf<NativeMethods.BITMAPINFOHEADER>(),
                 biWidth = width,
                 biHeight = -height, // von oben nach unten
                 biPlanes = 1,
@@ -352,22 +355,6 @@ namespace Blockx.Services
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct BITMAPINFOHEADER
-        {
-            public int biSize;
-            public int biWidth;
-            public int biHeight;
-            public short biPlanes;
-            public short biBitCount;
-            public int biCompression;
-            public int biSizeImage;
-            public int biXPelsPerMeter;
-            public int biYPelsPerMeter;
-            public int biClrUsed;
-            public int biClrImportant;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
         private struct ICONINFO
         {
             [MarshalAs(UnmanagedType.Bool)] public bool fIcon;
@@ -418,7 +405,7 @@ namespace Blockx.Services
         private static extern bool DestroyIcon(IntPtr icon);
 
         [DllImport("gdi32.dll")]
-        private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER header, uint usage, out IntPtr bits, IntPtr section, uint offset);
+        private static extern IntPtr CreateDIBSection(IntPtr hdc, ref NativeMethods.BITMAPINFOHEADER header, uint usage, out IntPtr bits, IntPtr section, uint offset);
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr CreateBitmap(int width, int height, uint planes, uint bitCount, byte[] bits);

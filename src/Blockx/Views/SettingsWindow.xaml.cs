@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -191,20 +190,25 @@ namespace Blockx.Views
         {
             _loading++;
             _newItemsLoaded = true;
-            NewItemsCombo.Items.Clear();
-            NewItemsCombo.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
-            string? current = _app.NewItemsTab?.Id;
-            foreach (var (tab, name) in _app.NewItemsTargets())
-            {
-                var item = new ComboBoxItem { Content = name, Tag = tab.Id };
-                NewItemsCombo.Items.Add(item);
-                if (tab.Id == current)
-                    NewItemsCombo.SelectedItem = item;
-            }
-            if (NewItemsCombo.SelectedItem == null)
-                NewItemsCombo.SelectedIndex = 0;
+            FillTargets(NewItemsCombo, _app.NewItemsTargets(), _app.NewItemsTab?.Id);
             _newItemsLoadedId = SelectedNewItemsTabId;
             _loading--;
+        }
+
+        /// <summary>„Nicht einsortieren“ und alle normalen Blöcke/Tabs, das gespeicherte Ziel ist ausgewählt.</summary>
+        private static void FillTargets(ComboBox combo, IEnumerable<(BlockTab Tab, string Name)> targets, string? selectedId)
+        {
+            combo.Items.Clear();
+            combo.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
+            foreach (var (tab, name) in targets)
+            {
+                var item = new ComboBoxItem { Content = name, Tag = tab.Id };
+                combo.Items.Add(item);
+                if (tab.Id == selectedId)
+                    combo.SelectedItem = item;
+            }
+            if (combo.SelectedItem == null)
+                combo.SelectedIndex = 0;
         }
 
         private bool _newItemsLoaded;
@@ -346,17 +350,7 @@ namespace Blockx.Views
             foreach (var (category, target, extensions) in _ruleRows)
             {
                 var rule = saved.FirstOrDefault(r => r.Category == category);
-                target.Items.Clear();
-                target.Items.Add(new ComboBoxItem { Content = "Nicht einsortieren", Tag = null });
-                foreach (var (tab, name) in targets)
-                {
-                    var item = new ComboBoxItem { Content = name, Tag = tab.Id };
-                    target.Items.Add(item);
-                    if (tab.Id == rule?.TabId)
-                        target.SelectedItem = item;
-                }
-                if (target.SelectedItem == null)
-                    target.SelectedIndex = 0;
+                FillTargets(target, targets, rule?.TabId);
                 // Ohne Ziel wird die Regel nicht gespeichert – schon Getipptes trotzdem stehen lassen
                 if (extensions != null && rule != null)
                     extensions.Text = rule.Extensions ?? "";
@@ -676,8 +670,7 @@ namespace Blockx.Views
             catch (Exception ex)
             {
                 Log.Error("Layout konnte nicht wiederhergestellt werden", ex);
-                Dialogs.Show(this, $"Das Layout konnte nicht wiederhergestellt werden.\n\n{ex.Message}", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Das Layout konnte nicht wiederhergestellt werden.\n\n{ex.Message}", this);
             }
             RefreshSnapshots();
         }
@@ -691,8 +684,7 @@ namespace Blockx.Views
             catch (Exception ex)
             {
                 Log.Error("Snapshot konnte nicht erstellt werden", ex);
-                Dialogs.Show(this, $"Der Snapshot konnte nicht gespeichert werden.\n\n{ex.Message}", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Der Snapshot konnte nicht gespeichert werden.\n\n{ex.Message}", this);
             }
             RefreshSnapshots();
         }
@@ -765,9 +757,7 @@ namespace Blockx.Views
 
             if (!Updater.CanUpdateInPlace)
             {
-                Dialogs.Show(this,
-                    "Automatische Updates funktionieren nur mit der fertigen Blockx.exe.\nDie neue Version kannst du auf GitHub herunterladen.",
-                    "Blockx", MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.Info("Automatische Updates funktionieren nur mit der fertigen Blockx.exe.\nDie neue Version kannst du auf GitHub herunterladen.", this);
                 OpenUrl(update.PageUrl);
                 return;
             }
@@ -869,11 +859,10 @@ namespace Blockx.Views
 
         private void OpenLog_Click(object sender, RoutedEventArgs e)
         {
-            var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
+            var file = Log.FilePath;
             if (!File.Exists(file))
             {
-                Dialogs.Show(this, "Es wurden bisher keine Fehler protokolliert.", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.Info("Es wurden bisher keine Fehler protokolliert.", this);
                 return;
             }
             try

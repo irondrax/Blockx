@@ -135,7 +135,7 @@ namespace Blockx.Services
         /// <summary>Legt die Datei bzw. den Ordner an (type = null). Überschreibt nie etwas.</summary>
         public static void Create(string path, NewFileType? type)
         {
-            if (File.Exists(path) || Directory.Exists(path))
+            if (Path.Exists(path))
                 throw new IOException($"„{Path.GetFileName(path)}“ gibt es hier schon.");
             if (type == null)
             {

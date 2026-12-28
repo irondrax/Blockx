@@ -44,7 +44,6 @@ namespace Blockx.Native
         public const uint SWP_NOMOVE = 0x0002;
         public const uint SWP_NOZORDER = 0x0004;
         public const uint SWP_NOACTIVATE = 0x0010;
-        public const uint SWP_SHOWWINDOW = 0x0040;
         public static readonly IntPtr HWND_BOTTOM = new(1);
 
         public const int SM_CXDOUBLECLK = 36;
@@ -483,7 +482,6 @@ namespace Blockx.Native
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         // ---------- Bildschirme ----------
-        public const uint MONITOR_DEFAULTTONULL = 0;
         public const uint MONITOR_DEFAULTTONEAREST = 2;
         public const uint MONITORINFOF_PRIMARY = 1;
         public const int MDT_EFFECTIVE_DPI = 0;

@@ -664,7 +664,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE81C;" Style="{StaticResource CardIcon}" />
                             <TextBlock x:Name="SnapshotSummaryText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
-                            <Button x:Name="CreateSnapshotButton" Grid.Column="2" Content="Jetzt Snapshot erstellen"
+                            <Button Grid.Column="2" Content="Jetzt Snapshot erstellen"
                                     Style="{StaticResource AccentButton}" VerticalAlignment="Center" Click="CreateSnapshot_Click" />
                         </Grid>
                     </Border>

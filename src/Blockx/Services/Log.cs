@@ -8,6 +8,9 @@ namespace Blockx.Services
     {
         private const long MaxSize = 1_000_000;
 
+        /// <summary>Die Protokolldatei.</summary>
+        public static string FilePath => Path.Combine(SettingsStore.DataDirectory, "error.log");
+
         /// <summary>Gemeldet wird auch aus Hintergrund-Threads – gleichzeitig ginge sonst eine Meldung verloren.</summary>
         private static readonly object WriteLock = new();
 
@@ -35,7 +38,7 @@ namespace Blockx.Services
             try
             {
                 Directory.CreateDirectory(SettingsStore.DataDirectory);
-                var file = Path.Combine(SettingsStore.DataDirectory, "error.log");
+                var file = FilePath;
                 lock (WriteLock)
                 {
                     Rotate(file, MaxSize);

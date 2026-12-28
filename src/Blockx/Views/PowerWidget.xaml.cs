@@ -190,7 +190,7 @@ namespace Blockx.Views
         private static void ReportError(string text, Exception ex)
         {
             Log.Error(text, ex);
-            Dialogs.Show(null, $"{text}\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialogs.Warn($"{text}\n\n{ex.Message}");
         }
 
         // ---------- Menü ----------

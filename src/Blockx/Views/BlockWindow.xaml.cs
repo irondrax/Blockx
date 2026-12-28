@@ -34,6 +34,7 @@ namespace Blockx.Views
         private readonly DispatcherTimer _colorTimer;
         private bool _menuOpen;
         private string _emptyText = "Dateien hierher ziehen";
+        private string _emptyGlyph = "\uE896"; // Pfeil in die Ablage
         private bool _dragHover;
 
         /// <summary>Privatmodus: Inhalte sind gerade durch Platzhalter ersetzt (die Vorlagen reagieren darauf).</summary>
@@ -48,13 +49,12 @@ namespace Blockx.Views
         private Color? _appliedColor;
         private bool? _darkText;
 
-        // Spalten der Detailansicht (Reihenfolge wie in der XAML)
         /// <summary>Eine Spalte der Detailansicht: Titel, Sortierung, Zellvorlage (BlockWindow.xaml), Standardbreite.</summary>
         private sealed record ColumnInfo(DetailColumn Column, string Title, SortMode Sort, string Template, double DefaultWidth);
 
         private static readonly ColumnInfo[] DetailColumns =
         {
-            new(DetailColumn.Name, "Name", SortMode.Name, "NameCellTemplate", 170),
+            new(DetailColumn.Name, "Name", SortMode.Name, "BlockListTemplate", 170),
             new(DetailColumn.Modified, "Änderungsdatum", SortMode.Date, "DateCellTemplate", 120),
             new(DetailColumn.Type, "Typ", SortMode.Type, "TypeCellTemplate", 110),
             new(DetailColumn.Size, "Größe", SortMode.Size, "SizeCellTemplate", 70),
@@ -100,7 +100,6 @@ namespace Blockx.Views
         private NativeMethods.RECT _moveWindowStart;
         private bool _restoringFromSnap;
         private static bool _arrangedApiMissing;
-        private bool _displaced;
 
         // Tabs: zuletzt gezeigter Unterordner je Ordner-Tab, Tab beim Herausziehen
         private readonly Dictionary<string, string> _tabFolders = new();
@@ -131,12 +130,7 @@ namespace Blockx.Views
             };
 
             config.EnsureTabs();
-            ContentHidden = Config.Privacy switch
-            {
-                PrivacySetting.On => true,
-                PrivacySetting.Off => false,
-                _ => app.Settings.PrivacyMode
-            };
+            ContentHidden = IsPrivate;
             _currentFolder = config.Tab.PortalPath;
             ItemsList.ItemsSource = _items;
             if (config.IsWidget)
@@ -287,8 +281,8 @@ namespace Blockx.Views
             _app.SaveSettings();
         }
 
-        /// <summary>Ordner, den ein Ordner-Block gerade zeigt (kann ein Unterordner sein).</summary>
-        public string? CurrentFolder => _currentFolder;
+        /// <summary>Ordner, in dem neue Dateien dieses Tabs landen: der angezeigte Ordner bzw. der Desktop.</summary>
+        private string? TargetFolder => Tab.IsPortal ? _currentFolder : DesktopFiles.UserDesktop;
 
         private bool IsInSubfolder =>
             Tab.IsPortal && _currentFolder != null && !FileOps.IsSamePath(_currentFolder, Tab.PortalPath);
@@ -361,11 +355,8 @@ namespace Blockx.Views
             if (_note != null)
             {
                 menu.Items.Add(MenuEntry("Block umbenennen", BeginRename));
-                var titleBar = MenuEntry("Titelleiste anzeigen",
-                    () => SetTitleBarMode(IsTitleBarShown ? TitleBarMode.Hide : TitleBarMode.Show));
-                titleBar.IsCheckable = true;
-                titleBar.IsChecked = IsTitleBarShown;
-                menu.Items.Add(titleBar);
+                menu.Items.Add(CheckEntry("Titelleiste anzeigen", IsTitleBarShown,
+                    () => SetTitleBarMode(IsTitleBarShown ? TitleBarMode.Hide : TitleBarMode.Show)));
             }
             menu.Items.Add(LockEntry());
             menu.Items.Add(MenuEntry("Einstellungen…", _app.OpenSettings));
@@ -560,13 +551,17 @@ namespace Blockx.Views
             _app.ScheduleLayout(); // Desktop-Symbole wandern mit dem Block mit
         }
 
-        /// <summary>Liegt der Block gerade vorübergehend woanders, weil sein Bildschirm fehlt?</summary>
-        public bool IsDisplaced => _displaced;
+        /// <summary>Lage auf dem Bildschirm in physischen Pixeln (false = Fenster noch nicht da oder schon zerstört).</summary>
+        internal bool TryGetBounds(out NativeMethods.RECT rect)
+        {
+            rect = default;
+            return _hwnd != IntPtr.Zero && NativeMethods.GetWindowRect(_hwnd, out rect);
+        }
 
         /// <summary>Merkt sich die aktuelle Position als feste Position des Blocks (in physischen Pixeln).</summary>
         private void StoreHomePlacement()
         {
-            if (_hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(_hwnd, out var rect))
+            if (!TryGetBounds(out var rect))
                 return;
             var monitor = Monitors.Nearest(rect);
             var work = monitor?.WorkArea ?? rect;
@@ -589,7 +584,6 @@ namespace Blockx.Views
                 Config.Width = ActualWidth;
                 Config.Height = ActualHeight;
             }
-            _displaced = false;
         }
 
         /// <summary>
@@ -635,7 +629,6 @@ namespace Blockx.Views
                 x = work.Left + (int)Math.Round(Fraction(p.X, p.MonitorLeft, p.MonitorRight, p.Width) * (work.Right - work.Left - width));
                 y = work.Top + (int)Math.Round(Fraction(p.Y, p.MonitorTop, p.MonitorBottom, p.Height) * (work.Bottom - work.Top - height));
             }
-            _displaced = !homeAvailable;
 
             if (NativeMethods.GetWindowRect(_hwnd, out var current)
                 && current.Left == x && current.Top == y
@@ -1260,6 +1253,13 @@ namespace Blockx.Views
                 _colorTimer.Start();
         }
 
+        /// <summary>Nur bei echter Änderung setzen: Jedes Setzen lässt WPF alle Elemente des Blocks durchgehen.</summary>
+        private void SetSize(string key, double value)
+        {
+            if (Resources[key] is not double old || old != value)
+                Resources[key] = value;
+        }
+
         /// <summary>Symbol- und Schriftgröße: Schrift aus dem Design, Symbole wahlweise je Block.</summary>
         private void ApplySizes()
         {
@@ -1283,13 +1283,13 @@ namespace Blockx.Views
             };
 
             double lineHeight = Math.Round(a.FontSize * 1.3);
-            Resources["IconSize"] = iconSize;
-            Resources["RowIconSize"] = rowIconSize;
-            Resources["TileWidth"] = Math.Max(iconSize + 38, a.FontSize * 6.5);
-            Resources["ItemFontSize"] = a.FontSize;
-            Resources["ItemLineHeight"] = lineHeight;
-            Resources["ItemTextMaxHeight"] = lineHeight * 2 + 1;
-            Resources["ItemTextMinHeight"] = lineHeight * 2; // immer zwei Zeilen, damit die Symbolreihen blockübergreifend fluchten
+            SetSize("IconSize", iconSize);
+            SetSize("RowIconSize", rowIconSize);
+            SetSize("TileWidth", Math.Max(iconSize + 38, a.FontSize * 6.5));
+            SetSize("ItemFontSize", a.FontSize);
+            SetSize("ItemLineHeight", lineHeight);
+            SetSize("ItemTextMaxHeight", lineHeight * 2 + 1);
+            SetSize("ItemTextMinHeight", lineHeight * 2); // immer zwei Zeilen, damit die Symbolreihen blockübergreifend fluchten
             TitleText.FontSize = a.FontSize + 1;
             TitleEditor.FontSize = a.FontSize + 1;
             EmptyHint.FontSize = a.FontSize;
@@ -1660,10 +1660,7 @@ namespace Blockx.Views
             foreach (var info in ordered)
             {
                 bool visible = shown.Contains(info.Column);
-                var entry = MenuEntry(info.Title, () => SetColumnVisible(info.Column, !visible), info.Column != DetailColumn.Name);
-                entry.IsCheckable = true;
-                entry.IsChecked = visible;
-                menu.Items.Add(entry);
+                menu.Items.Add(CheckEntry(info.Title, visible, () => SetColumnVisible(info.Column, !visible), info.Column != DetailColumn.Name));
             }
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuEntry("Spaltenbreiten zurücksetzen", ResetColumnWidths, Tab.ColumnWidths != null));
@@ -1718,7 +1715,7 @@ namespace Blockx.Views
         {
             ScheduleColorUpdate();
             var wallpaper = _app.Wallpaper;
-            if (wallpaper?.Image == null || _hwnd == IntPtr.Zero || !NativeMethods.GetWindowRect(_hwnd, out var rect))
+            if (wallpaper?.Image == null || !TryGetBounds(out var rect))
             {
                 GlassHost.Visibility = Visibility.Collapsed;
                 return;
@@ -1957,7 +1954,7 @@ namespace Blockx.Views
             if (_released || Tab.IsWidget)
                 return; // geschlossen bzw. zeigt keine Dateien
             List<BlockItem> list;
-            string emptyText;
+            string emptyText, emptyGlyph;
             bool complete = true;
             if (Tab.IsPortal)
             {
@@ -1973,15 +1970,15 @@ namespace Blockx.Views
                 bool exists = false;
                 complete = false;
                 list = reachable == true ? ReadFolder(_currentFolder!, out exists, out complete) : new List<BlockItem>();
-                emptyText = exists ? "Dieser Ordner ist leer"
-                    : reachable == null ? "Ordner wird geöffnet …"
-                    : $"Ordner nicht gefunden:\n{_currentFolder}";
+                (emptyText, emptyGlyph) = exists ? ("Dieser Ordner ist leer", "\uE8B7")
+                    : reachable == null ? ("Ordner wird geöffnet …", "\uE895")
+                    : ($"Ordner nicht gefunden:\n{_currentFolder}", "\uE7BA");
                 UpdateWatcher(exists);
             }
             else
             {
                 list = ReadDesktopItems();
-                emptyText = "Dateien hierher ziehen";
+                (emptyText, emptyGlyph) = ("Dateien hierher ziehen", "\uE896");
             }
 
             var sorted = Tab.SortBy == SortMode.Custom
@@ -2010,6 +2007,7 @@ namespace Blockx.Views
                 ItemsList.SelectedItems.Add(item);
 
             _emptyText = emptyText;
+            _emptyGlyph = emptyGlyph;
             UpdateEmptyState();
             UpdateSortIndicators();
 
@@ -2031,10 +2029,10 @@ namespace Blockx.Views
                         if (ShellItems.IsShownOnDesktop(path))
                             list.Add(BlockItem.FromShellItem(path));
                     }
+                    else if (new FileInfo(path) is { Exists: true } file) // behält die Angaben: nur ein Zugriff je Datei
+                        list.Add(BlockItem.From(file));
                     else if (Directory.Exists(path))
                         list.Add(BlockItem.From(new DirectoryInfo(path)));
-                    else if (File.Exists(path))
-                        list.Add(BlockItem.From(new FileInfo(path)));
                 }
                 catch (Exception ex)
                 {
@@ -2150,12 +2148,8 @@ namespace Blockx.Views
             else
             {
                 EmptyHint.Text = _emptyText;
-                bool dropHere = !Tab.IsPortal;
-                EmptyGlyph.Text = dropHere ? "\uE896"                              // Pfeil in die Ablage
-                    : _emptyText.StartsWith("Ordner nicht gefunden") ? "\uE7BA"     // Warnung
-                    : _emptyText.StartsWith("Ordner wird") ? "\uE895"              // Laden
-                    : "\uE8B7";                                                    // leerer Ordner
-                EmptyTip.Visibility = dropHere ? Visibility.Visible : Visibility.Collapsed;
+                EmptyGlyph.Text = _emptyGlyph;
+                EmptyTip.Visibility = Tab.IsPortal ? Visibility.Collapsed : Visibility.Visible;
                 SearchCount.Text = SearchFiltering ? $"{shown} von {_items.Count}" : "";
             }
             EmptyState.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -2413,6 +2407,7 @@ namespace Blockx.Views
 
         private IDataObject? _draggedData;
         private string[]? _draggedPaths;
+        private bool _draggedAllOnDesktop;
 
         /// <summary>
         /// Was gezogen wird: aus einem Block alle Elemente, vom Desktop auch Systemsymbole wie den
@@ -2445,6 +2440,7 @@ namespace Blockx.Views
             }
             _draggedData = data;
             _draggedPaths = paths;
+            _draggedAllOnDesktop = paths != null && paths.All(DesktopFiles.IsOnDesktop);
             return paths;
         }
 
@@ -2466,7 +2462,7 @@ namespace Blockx.Views
                 || files.Any(ShellItems.IsVirtual)                               // Systemsymbole sind keine Dateien
                 || files.Any(f => FileOps.IsSubPathOf(folder.Path, f)))          // der Ordner selbst oder einer darüber
                 return null;
-            if (CanReorder && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom))
+            if (InsertPositionCounts)
             {
                 var point = e.GetPosition(container);
                 bool middle = Tab.View == ViewMode.List
@@ -2525,7 +2521,7 @@ namespace Blockx.Views
 
             // Dateien vom Desktop werden nur zugeordnet, nicht verschoben.
             // Der Papierkorb erlaubt beim Ziehen oft nur „Verknüpfen“ – auch das reicht zum Zuordnen.
-            if (files.All(DesktopFiles.IsOnDesktop))
+            if (_draggedAllOnDesktop)
             {
                 if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
                     return DragDropEffects.Move;
@@ -2534,7 +2530,12 @@ namespace Blockx.Views
                 return e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.None;
             }
 
-            bool copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
+            return MoveOrCopy(e, copy: (e.KeyStates & DragDropKeyStates.ControlKey) != 0);
+        }
+
+        /// <summary>Kopieren, falls gewünscht und erlaubt, sonst verschieben – oder was die Quelle eben erlaubt.</summary>
+        private static DragDropEffects MoveOrCopy(DragEventArgs e, bool copy)
+        {
             if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
                 return DragDropEffects.Copy;
             if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
@@ -2563,19 +2564,14 @@ namespace Blockx.Views
             bool shift = (e.KeyStates & DragDropKeyStates.ShiftKey) != 0;
             string? targetRoot = Path.GetPathRoot(folder);
             bool sameDrive = sources.All(f => string.Equals(Path.GetPathRoot(f), targetRoot, StringComparison.OrdinalIgnoreCase));
-            bool copy = ctrl || (!shift && !sameDrive);
-
-            if (copy && e.AllowedEffects.HasFlag(DragDropEffects.Copy))
-                return DragDropEffects.Copy;
-            if (e.AllowedEffects.HasFlag(DragDropEffects.Move))
-                return DragDropEffects.Move;
-            if (e.AllowedEffects.HasFlag(DragDropEffects.Copy))
-                return DragDropEffects.Copy;
-            return DragDropEffects.None;
+            return MoveOrCopy(e, copy: ctrl || (!shift && !sameDrive));
         }
 
         /// <summary>Wird gerade ein Element dieses Tabs innerhalb des Blocks gezogen?</summary>
         private bool IsMovingWithinBlock => _isDraggingOut && Config.ActiveTab == _dragSourceTab;
+
+        /// <summary>Zählt die Einfügestelle? Beim Umsortieren und beim Hineinziehen in einen Block mit eigener Reihenfolge.</summary>
+        private bool InsertPositionCounts => CanReorder && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom);
 
         private void OnDragOver(object sender, DragEventArgs e)
         {
@@ -2588,9 +2584,7 @@ namespace Blockx.Views
             DropHighlight.Visibility = e.Effects == DragDropEffects.None || target != null || IsMovingWithinBlock
                 ? Visibility.Collapsed
                 : Visibility.Visible;
-            // Einfügemarke: beim Umsortieren und beim Hineinziehen in einen Block mit eigener Reihenfolge
-            bool marker = e.Effects != DragDropEffects.None && target == null && CanReorder
-                          && (IsMovingWithinBlock || Tab.SortBy == SortMode.Custom);
+            bool marker = e.Effects != DragDropEffects.None && target == null && InsertPositionCounts;
             ShowInsertMarker(marker ? InsertionAt(e.GetPosition(ItemsList))?.Marker : null);
             e.Handled = true;
         }
@@ -2648,6 +2642,15 @@ namespace Blockx.Views
             // die Datei nicht selbst verschiebt. Die eigentliche Arbeit folgt nach dem Drag-Vorgang.
             bool copy = effect == DragDropEffects.Copy;
             Dispatcher.BeginInvoke(() => AcceptFiles(files, copy, insertAt));
+        }
+
+        /// <summary>Neu angelegte oder eingefügte Dateien zeigen bzw. diesem Block zuordnen.</summary>
+        private void TakeIn(IReadOnlyList<string> paths)
+        {
+            if (Tab.IsPortal)
+                ScheduleRefresh();
+            else
+                _app.Assign(paths, this);
         }
 
         /// <summary>
@@ -3022,8 +3025,7 @@ namespace Blockx.Views
             {
                 // Papierkorb, Dieser PC …: über die Shell öffnen
                 if (!ShellItems.Invoke(item.Path, null, _hwnd))
-                    Dialogs.Show(null, $"„{item.DisplayName}“ konnte nicht geöffnet werden.", "Blockx",
-                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Dialogs.Warn($"„{item.DisplayName}“ konnte nicht geöffnet werden.");
                 return;
             }
             try
@@ -3036,8 +3038,7 @@ namespace Blockx.Views
             }
             catch (Exception ex)
             {
-                Dialogs.Show(null, $"„{item.DisplayName}“ konnte nicht geöffnet werden.\n\n{ex.Message}", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"„{item.DisplayName}“ konnte nicht geöffnet werden.\n\n{ex.Message}");
             }
         }
 
@@ -3066,7 +3067,7 @@ namespace Blockx.Views
             }
             catch (Exception ex)
             {
-                Dialogs.Show(null, $"Umbenennen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Umbenennen nicht möglich.\n\n{ex.Message}");
             }
             ScheduleRefresh();
         }
@@ -3109,8 +3110,7 @@ namespace Blockx.Views
         private static void ShowClipboardError(Exception ex)
         {
             Log.Error("Zwischenablage nicht verfügbar", ex);
-            Dialogs.Show(null, $"Die Zwischenablage ist gerade nicht verfügbar.\n\n{ex.Message}", "Blockx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialogs.Warn($"Die Zwischenablage ist gerade nicht verfügbar.\n\n{ex.Message}");
         }
 
         /// <summary>
@@ -3131,13 +3131,12 @@ namespace Blockx.Views
                 ShowClipboardError(ex);
                 return;
             }
-            var folder = Tab.IsPortal ? _currentFolder : DesktopFiles.UserDesktop;
+            var folder = TargetFolder;
             if (files.Length == 0 || Tab.IsWidget || folder == null || !Directory.Exists(folder))
                 return;
             if (files.Any(f => FileOps.IsSubPathOf(folder, f)))
             {
-                Dialogs.Show(null, "Ein Ordner lässt sich nicht in sich selbst einfügen.", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn("Ein Ordner lässt sich nicht in sich selbst einfügen.");
                 return;
             }
 
@@ -3152,11 +3151,7 @@ namespace Blockx.Views
             }
 
             var placed = FileOps.TransferInto(files, folder, copy: true, duplicate: true);
-            InsertDropped(placed, null);
-            if (Tab.IsPortal)
-                ScheduleRefresh();
-            else
-                _app.Assign(placed, this);
+            TakeIn(placed);
         }
 
         /// <summary>Untermenü „Neu“: Ordner und die Dateitypen, die auch der Explorer anbietet.</summary>
@@ -3172,12 +3167,20 @@ namespace Blockx.Views
 
             Add("Ordner", "\uE8B7", () => CreateNew("Neuer Ordner", null));
             root.Items.Add(new Separator());
-            foreach (var (type, title) in NewFiles.Types().Select(t => (t, BlockItem.GetTypeName(t.Extension)))
-                         .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase))
+            // Die Dateitypen erst beim Aufklappen aus der Registrierung lesen, nicht bei jedem Rechtsklick
+            bool filled = false;
+            root.SubmenuOpened += (_, _) =>
             {
-                string name = type.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ? "Neues Textdokument" : $"Neu - {title}";
-                Add(title, "\uE8A5", () => CreateNew(FileOps.SanitizeFileName(name), type));
-            }
+                if (filled)
+                    return;
+                filled = true;
+                foreach (var (type, title) in NewFiles.Types().Select(t => (t, BlockItem.GetTypeName(t.Extension)))
+                             .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    string name = type.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ? "Neues Textdokument" : $"Neu - {title}";
+                    Add(title, "\uE8A5", () => CreateNew(FileOps.SanitizeFileName(name), type));
+                }
+            };
             return root;
         }
 
@@ -3187,7 +3190,7 @@ namespace Blockx.Views
         /// </summary>
         private void CreateNew(string name, NewFileType? type)
         {
-            var folder = Tab.IsPortal ? _currentFolder : DesktopFiles.UserDesktop;
+            var folder = TargetFolder;
             if (folder == null)
                 return;
             string extension = type?.Extension ?? "";
@@ -3205,16 +3208,12 @@ namespace Blockx.Views
                     throw new IOException($"Der Ordner wurde nicht gefunden:\n{folder}");
                 var path = Path.Combine(folder, chosen);
                 NewFiles.Create(path, type);
-                InsertDropped(new[] { path }, null);
-                if (Tab.IsPortal)
-                    ScheduleRefresh();
-                else
-                    _app.Assign(new[] { path }, this);
+                TakeIn(new[] { path });
             }
             catch (Exception ex)
             {
                 Log.Error($"Neu anlegen fehlgeschlagen: {chosen}", ex);
-                Dialogs.Show(null, $"Anlegen nicht möglich.\n\n{ex.Message}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Anlegen nicht möglich.\n\n{ex.Message}");
             }
         }
 
@@ -3230,7 +3229,7 @@ namespace Blockx.Views
             if (paths.Count == 0)
                 return;
             if (await WindowsShare.ShowAsync(paths, _hwnd) is { } problem)
-                Dialogs.Show(null, $"Teilen ist nicht möglich.\n\n{problem}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Teilen ist nicht möglich.\n\n{problem}");
         }
 
         /// <summary>Zeigt den Windows-Dialog „Öffnen mit“ – in einem eigenen Thread, damit die Blöcke nicht darauf warten.</summary>
@@ -3258,8 +3257,7 @@ namespace Blockx.Views
                 if (error == null)
                     return;
                 Log.Error($"„Öffnen mit“ fehlgeschlagen: {path}: {error}");
-                Dispatcher.BeginInvoke(() => Dialogs.Show(null, $"„Öffnen mit“ hat nicht funktioniert.\n\n{error}", "Blockx",
-                    MessageBoxButton.OK, MessageBoxImage.Warning));
+                Dispatcher.BeginInvoke(() => Dialogs.Warn($"„Öffnen mit“ hat nicht funktioniert.\n\n{error}"));
             }) { IsBackground = true, Name = "Blockx Öffnen mit" };
             thread.SetApartmentState(System.Threading.ApartmentState.STA);
             thread.Start();
@@ -3454,9 +3452,7 @@ namespace Blockx.Views
                 // Ordner-Blöcke zeigen ihren Ordner, dorthin lässt sich nichts einsortieren
                 var tab = Tab;
                 bool isTarget = _app.IsNewItemsTarget(tab);
-                var newItems = MenuEntry("Neue Desktop-Dateien hierher einsortieren", () => _app.SetNewItemsTarget(isTarget ? null : tab));
-                newItems.IsCheckable = true;
-                newItems.IsChecked = isTarget;
+                var newItems = CheckEntry("Neue Desktop-Dateien hierher einsortieren", isTarget, () => _app.SetNewItemsTarget(isTarget ? null : tab));
                 newItems.ToolTip = "Dateien, die neu auf dem Desktop landen (Downloads, Screenshots, neue Verknüpfungen), kommen automatisch in diesen Block.";
                 root.Items.Add(newItems);
                 root.Items.Add(TypeRulesMenu(tab));
@@ -3489,10 +3485,7 @@ namespace Blockx.Views
             // Nur, wo es sie gibt
             if (Tab.View == ViewMode.Details)
             {
-                var header = MenuEntry("Kopfzeile anzeigen", () => SetDetailsHeader(!Tab.ShowDetailsHeader));
-                header.IsCheckable = true;
-                header.IsChecked = Tab.ShowDetailsHeader;
-                view.Items.Add(header);
+                view.Items.Add(CheckEntry("Kopfzeile anzeigen", Tab.ShowDetailsHeader, () => SetDetailsHeader(!Tab.ShowDetailsHeader)));
                 var columnsEntry = new MenuItem { Header = "Spalten" };
                 AddColumnEntries(columnsEntry);
                 view.Items.Add(columnsEntry);
@@ -3568,49 +3561,26 @@ namespace Blockx.Views
                 items.Add(new Separator());
                 var merge = new MenuItem { Header = "Als Tab in anderen Block einfügen" };
                 foreach (var other in others)
-                {
-                    var target = other;
-                    merge.Items.Add(MenuEntry(other.Config.DisplayName, () => _app.MergeInto(this, target)));
-                }
+                    merge.Items.Add(MenuEntry(other.Config.DisplayName, () => _app.MergeInto(this, other)));
                 items.Add(merge);
             }
         }
 
-        private MenuItem ViewEntry(string header, ViewMode mode)
-        {
-            var entry = MenuEntry(header, () => SetView(mode));
-            entry.IsCheckable = true;
-            entry.IsChecked = Tab.View == mode;
-            return entry;
-        }
+        private MenuItem ViewEntry(string header, ViewMode mode) =>
+            CheckEntry(header, Tab.View == mode, () => SetView(mode));
 
-        private MenuItem PrivacyEntry(string header, PrivacySetting setting)
-        {
-            var entry = MenuEntry(header, () => SetPrivacy(setting));
-            entry.IsCheckable = true;
-            entry.IsChecked = Config.Privacy == setting;
-            return entry;
-        }
+        private MenuItem PrivacyEntry(string header, PrivacySetting setting) =>
+            CheckEntry(header, Config.Privacy == setting, () => SetPrivacy(setting));
 
-        private MenuItem TitleBarEntry(string header, TitleBarMode mode)
-        {
-            var entry = MenuEntry(header, () => SetTitleBarMode(mode));
-            entry.IsCheckable = true;
-            entry.IsChecked = Config.TitleBar == mode;
-            return entry;
-        }
+        private MenuItem TitleBarEntry(string header, TitleBarMode mode) =>
+            CheckEntry(header, Config.TitleBar == mode, () => SetTitleBarMode(mode));
 
-        private MenuItem SizeEntry(string header, IconSizeChoice size)
-        {
-            var entry = MenuEntry(header, () => SetIconSize(size));
-            entry.IsCheckable = true;
-            entry.IsChecked = Tab.IconSize == size;
-            return entry;
-        }
+        private MenuItem SizeEntry(string header, IconSizeChoice size) =>
+            CheckEntry(header, Tab.IconSize == size, () => SetIconSize(size));
 
         private MenuItem SortEntry(string header, SortMode mode)
         {
-            var entry = MenuEntry(header, () =>
+            return CheckEntry(header, Tab.SortBy == mode, () =>
             {
                 // Eigene Reihenfolge: gespeicherte Ordnung, Neues in der jetzigen Reihenfolge dahinter
                 if (mode == SortMode.Custom && Tab.SortBy != SortMode.Custom)
@@ -3619,22 +3589,16 @@ namespace Blockx.Views
                 _app.SaveSettings();
                 Refresh();
             });
-            entry.IsCheckable = true;
-            entry.IsChecked = Tab.SortBy == mode;
-            return entry;
         }
 
         private MenuItem DirectionEntry(string header, bool descending)
         {
-            var entry = MenuEntry(header, () =>
+            return CheckEntry(header, Tab.SortDescending == descending && Tab.SortBy != SortMode.Custom, () =>
             {
                 Tab.SortDescending = descending;
                 _app.SaveSettings();
                 Refresh();
             }, Tab.SortBy != SortMode.Custom);
-            entry.IsCheckable = true;
-            entry.IsChecked = Tab.SortDescending == descending && Tab.SortBy != SortMode.Custom;
-            return entry;
         }
 
         /// <summary>Untermenü „Dateitypen hierher einsortieren“: Regeln nach Dateityp für neue Desktop-Dateien.</summary>
@@ -3648,12 +3612,9 @@ namespace Blockx.Views
             {
                 if (key == FileTypes.Custom)
                     continue;
-                string category = key;
-                string? current = _app.TypeRuleTabId(category);
+                string? current = _app.TypeRuleTabId(key);
                 bool here = current == tab.Id;
-                var entry = MenuEntry(name, () => _app.SetTypeRuleTarget(category, here ? null : tab));
-                entry.IsCheckable = true;
-                entry.IsChecked = here;
+                var entry = CheckEntry(name, here, () => _app.SetTypeRuleTarget(key, here ? null : tab));
                 if (!here && current != null && names.TryGetValue(current, out var other))
                     entry.InputGestureText = "jetzt: " + other;
                 menu.Items.Add(entry);
@@ -3668,9 +3629,7 @@ namespace Blockx.Views
         private MenuItem LockEntry()
         {
             bool all = _app.Settings.LockAllBlocks;
-            var entry = MenuEntry("Position sperren", () => _app.SetLocked(Config.Id, !Config.Locked), !all);
-            entry.IsCheckable = true;
-            entry.IsChecked = IsLocked;
+            var entry = CheckEntry("Position sperren", IsLocked, () => _app.SetLocked(Config.Id, !Config.Locked), !all);
             entry.ToolTip = all
                 ? "Alle Blöcke sind gesperrt. Ändern unter Einstellungen → Allgemein → Anordnen."
                 : "Der Block lässt sich dann nicht mehr verschieben. Seine Größe bleibt änderbar.";
@@ -3685,13 +3644,22 @@ namespace Blockx.Views
             return entry;
         }
 
+        /// <summary>Wie <see cref="MenuEntry"/>, mit Häkchen.</summary>
+        private static MenuItem CheckEntry(string header, bool isChecked, Action action, bool enabled = true)
+        {
+            var entry = MenuEntry(header, action, enabled);
+            entry.IsCheckable = true;
+            entry.IsChecked = isChecked;
+            return entry;
+        }
+
         /// <summary>Öffnet den angezeigten Ordner (bzw. den Desktop-Ordner) im Explorer.</summary>
         private void OpenFolder()
         {
-            var folder = Tab.IsPortal ? _currentFolder ?? Tab.PortalPath! : DesktopFiles.UserDesktop;
+            var folder = TargetFolder ?? Tab.PortalPath!;
             if (Tab.IsPortal && !Directory.Exists(folder))
             {
-                Dialogs.Show(null, $"Der Ordner wurde nicht gefunden:\n{folder}", "Blockx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.Warn($"Der Ordner wurde nicht gefunden:\n{folder}");
                 return;
             }
             try

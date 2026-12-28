@@ -62,6 +62,19 @@ namespace Blockx.Services
             return key is not (ThisPc or UserFiles or Network or ControlPanel);
         }
 
+        /// <summary>
+        /// Womit Blockx ein Desktop-Symbol bezeichnet: der Dateipfad, bei Systemsymbolen (Papierkorb, Dieser PC …)
+        /// der Shell-Name. null = keins von beiden.
+        /// </summary>
+        public static string? KeyOf(IntPtr pidl)
+        {
+            if (NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_FILESYSPATH, out string path) >= 0
+                && !string.IsNullOrEmpty(path))
+                return path;
+            return NativeMethods.SHGetNameFromIDList(pidl, NativeMethods.SIGDN_DESKTOPABSOLUTEPARSING, out string name) >= 0
+                   && IsVirtual(name) ? name : null;
+        }
+
         /// <summary>Name, wie ihn der Desktop zeigt (z. B. „Papierkorb“).</summary>
         public static string DisplayName(string path)
         {

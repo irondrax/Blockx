@@ -55,7 +55,7 @@ namespace Blockx.Services
                 if (sameFolder)
                     name = FileClipboard.CopyName(name, Directory.Exists(source), n => Path.Exists(Path.Combine(targetFolder, n)));
                 var destination = Path.Combine(targetFolder, name);
-                bool existedBefore = File.Exists(destination) || Directory.Exists(destination);
+                bool existedBefore = Path.Exists(destination);
                 var sourceStamp = Stamp(source);
                 try
                 {
@@ -78,7 +78,7 @@ namespace Blockx.Services
                         continue;
                     }
                     // wiederhergestellt: Eintrag im Papierkorb vollständig entfernen
-                    if (fromRecycleBin && !copy && !File.Exists(source) && !Directory.Exists(source))
+                    if (fromRecycleBin && !copy && !Path.Exists(source))
                         RecycleBinEntry.DeleteInfo(source);
                     if (WasTransferred(source, destination, copy, existedBefore, sourceStamp))
                         done.Add(destination);
@@ -117,12 +117,12 @@ namespace Blockx.Services
         internal static bool WasTransferred(string source, string destination, bool copy, bool existedBefore,
             (long Length, DateTime Modified)? sourceStamp)
         {
-            if (!File.Exists(destination) && !Directory.Exists(destination))
+            if (!Path.Exists(destination))
                 return false;
             if (!existedBefore)
                 return true;
             if (!copy)
-                return !File.Exists(source) && !Directory.Exists(source);
+                return !Path.Exists(source);
             // kopiert: Ordner lassen sich nicht sicher vergleichen -> als übertragen werten (Windows hat zusammengeführt)
             return sourceStamp == null || Stamp(destination) == sourceStamp;
         }
